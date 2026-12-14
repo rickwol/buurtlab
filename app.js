@@ -130,11 +130,12 @@ const trafos=()=>state.trafos||[],tById=id=>trafos().find(t=>t.id===id),tCol=t=>
 const hist=[JSON.stringify(state)];
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(state))}catch(e){}};
 function commit(){const j=JSON.stringify(state);if(hist[hist.length-1]!==j){hist.push(j);if(hist.length>40)hist.shift()}save()}
+const GEO=()=>state&&state.geo&&window.BuurtGeo?BuurtGeo:null,NMAX=()=>state&&state.geo?160:28;
 const byId=id=>state.objs.find(o=>o.id===id);
 const occ=(i,j)=>state.objs.find(o=>o.i===i&&o.j===j);
-let N=clamp(+state.n||8,4,28);const TILE=12,pos=k=>(k-(N-1)/2)*TILE;
-function setState(s,push=true){state=s;N=clamp(+state.n||8,4,28);sel=null;syncControls();buildGround();rebuildAll();renderName();renderEditor();if(push)commit();recompute()}
-function renderName(){const b=state.buurt;$('#bchip').textContent=b?b.naam+', '+b.gemeente:state.objs.length?'Eigen ontwerp':'';$('#bname').textContent=b?`${b.naam}, ${b.gemeente} (${b.code}). ${nf.format(b.vbo)} verblijfsobjecten uit de BAG, samengevoegd tot ${state.objs.length} blokken.`:'Ontwerp een buurt of importeer een bestaande, en zie de piekvraag op het net per kwartier.';
+let N=clamp(+state.n||8,4,state.geo?160:28);const TILE=12,pos=k=>(k-(N-1)/2)*TILE;
+function setState(s,push=true){state=s;N=clamp(+state.n||8,4,NMAX());sel=null;if(GEO())BuurtGeo.setN(N);syncControls();buildGround();rebuildAll();renderName();renderEditor();if(push)commit();recompute()}
+function renderName(){$('#bmap').hidden=!GEO();const b=state.buurt;$('#bchip').textContent=b?b.naam+', '+b.gemeente:state.objs.length?'Eigen ontwerp':'';$('#bname').textContent=b?`${b.naam}, ${b.gemeente} (${b.code}). ${nf.format(b.vbo)} verblijfsobjecten uit de BAG, samengevoegd tot ${state.objs.length} blokken.`:'Ontwerp een buurt of importeer een bestaande, en zie de piekvraag op het net per kwartier.';
  const g=state.grid,gi=$('#grid-info');gi.hidden=!g;if(g)gi.textContent=`Liander: ${g[0]} trafo's in deze buurt · capaciteit ${nf.format(g[1])} kW · NBL-limiet ${nf.format(g[2])} kW · som gemeten pieken ${nf.format(g[3])} kW`}
 function syncControls(){$('#trafo').value=state.trafo;$('#strat').value=state.strat||'ongestuurd';$('#nbkw').value=state.nbkw??4;$('#nb-wrap').hidden=state.strat!=='netbewust';$('#strat-note').textContent=SNOTE[state.strat||'ongestuurd']}
 
@@ -240,7 +241,7 @@ function initThree(){
  scene.add(new THREE.HemisphereLight(0xffffff,0x8a9a7a,.75));
  sunL=new THREE.DirectionalLight(0xfff4e0,.9);sunL.castShadow=true;sunL.shadow.mapSize.set(2048,2048);sunL.shadow.camera.near=10;scene.add(sunL);
  const M=(c,o)=>new THREE.MeshStandardMaterial(Object.assign({color:c,roughness:.85,flatShading:true},o));
- mats={asph:M('#626a76'),plot:M('#9cc67a'),roof:M('#c65a3a'),roofG:M('#9ca5af'),pv:M('#1c2a4d',{roughness:.35,metalness:.3}),post:M('#1f5eff'),wp:M('#fbfbfb'),dark:M('#3a4250'),acc:M('#f5b700'),glass:M('#7fa6d1',{roughness:.25,metalness:.35}),chim:M('#a5482f'),white:M('#f4f4f4'),bat:M('#7446c9'),brick:M('#b9775a')};
+ mats={asph:M('#626a76'),plot:M('#9cc67a'),roof:M('#c65a3a'),roofG:M('#9ca5af'),pv:M('#1c2a4d',{roughness:.35,metalness:.3}),post:M('#1f5eff'),wp:M('#fbfbfb'),dark:M('#3a4250'),acc:M('#f5b700'),glass:M('#7fa6d1',{roughness:.25,metalness:.35}),chim:M('#a5482f'),white:M('#f4f4f4'),bat:M('#7446c9'),brick:M('#b9775a'),geoBase:M('#b7bcae')};
  world=new THREE.Group();scene.add(world);
  ring=new THREE.Mesh(new THREE.RingGeometry(6.4,7.2,40),new THREE.MeshBasicMaterial({color:0xf5b700,side:THREE.DoubleSide}));ring.rotation.x=-Math.PI/2;ring.position.y=.35;ring.visible=false;scene.add(ring);
  ghost=new THREE.Mesh(new THREE.BoxGeometry(TILE-2.4,4,TILE-2.4),new THREE.MeshBasicMaterial({color:0xf5b700,transparent:true,opacity:.35}));ghost.visible=false;scene.add(ghost);
@@ -254,21 +255,25 @@ function initThree(){
 function buildGround(){if(!scene)return;if(groundG)scene.remove(groundG);groundG=new THREE.Group();plots=[];
  const g=new THREE.Mesh(new THREE.BoxGeometry(N*TILE+8,1,N*TILE+8),mats.asph);g.position.y=-.5;g.receiveShadow=true;groundG.add(g);
  plotGeo=plotGeo||new THREE.BoxGeometry(TILE-2,.3,TILE-2);
- for(let i=0;i<N;i++)for(let j=0;j<N;j++){const p=new THREE.Mesh(plotGeo,mats.plot);p.position.set(pos(i),.15,pos(j));p.receiveShadow=true;p.userData.tile={i,j};groundG.add(p);plots.push(p)}
+ if(GEO()){g.material=mats.geoBase;const pl=new THREE.Mesh(new THREE.PlaneGeometry(N*TILE+8,N*TILE+8).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({visible:false}));pl.position.y=.3;groundG.add(pl);plots.push(pl);BuurtGeo.drawGround(scene,groundG,isDark())}
+ else for(let i=0;i<N;i++)for(let j=0;j<N;j++){const p=new THREE.Mesh(plotGeo,mats.plot);p.position.set(pos(i),.15,pos(j));p.receiveShadow=true;p.userData.tile={i,j};groundG.add(p);plots.push(p)}
  scene.add(groundG);const f=N/8,h=N*TILE/2+14;
  Object.assign(sunL.shadow.camera,{left:-h,right:h,top:h,bottom:-h,far:300+N*14});sunL.position.set(-50*f,90*Math.max(1,f*.8),45*f);sunL.shadow.camera.updateProjectionMatrix();
  controls.maxDistance=240*Math.max(1,f);camera.far=1200*Math.max(1,f);camera.position.set(72*f,78*f,96*f);controls.target.set(0,0,4*f);camera.updateProjectionMatrix()}
-function applyTheme(){if(!scene)return;const d=isDark();scene.background=new THREE.Color(d?'#0f1621':'#dbe6ee');mats.plot.color.set(d?'#4c7440':'#9cc67a');mats.asph.color.set(d?'#2c333e':'#626a76')}
+function applyTheme(){if(!scene)return;const d=isDark();scene.background=new THREE.Color(d?'#0f1621':'#dbe6ee');mats.plot.color.set(d?'#4c7440':'#9cc67a');mats.asph.color.set(d?'#2c333e':'#626a76');mats.geoBase.color.set(d?'#39413a':'#b7bcae');if(GEO()&&groundG)BuurtGeo.drawGround(scene,groundG,d)}
 function pick(e){const r=renderer.domElement.getBoundingClientRect();mouse.set((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1);ray.setFromCamera(mouse,camera)}
+const tileOf=h=>h.object.userData.tile||{i:clamp(Math.round(h.point.x/TILE+(N-1)/2),0,N-1),j:clamp(Math.round(h.point.z/TILE+(N-1)/2),0,N-1)};
+const cellOK=(i,j)=>!GEO()?2:BuurtGeo.cell(i,j);
 function hover(e){if(!tool&&!moving){ghost.visible=false;return}pick(e);const h=ray.intersectObjects(plots)[0];
- if(h){const t=h.object.userData.tile,free=!occ(t.i,t.j);ghost.visible=true;ghost.position.set(pos(t.i),2.3,pos(t.j));ghost.material.color.set(free?0xf5b700:0xc62828)}else ghost.visible=false}
+ if(h){const t=tileOf(h),c=occ(t.i,t.j)?0:cellOK(t.i,t.j);ghost.visible=true;ghost.position.set(pos(t.i),2.3,pos(t.j));ghost.material.color.set(c===2?(GEO()?0x2a9d4b:0xf5b700):c===1?0xf5b700:c===3?0xe0602a:0xc62828)}else ghost.visible=false}
 function click(e){pick(e);
  if(kioskG&&!tool&&!moving){const hk=ray.intersectObjects(kioskG.children,true)[0];if(hk){let g=hk.object;while(g&&!g.userData.trafo)g=g.parent;if(g){selectT(g.userData.trafo);return}}}
  const hb=ray.intersectObjects(world.children,true)[0];
  if(hb&&!tool&&!moving){let g=hb.object;while(g&&!g.userData.id)g=g.parent;if(g){select(g.userData.id);return}}
  const ht=ray.intersectObjects(plots)[0];if(!ht)return;
- const {i,j}=ht.object.userData.tile,o=occ(i,j);
- if(moving&&sel){if(!o){const s=byId(sel);s.i=i;s.j=j;build(s);commit();select(sel)}moving=false;ghost.visible=false;setHint();return}
+ const {i,j}=tileOf(ht),o=occ(i,j);
+ if((moving||tool)&&!o&&!cellOK(i,j)){setHint('Hier kan niet gebouwd worden: weg, water, bestaande bebouwing of buiten de buurt.');return}
+ if(moving&&sel){if(!o){const s=byId(sel);s.i=i;s.j=j;if(GEO())s.plan=cellOK(i,j);build(s);commit();select(sel)}moving=false;ghost.visible=false;setHint();return}
  if(tool){if(o){select(o.id);return}add(tool,i,j);return}
  select(o?o.id:null)}
 function box(g,w,h,d,m,x,y,z){const b=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);b.position.set(x,y,z);b.castShadow=b.receiveShadow=true;g.add(b);return b}
@@ -279,7 +284,10 @@ function roofPv(g,n,w,y,z0,rows){for(let k=0;k<n;k++){const c=k%5,r=Math.floor(k
 function build(o){
  if(!world)return;if(groups[o.id])world.remove(groups[o.id]);
  const g=new THREE.Group(),wall=new THREE.MeshStandardMaterial({color:'#f1ede4',roughness:.9,flatShading:true});
- g.userData={id:o.id,wall,base:'#f1ede4'};const wp=o.verw==='wp_lucht'||o.verw==='hybride';
+ g.userData={id:o.id,wall,base:'#f1ede4'};
+ if(GEO()&&Array.isArray(o.pids)&&!o.pids.length){const d=new THREE.Mesh(new THREE.CylinderGeometry(2.2,2.2,.5,20),wall);d.position.set(pos(o.i),.6,pos(o.j));g.add(d);g.userData.base='#f5b700';wall.color.set('#f5b700');world.add(g);groups[o.id]=g;return}
+ if(GEO()&&o.pids&&o.pids.length){const rm=new THREE.MeshStandardMaterial({color:'#f1ede4',roughness:.9,vertexColors:true});
+  if(BuurtGeo.link(o,g,rm)){g.userData.wall=rm;const pm=new THREE.MeshBasicMaterial({color:'#ffffff'}),pl=new THREE.Mesh(new THREE.BoxGeometry(TILE-2.2,.08,TILE-2.2),pm);pl.position.set(pos(o.i),.34,pos(o.j));pl.visible=false;g.add(pl);g.userData.plate=pl;world.add(g);groups[o.id]=g;return}}const wp=o.verw==='wp_lucht'||o.verw==='hybride';
  if(o.type==='rij'){const n=clamp(o.aantal,1,14),uw=Math.min(2.6,10/n),W=uw*n,x0=-W/2+uw/2,hh=clamp(2.6+o.m2/80,3.5,6.5);
   box(g,W,hh,6.5,wall,0,hh/2+.3,0);for(let k=1;k<n;k++)box(g,.12,hh,6.6,mats.dark,-W/2+k*uw,hh/2+.3,0);
   gable(g,7,W+.2,2.8,mats.roof,0,hh+.3,0);
@@ -320,7 +328,7 @@ function buildKiosks(){if(!scene)return;if(kioskG)scene.remove(kioskG);kioskG=ne
   const dk=new THREE.Mesh(new THREE.CylinderGeometry(1.3,1.3,.35,24),m);dk.position.set(0,8.3,0);g.add(dk);const bolt=new THREE.Mesh(new THREE.ConeGeometry(.55,1.1,4),mats.acc);bolt.position.set(0,9.1,0);bolt.rotation.x=Math.PI;g.add(bolt);
   g.position.set(pos(t.i)+4.1-(n-1)*2.9,0,pos(t.j)+4.1);g.userData.trafo=t.id;kioskG.add(g)}
  scene.add(kioskG)}
-function rebuildAll(){if(!world)return;for(const k in groups)world.remove(groups[k]);groups={};state.objs.forEach(build);buildKiosks();placeRing();tint()}
+function rebuildAll(){if(!world)return;for(const k in groups)world.remove(groups[k]);groups={};state.objs.forEach(build);if(GEO()){BuurtGeo.orphans(state,world);BuurtGeo.refreshOcc(state);BuurtGeo.drawOverlay()}buildKiosks();placeRing();tint()}
 function tint(){if(!world||!window.THREE)return;const hot=new THREE.Color('#de5129'),heatOn=cmode==='piek',tr=cmode==='trafo';let mx=1;if(heatOn&&R)for(const o of state.objs){const p=R.per[o.id];if(p)mx=Math.max(mx,p.net[R.pki])}
  for(const o of state.objs){const g=groups[o.id];if(!g)continue;const t=tr&&tById(o.msr);if(g.userData.plate){g.userData.plate.visible=tr;g.userData.plate.material.color.set(t?tCol(t):'#b0b6bf')}
   if(!g.userData.wall)continue;const c=new THREE.Color(g.userData.base);
@@ -330,11 +338,11 @@ function placeRing(){if(!ring)return;const o=sel&&byId(sel);ring.visible=!!o;if(
 /* ---------- UI ---------- */
 $('#bar').innerHTML=Object.entries(TYPES).map(([k,t])=>`<button class="tool" data-t="${k}" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true">${ICON[k]}</svg>${t.l}</button>`).join('');
 $('#strat').innerHTML=STRATS.map(([v,t])=>`<option value="${v}">${t}</option>`).join('');
-function setTool(t){tool=t&&tool!==t?t:null;moving=false;document.querySelectorAll('.tool').forEach(b=>b.setAttribute('aria-pressed',b.dataset.t===tool));if(!tool&&ghost)ghost.visible=false;setHint()}
-function setHint(){$('#hint').textContent=moving?'Klik op een leeg kavel om het gebouw te verplaatsen. Esc annuleert.':tool?`${TYPES[tool].l}: klik op een leeg kavel om te plaatsen. Esc stopt.`:'Sleep om te draaien, scroll om te zoomen. Klik op een gebouw om het aan te passen.'}
+function setTool(t){tool=t&&tool!==t?t:null;moving=false;if(GEO()&&$('#bmap').getAttribute('aria-pressed')!=='true')BuurtGeo.setOverlay(!!tool,state);document.querySelectorAll('.tool').forEach(b=>b.setAttribute('aria-pressed',b.dataset.t===tool));if(!tool&&ghost)ghost.visible=false;setHint()}
+function setHint(m){$('#hint').textContent=m?m:moving?'Klik op een leeg kavel om het gebouw te verplaatsen. Esc annuleert.':tool?`${TYPES[tool].l}: klik op een leeg kavel om te plaatsen. Esc stopt.`:'Sleep om te draaien, scroll om te zoomen. Klik op een gebouw om het aan te passen.'+(GEO()?(BuurtGeo.info().plan?' Bouwruimte: groen = binnen een bouwvlak, geel = buiten een bouwvlak (bouwregels checken), oranje = bestemming vraagt een planwijziging.':' Bouwruimte: geel = vrije grond (geen bestemmingsplan gevonden).'):'')}
 const nextId=()=>Math.max(0,...state.objs.map(o=>o.id))+1;
 function add(type,i,j){const id=nextId(),cnt=state.objs.filter(o=>o.type===type).length+1;
- const o=Object.assign({id,type,i,j,name:TYPES[type].l+' '+cnt},TYPES[type].d);const nt=nearestT(i,j);if(nt)o.msr=nt.id;state.objs.push(o);build(o);tint();commit();select(id);recompute()}
+ const o=Object.assign({id,type,i,j,name:TYPES[type].l+' '+cnt},TYPES[type].d);if(GEO())o.plan=cellOK(i,j);const nt=nearestT(i,j);if(nt)o.msr=nt.id;state.objs.push(o);build(o);tint();commit();select(id);recompute()}
 function nearestT(i,j){let b=null,bd=1e9;for(const t of trafos()){const d=(t.i-i)**2+(t.j-j)**2;if(d<bd){bd=d;b=t}}return b}
 const toEditor=()=>{const sd=$('.side');if(innerWidth<=900)sd.scrollIntoView({block:'start'});else sd.scrollTo({top:Math.max(0,$('#editor').offsetTop-sd.offsetTop-12),behavior:'smooth'})};
 function selectT(id){sel=null;selT=id;placeRing();renderEditor();toEditor()}
@@ -368,23 +376,25 @@ function renderEditor(onlyStats){
  const lay=LAYOUT[TYPES[o.type].cat];
  ed.innerHTML=`<p class="lab">${TYPES[o.type].l}${o.src?' · uit BAG':''}</p><h2>${esc(o.name)}</h2>`+lay.map(r=>r.includes('|')?`<div class="two">${r.split('|').map(k=>fieldHtml(o,k)).join('')}</div>`:fieldHtml(o,r)).join('')+stats+
   (trafos().length||1?`<div class="row" style="align-items:end"><label class="fld" style="flex:1"><span>Trafo</span><select id="f-msr"><option value="">Geen trafo</option>${trafos().map(t=>`<option value="${esc(t.id)}"${t.id===o.msr?' selected':''}>${esc(t.name)}</option>`).join('')}</select></label><button class="btn" id="newT" style="margin-bottom:12px">Nieuwe trafo hier</button></div>`:'')+
-  (o.src?`<p class="note">${esc(o.src)}</p>`:'')+`<div class="acts" style="margin-top:6px"><button class="btn" id="mv">Verplaatsen</button><button class="btn" id="dup">Dupliceren</button><button class="btn warn" id="del">Verwijderen</button></div>`;
+  (o.src?`<p class="note">${esc(o.src)}</p>`:'')+(GEO()?`<p class="note" id="geo-note">${o.pids&&!o.pids.length?'Deze functie zit in een gebouw met woningen en heeft geen eigen gebouwvorm (gele schijf).':o.pids&&o.pids.length?`Echte gebouwvorm uit 3DBAG (${o.pids.length} pand${o.pids.length>1?'en':''}). Verwijderen = slopen: de grond komt vrij voor nieuwbouw.`:!BuurtGeo.info().plan?'':o.plan===3?'Let op: de bestemming (bijvoorbeeld verkeer of groen) staat hier geen gebouw toe. Hier bouwen vraagt een planwijziging.':o.plan===1?'Buiten een bouwvlak. Of hier gebouwd mag worden, hangt af van de bouwregels in het plan.':o.plan===2?'Binnen een bouwvlak van het bestemmingsplan.':''}</p><p class="note" id="geo-best"></p>`:'')+`<div class="acts" style="margin-top:6px">${GEO()&&o.pids&&o.pids.length?'':'<button class="btn" id="mv">Verplaatsen</button>'}<button class="btn" id="dup">Dupliceren</button><button class="btn warn" id="del">${GEO()&&o.pids&&o.pids.length?'Slopen':'Verwijderen'}</button></div>`;
  ed.querySelectorAll('[data-k]').forEach(el=>{
   const up=()=>{const k=el.dataset.k,f=FIELDS[k];let v=el.value;if(f.t==='num'||f.n){v=parseFloat(v);if(!isFinite(v))return;if(f.min!=null)v=clamp(v,f.min,f.max)}o[k]=v;
    if(k==='name'){ed.querySelector('h2').textContent=v;renderWho();return}build(o);tint();schedule()};
   el.addEventListener('input',up);el.addEventListener('change',()=>{up();commit()})});
- $('#mv').onclick=()=>{moving=true;tool=null;document.querySelectorAll('.tool').forEach(b=>b.setAttribute('aria-pressed','false'));setHint()};
- $('#dup').onclick=()=>{const t=freeNear(o.i,o.j);if(!t)return;const id=nextId(),c=Object.assign({},o,{id,i:t[0],j:t[1],name:o.name+' (kopie)'});delete c.src;state.objs.push(c);build(c);commit();select(id);recompute()};
+ if(GEO()){const oi=o.id;BuurtGeo.bestemming(o.i,o.j).then(b=>{if(b&&sel===oi&&$('#geo-best'))$('#geo-best').textContent='Bestemming (bestemmingsplan): '+b}).catch(()=>{})}
+ if($('#mv'))$('#mv').onclick=()=>{moving=true;tool=null;document.querySelectorAll('.tool').forEach(b=>b.setAttribute('aria-pressed','false'));setHint()};
+ $('#dup').onclick=()=>{const t=freeNear(o.i,o.j);if(!t)return;const id=nextId(),c=Object.assign({},o,{id,i:t[0],j:t[1],name:o.name+' (kopie)'});delete c.src;delete c.pids;if(GEO())c.plan=cellOK(t[0],t[1]);state.objs.push(c);build(c);commit();select(id);recompute()};
  $('#del').onclick=del;
  $('#f-msr').onchange=e=>{o.msr=e.target.value||undefined;commit();tint();recompute()};
  $('#newT').onclick=()=>{state.trafos=trafos();const id='n'+Date.now().toString(36),t={id,name:'Nieuwe trafo '+(state.trafos.length+1),cap:400,nbl:0,pk:0,i:o.i,j:o.j,src:'eigen ontwerp'};state.trafos.push(t);o.msr=id;buildKiosks();commit();renderEditor();recompute()}}
-function freeNear(i0,j0){for(let r=0;r<N;r++)for(let di=-r;di<=r;di++)for(let dj=-r;dj<=r;dj++){if(Math.max(Math.abs(di),Math.abs(dj))!==r)continue;const i=i0+di,j=j0+dj;if(i>=0&&j>=0&&i<N&&j<N&&!occ(i,j))return[i,j]}return null}
-function del(){if(!sel)return;state.objs=state.objs.filter(o=>o.id!==sel);if(groups[sel]){world.remove(groups[sel]);delete groups[sel]}sel=null;placeRing();commit();renderEditor();recompute()}
+function freeNear(i0,j0){for(let r=0;r<N;r++)for(let di=-r;di<=r;di++)for(let dj=-r;dj<=r;dj++){if(Math.max(Math.abs(di),Math.abs(dj))!==r)continue;const i=i0+di,j=j0+dj;if(i>=0&&j>=0&&i<N&&j<N&&!occ(i,j)&&cellOK(i,j))return[i,j]}return null}
+function del(){if(!sel)return;const dd=byId(sel);if(GEO()&&dd&&dd.pids&&dd.pids.length){state.geo.sloop=(state.geo.sloop||[]).concat(dd.pids);BuurtGeo.refreshOcc(state);BuurtGeo.drawOverlay()}state.objs=state.objs.filter(o=>o.id!==sel);if(groups[sel]){world.remove(groups[sel]);delete groups[sel]}sel=null;placeRing();commit();renderEditor();recompute()}
 $('#bar').addEventListener('click',e=>{const b=e.target.closest('.tool');if(b)setTool(b.dataset.t)});
 $('#contrib').addEventListener('click',e=>{const r=e.target.closest('.cb');if(r){select(+r.dataset.id);window.scrollTo({top:0,behavior:'smooth'})}});
 $('#contrib').addEventListener('keydown',e=>{if(e.key==='Enter'){const r=e.target.closest('.cb');if(r)select(+r.dataset.id)}});
 function setCmode(m){cmode=cmode===m?'normaal':m;$('#heatmap').setAttribute('aria-pressed',cmode==='piek');$('#tmap').setAttribute('aria-pressed',cmode==='trafo');tint()}
-$('#heatmap').onclick=()=>setCmode('piek');$('#tmap').onclick=()=>setCmode('trafo');
+$('#heatmap').onclick=()=>setCmode('piek');
+$('#bmap').onclick=()=>{if(!GEO())return;const v=!BuurtGeo.overlayOn();BuurtGeo.setOverlay(v,state);$('#bmap').setAttribute('aria-pressed',v)};$('#tmap').onclick=()=>setCmode('trafo');
 function renderTrafos(){const sec=$('#trafos'),T=trafos();$('#tmap').hidden=!T.length;sec.hidden=!T.length;if(!T.length||!R)return;
  const rows=[...R.TR].sort((a,b)=>(b.t.cap?b.pk/b.t.cap:0)-(a.t.cap?a.pk/a.t.cap:0));
  $('#trafo-rows').innerHTML=rows.map(r=>{const c=+r.t.cap||0,l=c?r.pk/c*100:0,col=r.t.id?tCol(r.t):'#b0b6bf';return`<tr data-t="${esc(r.t.id)}"><td><span class="sw" style="background:${col}"></span>${esc(r.t.name)}</td><td>${r.no} / ${nf.format(r.nw)}</td><td>${nf.format(r.pk)}</td><td>${c?nf.format(c):'–'}</td><td>${r.t.pk?nf.format(r.t.pk):'–'}</td><td><span class="lb"><i style="width:${Math.min(100,l)}%;background:${l>100?'var(--bad)':l>80?'var(--accent)':'var(--blue)'}"></i></span>${c?nf.format(l)+'%':''}</td></tr>`}).join('');
@@ -403,9 +413,9 @@ document.addEventListener('keydown',e=>{const inField=/INPUT|SELECT|TEXTAREA/.te
  else if((e.key==='Delete'||e.key==='Backspace')&&!inField&&sel){e.preventDefault();del()}});
 $('#jdet').addEventListener('toggle',()=>{if($('#jdet').open)$('#json').value=JSON.stringify(state)});
 $('#copy').onclick=async()=>{$('#json').value=JSON.stringify(state);try{await navigator.clipboard.writeText($('#json').value);$('#jmsg').textContent='Gekopieerd.'}catch(e){$('#json').select();$('#jmsg').textContent='Selecteer en kopieer handmatig.'}};
-$('#load').onclick=()=>{try{const s=JSON.parse($('#json').value);if(!Array.isArray(s.objs))throw 0;const n=clamp(+s.n||8,4,28);
+$('#load').onclick=()=>{try{const s=JSON.parse($('#json').value);if(!Array.isArray(s.objs))throw 0;const n=clamp(+s.n||8,4,s.geo?160:28);
  s.objs=s.objs.filter(o=>TYPES[o.type]).map((o,k)=>Object.assign({},TYPES[o.type].d,o,{id:+o.id||1000+k,i:clamp(+o.i|0,0,n-1),j:clamp(+o.j|0,0,n-1),name:String(o.name||TYPES[o.type].l).slice(0,60)}));
- setState({v:2,n,trafo:+s.trafo||400,strat:STRATS.some(x=>x[0]===s.strat)?s.strat:'ongestuurd',nbkw:+s.nbkw||4,buurt:s.buurt,grid:s.grid,trafos:Array.isArray(s.trafos)?s.trafos.map(t=>({id:String(t.id),name:String(t.name||'Trafo').slice(0,60),cap:+t.cap||0,nbl:+t.nbl||0,pk:+t.pk||0,i:clamp(+t.i|0,0,n-1),j:clamp(+t.j|0,0,n-1),src:String(t.src||'').slice(0,80)})):[],objs:s.objs});$('#jmsg').textContent='Geladen.'}
+ setState({v:2,n:s.geo?clamp(+s.n||8,4,160):n,geo:s.geo&&Array.isArray(s.geo.poly)?s.geo:undefined,trafo:+s.trafo||400,strat:STRATS.some(x=>x[0]===s.strat)?s.strat:'ongestuurd',nbkw:+s.nbkw||4,buurt:s.buurt,grid:s.grid,trafos:Array.isArray(s.trafos)?s.trafos.map(t=>({id:String(t.id),name:String(t.name||'Trafo').slice(0,60),cap:+t.cap||0,nbl:+t.nbl||0,pk:+t.pk||0,i:clamp(+t.i|0,0,n-1),j:clamp(+t.j|0,0,n-1),src:String(t.src||'').slice(0,80)})):[],objs:s.objs});$('#jmsg').textContent='Geladen.'}
  catch(e){$('#jmsg').textContent='Dit is geen geldige buurt-JSON.'}};
 new MutationObserver(applyTheme).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change',applyTheme);
@@ -443,8 +453,8 @@ $('#imp-q').addEventListener('input',e=>{const q=e.target.value.trim();pick_=nul
    $('#imp-sug').querySelectorAll('button').forEach(x=>x.setAttribute('aria-selected',x===b));choose({code:d.buurtcode,naam:d.buurtnaam||d.weergavenaam,gemeente:d.gemeentenaam||''},true)}}
   catch(err){$('#imp-sug').innerHTML=`<p class="note">Zoeken lukt niet (${esc(err.message)}). Vul de buurtcode in, bijv. BU03440420.</p>`}},250)});
 $('#imp-go').onclick=async()=>{if(!pick_)return;const b=$('#imp-go');b.disabled=true;
- try{const s=await importBuurt(pick_,{evm:$('#imp-evm').value,evp:+$('#imp-evp').value||0,pv:+$('#imp-pv').value||0,wp:$('#imp-wp').checked});setState(s);ist(`Klaar: ${nf.format(s.buurt.vbo)} verblijfsobjecten samengevoegd tot ${s.objs.length} blokken op een grid van ${s.n}×${s.n}, ${s.trafos.length} trafo's. `+(s.buurt.lab==null?'Energielabels konden niet worden opgehaald; alle labels zijn geschat uit het bouwjaar. ':`Geregistreerde energielabels gevonden voor ${nf.format(s.buurt.lab)} panden. `)+
-  (s.buurt.ev.mode==='pct'?`Elektrische auto's: scenario ${s.buurt.ev.pct}% van ${nf1.format(s.buurt.ev.apa)} auto per adres.`:s.buurt.ev.msr?`Elektrische auto's: ${nf1.format(s.buurt.ev.share*100)}% van de auto's, uit ${s.buurt.ev.msr} MSR's in SlimLaden.`:`Geen EV-data van SlimLaden voor deze buurt: landelijk gemiddelde gebruikt (7,8% van 0,95 auto per adres).`));showTab('lab')}
+ try{const s=await importBuurt(pick_,{evm:$('#imp-evm').value,evp:+$('#imp-evp').value||0,pv:+$('#imp-pv').value||0,wp:$('#imp-wp').checked,geo:!!($('#imp-geo')&&$('#imp-geo').checked)});setState(s);ist(`Klaar: ${nf.format(s.buurt.vbo)} verblijfsobjecten samengevoegd tot ${s.objs.length} blokken op een grid van ${s.n}×${s.n}, ${s.trafos.length} trafo's. `+(s.buurt.lab==null?'Energielabels konden niet worden opgehaald; alle labels zijn geschat uit het bouwjaar. ':`Geregistreerde energielabels gevonden voor ${nf.format(s.buurt.lab)} panden. `)+
+  (s.buurt.ev.mode==='pct'?`Elektrische auto's: scenario ${s.buurt.ev.pct}% van ${nf1.format(s.buurt.ev.apa)} auto per adres.`:s.buurt.ev.msr?`Elektrische auto's: ${nf1.format(s.buurt.ev.share*100)}% van de auto's, uit ${s.buurt.ev.msr} MSR's in SlimLaden.`:`Geen EV-data van SlimLaden voor deze buurt: landelijk gemiddelde gebruikt (7,8% van 0,95 auto per adres).`)+(s.buurt.geo?` Kaartlagen: ${nf.format(s.buurt.geo.n)} gebouwvormen uit 3DBAG`+(s.buurt.geo.bgt?', wegen en water uit de BGT':'')+(s.buurt.geo.plan?', bouwvlakken uit de bestemmingsplannen':'')+'.'+(s.buurt.geo.msg?' Let op: '+s.buurt.geo.msg+'.':''):''));showTab('lab')}
  catch(err){ist('Importeren mislukt: '+err.message+(location.protocol==='file:'?' Open Buurtlab via een webserver.':' Werkt het hier niet, gebruik dan rickwol.github.io/buurtlab.'))}
  b.disabled=false};
 async function importBuurt(pk,opt){
@@ -462,16 +472,19 @@ async function importBuurt(pk,opt){
  try{const j=await getJSON(`${RIVM}?service=WFS&version=1.0.0&request=GetFeature&typeName=nl:rvo_energielabels&outputFormat=application/json&maxFeatures=50000&bbox=${bb}&propertyName=identificatie,dominant_label,aant_labels`);
   labels={};for(const f of j.features||[]){const p=f.properties||{},l=mapLab(p.dominant_label);if(l)labels[pid(p.identificatie)]={l,n:+p.aant_labels||1}}}catch(e){labels=null}
  ist('Gebouwen samenvoegen…');
- return buildFromBag({polys,vbos,pands,labels,evl,msrs,code:pk.code,naam:pr.buurtnaam||pk.naam,gemeente:pr.gemeentenaam||pk.gemeente,opt})}
+ const s=buildFromBag({polys,vbos,pands,labels,evl,msrs,code:pk.code,naam:pr.buurtnaam||pk.naam,gemeente:pr.gemeentenaam||pk.gemeente,opt});
+ if(s.geo&&window.BuurtGeo){const r=await BuurtGeo.load(s,ist);s.buurt.geo=r}
+ return s}
 function buildFromBag({polys,vbos,pands,labels,evl,msrs,code,naam,gemeente,opt}){
  const LB=id=>labels&&labels[id];
  const lat0=(polys[0][0].reduce((s,p)=>s+p[1],0))/polys[0][0].length,lon0=polys[0][0][0][0],kx=111320*Math.cos(lat0*Math.PI/180),ky=110574;
  const XY=([lo,la])=>[(lo-lon0)*kx,(la-lat0)*ky];
  const bad=/ingetrokken|niet gerealiseerd|ten onrechte|gesloopt/i;
+ const u2p={};for(const p of pands)if(p.id!=null)u2p[String(p.id)]=pid((p.properties||{}).identificatie);
  const pmap={};for(const p of pands){const pr=p.properties||{};if(bad.test(pr.status||'')||!p.geometry)continue;pmap[pid(pr.identificatie)]={pr,geo:p.geometry}}
  const byP={};let nV=0;
  for(const v of vbos){const pr=v.properties||{};if(bad.test(pr.status||'')||!v.geometry)continue;const c=v.geometry.coordinates;if(!inPolys(c,polys))continue;
-  const ps=Array.isArray(pr.pand)?pr.pand:pr.pand?[pr.pand]:[];const id=ps.length?pid(ps[0]):'v'+nV;nV++;
+  const ph=pr['pand.href'],ps=Array.isArray(pr.pand)?pr.pand:pr.pand?[pr.pand]:ph?(Array.isArray(ph)?ph:[ph]).map(h=>u2p[String(h).split('/').pop()]||String(h)):[];const id=ps.length?pid(ps[0]):'v'+nV;nV++;
   (byP[id]=byP[id]||{w:0,wm2:0,u:{},str:{},pt:c}).pt=byP[id].pt;const B=byP[id];
   const gd=String(pr.gebruiksdoel||'').split(/[,;]/)[0].trim(),m2=+pr.oppervlakte||0;
   if(gd==='woonfunctie'){B.w++;B.wm2+=m2}else if(UTIL[gd]){B.u[gd]=(B.u[gd]||0)+m2}
@@ -481,9 +494,9 @@ function buildFromBag({polys,vbos,pands,labels,evl,msrs,code,naam,gemeente,opt})
   const cen=ring?XY([ring.reduce((s,p)=>s+p[0],0)/ring.length,ring.reduce((s,p)=>s+p[1],0)/ring.length]):XY(B.pt);
   const street=Object.entries(B.str).sort((a,b)=>b[1]-a[1])[0];
   const lb=LB(id),lab=lb?lb.l:labelFromYear(bj),real=lb?Math.min(lb.n,Math.max(1,B.w)):0;
-  if(B.w>=4)blocks.push({type:'app',aantal:B.w,m2:B.wm2/B.w,bj,lab,real,x:cen[0],y:cen[1],street:street&&street[0]});
+  if(B.w>=4)blocks.push({type:'app',aantal:B.w,m2:B.wm2/B.w,bj,lab,real,x:cen[0],y:cen[1],street:street&&street[0],pids:[id]});
   else if(B.w>0)single.push({id,w:B.w,m2:B.wm2,bj,lab,real,x:cen[0],y:cen[1],ring,street:street&&street[0]});
-  for(const gd in B.u){const m2=B.u[gd];if(m2<30)continue;const[t,fn,nm]=UTIL[gd];blocks.push({type:t,func:fn,m2,bj,lab,real:lb?1:0,x:cen[0],y:cen[1],street:street&&street[0],nm})}}
+  for(const gd in B.u){const m2=B.u[gd];if(m2<30)continue;const[t,fn,nm]=UTIL[gd];blocks.push({type:t,func:fn,m2,bj,lab,real:lb?1:0,x:cen[0],y:cen[1],street:street&&street[0],nm,pids:B.w>=4?[]:[id]})}}
  const parent=single.map((_,k)=>k),find=k=>{while(parent[k]!==k){parent[k]=parent[parent[k]];k=parent[k]}return k};
  const vmap=new Map();single.forEach((s,k)=>{if(!s.ring)return;const seen=new Set();for(const[x,y]of s.ring){const key=x.toFixed(6)+','+y.toFixed(6);if(seen.has(key))continue;seen.add(key);const l=vmap.get(key);if(l)l.push(k);else vmap.set(key,[k])}});
  const pairs=new Map();for(const l of vmap.values())for(let a=0;a<l.length;a++)for(let b=a+1;b<l.length;b++){const key=l[a]<l[b]?l[a]+'|'+l[b]:l[b]+'|'+l[a];pairs.set(key,(pairs.get(key)||0)+1)}
@@ -493,7 +506,7 @@ function buildFromBag({polys,vbos,pands,labels,evl,msrs,code,naam,gemeente,opt})
   for(let c=0;c<m.length;c+=10){const ch=m.slice(c,c+10),w=ch.reduce((s,a)=>s+a.w,0),m2=ch.reduce((s,a)=>s+a.m2,0),bj=Math.round(ch.reduce((s,a)=>s+a.bj*a.w,0)/w);
    const st={},lv={};ch.forEach(a=>{if(a.street)st[a.street]=(st[a.street]||0)+a.w;lv[a.lab]=(lv[a.lab]||0)+a.w});const street=Object.entries(st).sort((a,b)=>b[1]-a[1])[0];
    const lab=Object.entries(lv).sort((a,b)=>b[1]-a[1])[0][0],real=ch.reduce((s,a)=>s+a.real,0);
-   blocks.push({type:w<=2&&ch.length<=2?'vrij':'rij',aantal:w,m2:m2/w,bj,lab,real,x:ch.reduce((s,a)=>s+a.x,0)/ch.length,y:ch.reduce((s,a)=>s+a.y,0)/ch.length,street:street&&street[0]})}}
+   blocks.push({type:w<=2&&ch.length<=2?'vrij':'rij',pids:ch.map(a=>a.id),aantal:w,m2:m2/w,bj,lab,real,x:ch.reduce((s,a)=>s+a.x,0)/ch.length,y:ch.reduce((s,a)=>s+a.y,0)/ch.length,street:street&&street[0]})}}
  if(!blocks.length)throw new Error('geen gebouwen gevonden in deze buurt.');
  let M=[];
  if(msrs&&msrs.length){for(const r of msrs){const pts=[];let inside=inPolys([r[1]/1e5,r[2]/1e5],polys);const d=r[8];for(let k=0;k<d.length;k+=2){const ll=[(r[1]+d[k])/1e5,(r[2]+d[k+1])/1e5];if(!inside&&inPolys(ll,polys))inside=true;pts.push(XY(ll))}
@@ -503,18 +516,20 @@ function buildFromBag({polys,vbos,pands,labels,evl,msrs,code,naam,gemeente,opt})
    if(!best)for(const m of M){const dd=(m.loc[0]-x)**2+(m.loc[1]-y)**2;if(dd<bd){bd=dd;best=m}}return best};
   if(M.length)for(const b of blocks){const m=near(b.x,b.y);b.msr=m?m.id:''}}
  let bx0=Infinity,by0=Infinity,bx1=-Infinity,by1=-Infinity;for(const b of blocks){bx0=Math.min(bx0,b.x);bx1=Math.max(bx1,b.x);by0=Math.min(by0,b.y);by1=Math.max(by1,b.y)}
- const span=Math.max(bx1-bx0,by1-by0,50);let n=clamp(Math.ceil(span/50)+1,8,24),merged;
- for(let f=1;;f++){const cell=span/(n-1)*f,grp={};
+ const GEOI=opt.geo?(()=>{let a=Infinity,b=Infinity,c=-Infinity,d=-Infinity;for(const p of polys)for(const pt of p[0]){const[x,y]=XY(pt);a=Math.min(a,x);c=Math.max(c,x);b=Math.min(b,y);d=Math.max(d,y)}return{a,b,c,d}})():null;
+ if(GEOI){bx0=GEOI.a;by1=GEOI.d;bx1=GEOI.c;by0=GEOI.b}
+ const span=Math.max(bx1-bx0,by1-by0,50);let n=GEOI?clamp(Math.ceil(span/TILE)+2,8,160):clamp(Math.ceil(span/50)+1,8,24),merged;
+ for(let f=1;;f++){const cell=GEOI?TILE:span/(n-1)*f,grp={};
   for(const b of blocks){const lab=b.lab,ci=Math.floor((b.x-bx0)/cell),cj=Math.floor((by1-b.y)/cell);
-   const key=[b.msr||'',b.type,b.func||'',b.type==='rij'||b.type==='vrij'||b.type==='app'?lab:'',ci,cj].join('|');const g=grp[key]=grp[key]||{...b,aantal:0,m2s:0,bjs:0,ws:0,xs:0,ys:0,k:0,streets:{},rl:0,nu:0};g.rl+=b.real||0;g.nu+=b.aantal||1;
+   const key=[b.msr||'',b.type,b.func||'',b.type==='rij'||b.type==='vrij'||b.type==='app'?lab:'',ci,cj].join('|');const g=grp[key]=grp[key]||{...b,aantal:0,m2s:0,bjs:0,ws:0,xs:0,ys:0,k:0,streets:{},rl:0,nu:0,pids:[]};g.pids=g.pids.concat(b.pids||[]);g.rl+=b.real||0;g.nu+=b.aantal||1;
    const w=b.aantal||1;g.aantal+=b.aantal||0;g.m2s+=b.aantal?b.m2*b.aantal:b.m2;g.bjs+=(b.bj||0)*w;g.ws+=w;g.xs+=b.x;g.ys+=b.y;g.k++;if(b.street)g.streets[b.street]=(g.streets[b.street]||0)+w}
-  merged=Object.values(grp);if(merged.length<=n*n*.8||f>6)break}
+  merged=Object.values(grp);if(GEOI||merged.length<=n*n*.8||f>6)break}
  const objs=[],used=new Set();let id=0;merged.sort((a,b)=>(b.aantal||b.m2s/100)-(a.aantal||a.m2s/100));
- const cell=span/(n-1);let lpAcc=0,pvAcc=0;const apa=evl?evl.apa:.95,evPerW=apa*(opt.evm==='pct'?opt.evp/100:evl?evl.share:.078);
+ const cell=GEOI?TILE:span/(n-1);let lpAcc=0,pvAcc=0;const apa=evl?evl.apa:.95,evPerW=apa*(opt.evm==='pct'?opt.evp/100:evl?evl.share:.078);
  for(const g of merged){const x=g.xs/g.k,y=g.ys/g.k;let i=clamp(Math.round((x-bx0)/cell),0,n-1),j=clamp(Math.round((by1-y)/cell),0,n-1);
   if(used.has(i+','+j)){let best=null,bd=1e9;for(let a=0;a<n;a++)for(let c=0;c<n;c++){if(used.has(a+','+c))continue;const d=(a-i)**2+(c-j)**2;if(d<bd){bd=d;best=[a,c]}}if(!best)continue;[i,j]=best}
   used.add(i+','+j);const bj=Math.round(g.bjs/g.ws)||0,lab=g.lab||labelFromYear(bj),rs=Math.round(Math.min(1,g.rl/g.nu)*100),lsrc=rs?`label ${lab}: ${rs}% geregistreerd (EP-Online via RIVM), rest geschat uit bouwjaar`:`label ${lab} geschat uit bouwjaar`,st=Object.entries(g.streets).sort((a,b)=>b[1]-a[1])[0],sn=st?st[0]:'';
-  const o=Object.assign({id:++id,type:g.type,i,j},TYPES[g.type].d);if(g.msr)o.msr=g.msr;
+  const o=Object.assign({id:++id,type:g.type,i,j},TYPES[g.type].d);if(g.msr)o.msr=g.msr;if(GEOI)o.pids=[...new Set(g.pids)];
   if(TYPES[g.type].cat==='w'){o.aantal=g.aantal;o.m2=Math.round(g.m2s/g.aantal)||80;o.label=lab;o.verw=opt.wp&&bj>=2015?'wp_lucht':'gas';
    lpAcc+=g.aantal*evPerW;o.lp=Math.floor(lpAcc);lpAcc-=o.lp;o.evkwh=3500;pvAcc+=g.aantal*opt.pv/100;const npv=Math.floor(pvAcc);pvAcc-=npv;o.pv=Math.round(npv*(g.type==='app'?1:3.5)*10)/10;
    o.name=(g.type==='app'?'Flat ':g.type==='vrij'?'Huis ':'Rij ')+(sn||'zonder straat')+(bj?` (${bj})`:'');
@@ -524,8 +539,10 @@ function buildFromBag({polys,vbos,pands,labels,evl,msrs,code,naam,gemeente,opt})
  const usedM=new Set(objs.map(o=>o.msr).filter(Boolean)),tr=M.filter(m=>usedM.has(m.id)).map((m,k)=>({id:m.id,name:m.name?'MSR '+m.name:'MSR '+m.id,cap:m.cap||0,nbl:m.nbl||0,pk:m.pk||0,src:m.cap?`Liander, ${m.ntr} transformator${m.ntr>1?'en':''}`:'geen capaciteitsdata',
   i:clamp(Math.round((m.loc[0]-bx0)/cell),0,n-1),j:clamp(Math.round((by1-m.loc[1])/cell),0,n-1)}));
  const nw=objs.reduce((s,o)=>s+(TYPES[o.type].cat==='w'?o.aantal:0),0),grid=TRAFO[code]||null;
- return{v:2,n,trafos:tr,trafo:tr.length&&tr.every(t=>t.cap>0)?tr.reduce((s,t)=>s+t.cap,0):grid?grid[1]:Math.max(400,Math.ceil(nw/120)*400),strat:state.strat||'ongestuurd',nbkw:state.nbkw??4,buurt:{code,naam,gemeente,vbo:nV,lab:labels?Object.keys(labels).length:null,ev:{share:evl?evl.share:.078,apa,msr:evl?evl.n:0,mode:opt.evm,pct:opt.evp}},grid,objs}}
-window.__buurtlab={buildFromBag,get state(){return state},get R(){return R},recompute,setState};
+ const geo=GEOI?{v:1,lon0,lat0,kx,ky,x0:bx0,y1:by1,cell:TILE,sloop:[],poly:polys.map(p=>p.map(r=>r.map(([x,y])=>[+x.toFixed(6),+y.toFixed(6)])))}:undefined;
+ return{v:2,n,geo,trafos:tr,trafo:tr.length&&tr.every(t=>t.cap>0)?tr.reduce((s,t)=>s+t.cap,0):grid?grid[1]:Math.max(400,Math.ceil(nw/120)*400),strat:state.strat||'ongestuurd',nbkw:state.nbkw??4,buurt:{code,naam,gemeente,vbo:nV,lab:labels?Object.keys(labels).length:null,ev:{share:evl?evl.share:.078,apa,msr:evl?evl.n:0,mode:opt.evm,pct:opt.evp}},grid,objs}}
+window.__buurtlab={buildFromBag,get state(){return state},get R(){return R},recompute,setState,select:id=>select(id),
+ screen:(i,j,y=4)=>{const v=new THREE.Vector3(pos(i),y,pos(j)).project(camera),r=renderer.domElement.getBoundingClientRect();return[Math.round(r.left+(v.x+1)/2*r.width),Math.round(r.top+(1-v.y)/2*r.height)]}};
 
 
 /* ---------- tabs en kaart ---------- */
@@ -569,6 +586,8 @@ syncControls();setHint();renderName();renderEditor();
 const hadState=!!(()=>{try{return localStorage.getItem(KEY)}catch(e){return null}})();$('#start-door').hidden=!hadState;
 try{initThree()}catch(err){view.innerHTML='<p class="hint" style="position:static;margin:20px">De 3D-weergave kon niet laden in deze browser. Het rekenwerk werkt wel.</p>'}
 rebuildAll();
+if(state.geo&&window.BuurtGeo){const st=t=>{const l=$('#geo-load');if(l)l.textContent=t};$('#view').insertAdjacentHTML('beforeend','<p class="hint" id="geo-load" style="top:12px;bottom:auto">Kaartlagen laden…</p>');
+ BuurtGeo.load(state,st).then(()=>{BuurtGeo.setN(N);buildGround();rebuildAll();const l=$('#geo-load');if(l)l.remove()}).catch(e=>st('Kaartlagen laden lukt niet: '+e.message))}
 showTab(location.hash==='#ontwerpen'?'lab':'kies');
 loadData().then(()=>{$('#loading').remove();recompute()}).catch(err=>{$('#loading').textContent='De profielen konden niet worden geladen ('+err.message+'). Open Buurtlab via een webserver, bijvoorbeeld rickwol.github.io/buurtlab.'});
 }
