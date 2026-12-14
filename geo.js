@@ -1,9 +1,9 @@
 /* Buurtlab geo-laag: echte gebouwvormen (3DBAG), wegen/water/groen (BGT) en bouwvlakken (bestemmingsplannen, PDOK).
    Alles in het lokale meterstelsel van de import (XY t.o.v. lon0/lat0), op een raster van 12 m. */
 window.BuurtGeo=(()=>{
-const BAG3D='https://api.3dbag.nl/collections/pand/items',BGT='https://api.pdok.nl/lv/bgt/ogc/v1/collections/',
+const BAG3D='https://api.3dbag.nl/collections/pand/items',BGT='https://api.pdok.nl/kadaster/bgt/ogc/v1/collections/',
  PLU='https://service.pdok.nl/kadaster/plu/wms/v1_0',TILE=12;
-const BGTC={wegdeel:'weg',ondersteunendwegdeel:'weg',waterdeel:'water',ondersteunendwaterdeel:'water',begroeidterreindeel:'groen',onbegroeidterreindeel:'erf'};
+const BGTC={wegdeel:'weg',ondersteunendwegdeel:'weg',waterdeel:'water',ondersteunendwaterdeel:'water'} // groen en erven alleen voor de grondkleur: niet ophalen (scheelt ~6 MB per buurt);
 const COL={weg:'#7f8792',pad:'#c4bfb5',water:'#79aed3',groen:'#9cc67a',erf:'#d6d0c2'};
 const BLOCK={weg:1,pad:1,water:1}; // hier kan nooit gebouwd worden
 
@@ -25,8 +25,9 @@ const LL=(x,y)=>[G.lon0+x/G.kx,G.lat0+y/G.ky];
 const cellXY=(i,j)=>[G.x0+i*TILE,G.y1-j*TILE];
 const inRing=(pt,r)=>{let c=false;for(let i=0,j=r.length-1;i<r.length;j=i++){const xi=r[i][0],yi=r[i][1],xj=r[j][0],yj=r[j][1];if((yi>pt[1])!==(yj>pt[1])&&pt[0]<(xj-xi)*(pt[1]-yi)/(yj-yi)+xi)c=!c}return c};
 const inPoly=(pt,p)=>inRing(pt,p[0])&&!p.slice(1).some(h=>inRing(pt,h));
-async function getJSON(u){const r=await fetch(u,{headers:{Accept:'application/geo+json, application/json'}});if(!r.ok)throw new Error('HTTP '+r.status+' van '+new URL(u).host);return r.json()}
-async function pages(u,lab,max=80){let out=[],p=0;while(u&&p<max){const j=await getJSON(u);out=out.concat(j.features||[]);status(`${lab}: ${out.length} opgehaald…`);const nx=(j.links||[]).find(l=>l.rel==='next');u=nx?nx.href:null;p++}return out}
+async function getJSON(u,tries=3){for(let k=1;;k++){let r;try{r=await fetch(u,{headers:{Accept:'application/geo+json, application/json'}})}catch(e){if(k>=tries)throw e;await new Promise(f=>setTimeout(f,1500*k));continue}
+ if(r.ok)return r.json();if(k>=tries||r.status<500&&r.status!==429)throw new Error('HTTP '+r.status+' van '+new URL(u).host);await new Promise(f=>setTimeout(f,1500*k))}} // opnieuw proberen bij 5xx/429
+async function pages(u,lab,max=80,each){let out=[],n=0,p=0;while(u&&p<max){let j=await getJSON(u);const fs=j.features||[];n+=fs.length;if(each)each(fs,j);else out=out.concat(fs);status(`${lab}: ${n} opgehaald…`);const nx=(j.links||[]).find(l=>l.rel==='next');u=nx?nx.href:null;p++}return out}
 
 /* ---------- 3DBAG ---------- */
 function affineRD(){ // RD -> lokaal XY, gefit op drie punten rond het gebied
@@ -59,13 +60,14 @@ function parse3dbag(raw,trans,A){
 
 /* ---------- BGT ---------- */
 async function loadBgt(){const bb=G.bb.map(v=>v.toFixed(6)).join(','),out={weg:[],pad:[],water:[],groen:[],erf:[]};
- for(const c in BGTC){let fs=[];try{fs=await pages(`${BGT}${c}/items?f=json&limit=1000&bbox=${bb}`,'BGT '+c)}catch(e){if(c==='wegdeel'||c==='waterdeel')throw e;continue}
-  for(const f of fs){const p=f.properties||{};if(p.termination_date||(p.status&&p.status!=='bestaand')||!f.geometry)continue;
+ for(const c in BGTC){
+  const take=fs=>{for(const f of fs){const p=f.properties||{};if(p.termination_date||(p.status&&p.status!=='bestaand')||!f.geometry)continue;
    if(+p.relatieve_hoogteligging>0)continue;
    let k=BGTC[c];if(k==='weg'&&/fiets|voet|ruiter|voetgangers|woonerf/.test(p.functie||''))k='pad';
-   if(k==='weg'&&/berm|verkeerseiland/.test(p.functie||''))k='groen';
+   if(k==='weg'&&/berm|verkeerseiland/.test(p.functie||''))continue;
    const ps=f.geometry.type==='Polygon'?[f.geometry.coordinates]:f.geometry.type==='MultiPolygon'?f.geometry.coordinates:[];
-   for(const pg of ps)out[k].push(pg.map(r=>r.map(([lo,la])=>XY(lo,la))))}}
+   for(const pg of ps)out[k].push(pg.map(r=>r.map(([lo,la])=>XY(lo,la))))}};
+  try{await pages(`${BGT}${c}/items?f=json&limit=1000&bbox=${bb}`,'BGT '+c,80,take)}catch(e){if(c==='wegdeel'||c==='waterdeel')throw e}}
  return out}
 
 /* ---------- bouwvlakken (bestemmingsplannen via WMS) ---------- */
@@ -141,9 +143,10 @@ async function load(state,st){ST={N:state.n};G=state.geo;status=st||status;ready
  try{status('3DBAG-gebouwen ophalen…');
   const corners=[[x0,y0],[x1,y0],[x0,y1],[x1,y1]].map(p=>wgs2rd(...p)),xs=corners.map(c=>c[0]),ys=corners.map(c=>c[1]);
   const bb=[Math.min(...xs)-15,Math.min(...ys)-15,Math.max(...xs)+15,Math.max(...ys)+15].map(v=>v.toFixed(1)).join(',');
-  let u=`${BAG3D}?bbox=${bb}&limit=100`,raw=[],trans=new Map(),p=0;
-  while(u&&p<150){const j=await getJSON(u);const tf=j.metadata&&j.metadata.transform;for(const f of j.features||[]){raw.push(f);trans.set(f,tf)}status(`3DBAG-gebouwen: ${raw.length} opgehaald…`);const nx=(j.links||[]).find(l=>l.rel==='next');u=nx?nx.href:null;p++}
-  status('Gebouwvormen omzetten…');parse3dbag(raw,trans,affineRD());bag3dOK=true}
+  const A=affineRD();let u=`${BAG3D}?bbox=${bb}&limit=100`,n=0,p=0;
+  while(u&&p<150){let j=await getJSON(u);const tf=j.metadata&&j.metadata.transform,fs=j.features||[],trans=new Map(fs.map(f=>[f,tf]));n+=fs.length;
+   parse3dbag(fs,trans,A);const nx=(j.links||[]).find(l=>l.rel==='next');u=nx?nx.href:null;j=null;p++;status(`3DBAG-gebouwen: ${n} opgehaald en omgezet…`)}
+  bag3dOK=true}
  catch(e){bag3dOK=false;msgs.push('3DBAG niet bereikbaar ('+e.message+')')}
  try{status('Wegen, water en groen ophalen (BGT)…');BGTD=await loadBgt();bgtOK=true}catch(e){bgtOK=false;msgs.push('BGT niet bereikbaar ('+e.message+')')}
  try{status('Bouwvlakken ophalen (bestemmingsplannen)…');plan=await loadPlan();planOK=plan.nInk>0||plan.hasE;if(!planOK){plan=null;msgs.push('geen bestemmingsplan gevonden voor deze buurt')}}catch(e){plan=null;planOK=false;msgs.push('bestemmingsplannen niet bereikbaar ('+e.message+')')}
