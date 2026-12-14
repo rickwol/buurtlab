@@ -123,6 +123,7 @@ table.tt{width:100%;border-collapse:collapse;font-size:15px;margin:8px 0}.tt th{
     </div>
     <div class="two"><label class="fld"><span>Woningen met zonnepanelen (%)</span><input id="imp-pv" type="number" min="0" max="100" value="30"></label></div>
     <label class="chk"><input id="imp-wp" type="checkbox" checked> Woningen vanaf bouwjaar 2015 met warmtepomp, de rest met cv-ketel</label>
+    <label class="chk"><input id="imp-geo" type="checkbox" checked> Echte kaart: gebouwvormen (3DBAG), wegen en water (BGT) en bouwvlakken (bestemmingsplannen). Nieuwbouw kan dan alleen op vrije grond.</label>
     <div class="acts" style="margin-top:12px"><button class="btn prim" id="imp-go" disabled>Importeren en ontwerpen</button></div>
     <p class="note" id="imp-st" role="status"></p>
     <hr>
@@ -136,7 +137,7 @@ table.tt{width:100%;border-collapse:collapse;font-size:15px;margin:8px 0}.tt th{
   <section class="stage" aria-label="3D-buurt">
     <div id="view"></div>
     <div class="hint" id="hint"></div>
-    <div class="vbtn"><button class="btn" id="tmap" aria-pressed="false" hidden>Kleur per trafo</button><button class="btn" id="heatmap" aria-pressed="false">Kleur op piekbijdrage</button></div>
+    <div class="vbtn"><button class="btn" id="tmap" aria-pressed="false" hidden>Kleur per trafo</button><button class="btn" id="heatmap" aria-pressed="false">Kleur op piekbijdrage</button><button class="btn" id="bmap" aria-pressed="false" hidden>Bouwruimte</button></div>
     <div class="bar" id="bar" role="toolbar" aria-label="Bouwbalk"></div>
     <div class="load" id="loading">Kwartierprofielen 2024 laden…</div>
   </section>
@@ -211,6 +212,7 @@ table.tt{width:100%;border-collapse:collapse;font-size:15px;margin:8px 0}.tt th{
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script src="geo.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

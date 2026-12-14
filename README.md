@@ -24,10 +24,21 @@ Zoekt een CBS-buurt op en haalt via PDOK de panden en verblijfsobjecten uit de B
 
 Blokken in dezelfde rastercel en met hetzelfde label worden samengevoegd, en het grid schaalt mee met de buurt. Energielabels komen per pand uit EP-Online via de RIVM-dienst `rvo_energielabels`. Waar geen label geregistreerd is, schat Buurtlab het uit het bouwjaar. Elk blok wordt gekoppeld aan de MSR waarvan een aangesloten adrespunt het dichtst bij ligt (uit SlimLaden). De trafo's komen als huisjes in 3D, met kleuring per trafo en de belasting per trafo. In het Liander-gebied komen per trafo de capaciteit, de NBL-limiet en de gemeten piek mee. Bij een eigen ontwerp kun je zelf trafo's toevoegen en gebouwen toewijzen.
 
+## Echte kaart (3DBAG, BGT, bestemmingsplannen)
+
+Met de optie "Echte kaart" bij het importeren gebruikt Buurtlab een raster van 12 m op de echte ligging van de buurt:
+- Gebouwvormen uit [3DBAG](https://3dbag.nl) (LoD2.2, TU Delft). Elk BAG-blok krijgt de vormen van zijn eigen panden; panden zonder verblijfsobject (schuren, garages) staan er grijs bij.
+- Wegen, paden, water, groen en erven uit de BGT (PDOK OGC API).
+- Bouwvlakken uit de bestemmingsplannen (PDOK, WMS `kadaster/plu`, laag `bouwvlak`). De binnenkant wordt bepaald met een flood fill op de getekende vlakken.
+
+Nieuwbouw kan alleen op vrije grond: niet op wegen, paden, water, bestaande panden of buiten de buurt. Groen = vrij en binnen een bouwvlak, geel = vrij maar buiten een bouwvlak (vraagt een planwijziging). Een echt pand verwijderen is slopen: de grond komt vrij. De knop "Bouwruimte" toont het raster; bij een geselecteerd gebouw staat de bestemming (GetFeatureInfo op `enkelbestemming`).
+Coördinaten: RD naar WGS84 met de benaderingsformules (ongeveer 0,3 m nauwkeurig).
+
 ## Bestanden
 
 - `index.html`: opmaak
 - `app.js`: model, 3D (Three.js via CDN), editor en import
+- `geo.js`: kaartlagen (3DBAG, BGT, bouwvlakken) en het bouwraster
 - `profielen/profielen_2024.csv`: kwartierprofielen (gemiddelde = 1), temperatuur en day-ahead-prijs
 - `profielen/ev_msr.json`: per MSR uit SlimLaden `[lon, lat, adrespunten (max 100), EV's, personenauto's]`
 - `profielen/msr/{lon*20}_{lat*20}.json`: MSR's per kaarttegel `[id, lon·1e5, lat·1e5, capaciteit kW, NBL kW, gemeten piek kW, naam, aantal transformatoren, adrespunten als offsets]`, uit SlimLaden gekoppeld aan het dichtstbijzijnde Liander-station (≤200 m)
