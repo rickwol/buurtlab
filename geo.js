@@ -44,29 +44,60 @@ function triRing(rings,proj){ // vlak (met gaten) trianguleren in zijn eigen vla
  if(THREE.ShapeUtils.isClockWise(c))c.reverse();holes.forEach(h=>{if(!THREE.ShapeUtils.isClockWise(h))h.reverse()});
  const all=[...ext,...rings.slice(1).flat()],tris=THREE.ShapeUtils.triangulateShape(c,holes),out=[];
  for(const t of tris)for(const k of t)out.push(all[k]);return out}
+const LOD=()=>window.BUURTLAB_LOD||'2.2';
+const r1=v=>Math.round(v*10)/10;
+const sArea=r=>{let a=0;for(let i=0,j=r.length-1;i<r.length;j=i++)a+=(r[j][0]-r[i][0])*(r[j][1]+r[i][1]);return a/2};
+function extrude(parts){const t=[];for(const[h,rings0]of parts){
+  // buitenring tegen de klok in, gaten met de klok mee: dan wijzen alle gevels naar buiten
+  const rings=rings0.map((r,k)=>{const ccw=sArea(r)>0;return(k===0)===ccw?r:r.slice().reverse()});
+  for(const r of rings)for(let i=0;i<r.length-1;i++){const a=r[i],b=r[i+1];t.push(a[0],a[1],0,1,b[0],b[1],0,1,b[0],b[1],h,1,a[0],a[1],0,1,b[0],b[1],h,1,a[0],a[1],h,1)}
+  const tr=triRing(rings.map(r=>r.map(([x,y])=>[x,y,h])));for(let i=0;i+2<tr.length;i+=3){let[p,q,u]=[tr[i],tr[i+1],tr[i+2]];if((q[0]-p[0])*(u[1]-p[1])-(q[1]-p[1])*(u[0]-p[0])<0)[q,u]=[u,q];for(const v of[p,q,u])t.push(v[0],v[1],v[2],.8)}}
+ return new Float32Array(t)}
 function parse3dbag(raw,trans,A){
  for(const f of raw){const tf=trans.get(f)||{scale:[1,1,1],translate:[0,0,0]},s=tf.scale,o=tf.translate;
   const V=f.vertices.map(v=>{const x=v[0]*s[0]+o[0],y=v[1]*s[1]+o[1],z=v[2]*s[2]+o[2],[lx,ly]=A(x,y);return[lx,ly,z]});
   const b=Object.values(f.CityObjects).find(c=>c.type==='Building');if(!b)continue;const at=b.attributes||{},pid=String(at.identificatie||f.id).replace(/\D/g,'').slice(-16);
   if(/gesloopt|ingetrokken|niet gerealiseerd/i.test(at.status||''))continue;
-  const g0=+at.b3_h_maaiveld||0,tri=[],foot=[];
+  const g0=+at.b3_h_maaiveld||0,tri=[],foot=[];let parts=null;
   for(const c of Object.values(f.CityObjects)){if(c.type!=='BuildingPart')continue;
+   if(LOD()==='1.2'){const g=(c.geometry||[]).find(x=>x.lod==='1.2');if(!g)continue;
+    // LoD1.2: één hoogte per deel; footprint = laagste horizontale vlakken
+    const faces=g.boundaries.flat().map(face=>face.map(r=>r.map(k=>V[k])));let zmin=1e9,zmax=-1e9;
+    for(const f of faces)for(const r of f)for(const p of r){if(p[2]<zmin)zmin=p[2];if(p[2]>zmax)zmax=p[2]}
+    const gr=faces.filter(f=>f[0].every(p=>Math.abs(p[2]-zmin)<.05));const h=r1(Math.max(0,zmax-Math.max(g0,zmin)));
+    const rings2=gr.map(f=>f.map(r=>r.map(p=>[r1(p[0]),r1(p[1])])));
+    for(const rr of rings2){foot.push(rr);(parts||(parts=[])).push([h,rr])}continue}
    const g=(c.geometry||[]).find(x=>x.lod==='2.2')||(c.geometry||[]).find(x=>x.lod==='1.2');if(!g)continue;
    const sem=g.semantics||{},S=sem.surfaces||[],vals=sem.values||[];
    g.boundaries.forEach((shell,si)=>shell.forEach((face,fi)=>{const ty=(S[vals[si]&&vals[si][fi]]||{}).type||'WallSurface';
     const rings=face.map(r=>r.map(k=>V[k]));if(ty==='GroundSurface'){foot.push(rings.map(r=>r.map(p=>[p[0],p[1]])));return}
     const sh=ty==='RoofSurface'?.8:1;for(const p of triRing(rings))tri.push(p[0],p[1],Math.max(0,p[2]-g0),sh)}))}
+  if(parts){P[pid]={tri:extrude(parts),foot,parts,bj:+at.oorspronkelijkbouwjaar||0};continue}
   if(!tri.length)continue;P[pid]={tri:new Float32Array(tri),foot,bj:+at.oorspronkelijkbouwjaar||0}}}
 
 /* ---------- BGT ---------- */
+// BGT-vlakken lopen vaak ver buiten de buurt door (water, doorgaande wegen): knippen op de buurt plus marge en vereenvoudigen (0,3 m)
+function clipRect(r,[x0,y0,x1,y1]){let o=r;for(const[ax,lim,keep]of[[0,x0,1],[0,x1,-1],[1,y0,1],[1,y1,-1]]){const inp=o;o=[];if(!inp.length)break;
+  for(let i=0;i<inp.length;i++){const P1=inp[i],P0=inp[(i+inp.length-1)%inp.length],in1=(P1[ax]-lim)*keep>=0,in0=(P0[ax]-lim)*keep>=0;
+   if(in1!==in0){const t=(lim-P0[ax])/(P1[ax]-P0[ax]),q=[P0[0]+(P1[0]-P0[0])*t,P0[1]+(P1[1]-P0[1])*t];o.push(q)}if(in1)o.push(P1)}}return o}
+function simplify(r,tol=.3){if(r.length<5)return r;const keep=new Uint8Array(r.length);keep[0]=keep[r.length-1]=1;const st=[[0,r.length-1]];
+ while(st.length){const[a,b]=st.pop();let mx=0,mi=-1;const[ax,ay]=r[a],[bx,by]=r[b],dx=bx-ax,dy=by-ay,L=Math.hypot(dx,dy)||1e-9;
+  for(let i=a+1;i<b;i++){const d=Math.abs(dy*(r[i][0]-ax)-dx*(r[i][1]-ay))/L;if(d>mx){mx=d;mi=i}}if(mx>tol){keep[mi]=1;st.push([a,mi],[mi,b])}}
+ return r.filter((p,i)=>keep[i])}
+function simplifyRing(r){ // gesloten ring: splitsen op het verste punt, beide helften vereenvoudigen
+ const pts=(r.length>1&&r[0][0]===r[r.length-1][0]&&r[0][1]===r[r.length-1][1])?r.slice(0,-1):r.slice();if(pts.length<3)return[];
+ let m=0,md=-1;for(let i=1;i<pts.length;i++){const d=(pts[i][0]-pts[0][0])**2+(pts[i][1]-pts[0][1])**2;if(d>md){md=d;m=i}}
+ const A=simplify(pts.slice(0,m+1)),B=simplify(pts.slice(m).concat([pts[0]]));return A.concat(B.slice(1))}
+function cleanPoly(pg,rect){const out=[];for(const r of pg){let c=clipRect(r,rect);if(c.length<3){if(!out.length)return null;continue}c=simplifyRing(c);if(c.length<4){if(!out.length)return null;continue}out.push(c)}return out.length?out:null}
 async function loadBgt(){const bb=G.bb.map(v=>v.toFixed(6)).join(','),out={weg:[],pad:[],water:[],groen:[],erf:[]};
+ const c0=XY(G.bb[0],G.bb[1]),c1=XY(G.bb[2],G.bb[3]),rect=[c0[0]-40,c0[1]-40,c1[0]+40,c1[1]+40];
  for(const c in BGTC){
   const take=fs=>{for(const f of fs){const p=f.properties||{};if(p.termination_date||(p.status&&p.status!=='bestaand')||!f.geometry)continue;
    if(+p.relatieve_hoogteligging>0)continue;
    let k=BGTC[c];if(k==='weg'&&/fiets|voet|ruiter|voetgangers|woonerf/.test(p.functie||''))k='pad';
    if(k==='weg'&&/berm|verkeerseiland/.test(p.functie||''))continue;
    const ps=f.geometry.type==='Polygon'?[f.geometry.coordinates]:f.geometry.type==='MultiPolygon'?f.geometry.coordinates:[];
-   for(const pg of ps)out[k].push(pg.map(r=>r.map(([lo,la])=>XY(lo,la))))}};
+   for(const pg of ps){const c=cleanPoly(pg.map(r=>r.map(([lo,la])=>XY(lo,la))),rect);if(c)out[k].push(c)}}};
   try{await pages(`${BGT}${c}/items?f=json&limit=1000&bbox=${bb}`,'BGT '+c,80,take)}catch(e){if(c==='wegdeel'||c==='waterdeel')throw e}}
  return out}
 
@@ -102,10 +133,12 @@ let stat=null,pcell={};
 function rasterize(polys,fn){for(const p of polys){let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;for(const[x,y]of p[0]){if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y}
  const i0=Math.max(0,Math.floor((x0-G.x0)/TILE)-1),i1=Math.min(ST.N-1,Math.ceil((x1-G.x0)/TILE)+1),j0=Math.max(0,Math.floor((G.y1-y1)/TILE)-1),j1=Math.min(ST.N-1,Math.ceil((G.y1-y0)/TILE)+1);
  for(let i=i0;i<=i1;i++)for(let j=j0;j<=j1;j++){const[cx,cy]=cellXY(i,j);let hit=0;for(const[dx,dy]of[[0,0],[-4,-4],[4,-4],[-4,4],[4,4]])if(inPoly([cx+dx,cy+dy],p))hit++;if(hit>=2)fn(i,j)}}}
-function buildStatic(bgt){const N=ST.N;stat=new Uint8Array(N*N);
+let planCells=null;
+function buildStatic(bgt){const N=ST.N;stat=new Uint8Array(N*N);const pc=new Uint8Array(N*N);
  const polyXY=G.poly.map(p=>p.map(r=>r.map(([lo,la])=>XY(lo,la))));
  for(let i=0;i<N;i++)for(let j=0;j<N;j++){const[cx,cy]=cellXY(i,j);if(!polyXY.some(p=>inPoly([cx,cy],p)))continue;
-  let v=1;if(plan){const ll=LL(cx,cy);v=plan.inside(...ll)?2:plan.cat(...ll)==='nee'?3:1}stat[j*N+i]=v}
+  let v=1;if(planCells&&planCells.length===N*N)v=planCells[j*N+i]||1;else if(plan){const ll=LL(cx,cy);v=plan.inside(...ll)?2:plan.cat(...ll)==='nee'?3:1}stat[j*N+i]=v;pc[j*N+i]=v}
+ if(!(planCells&&planCells.length===N*N))planCells=planOK?pc:null;
  if(bgt)for(const k in BLOCK)rasterize(bgt[k],(i,j)=>{stat[j*N+i]=0});
  pcell={};for(const pid in P){const c=[];rasterize(P[pid].foot,(i,j)=>c.push(j*N+i));pcell[pid]=c}}
 function cell(i,j){if(!stat||i<0||j<0||i>=ST.N||j>=ST.N)return 0;const k=j*ST.N+i;return occ[k]?0:stat[k]}
@@ -137,7 +170,22 @@ function orphans(state,parent){if(orphanG&&orphanG.parent)orphanG.parent.remove(
  orphanG=new THREE.Mesh(g,new THREE.MeshStandardMaterial({color:'#c9ccd1',vertexColors:true,roughness:.9}));orphanG.castShadow=orphanG.receiveShadow=true;parent.add(orphanG)}
 
 /* ---------- publieke API ---------- */
-async function load(state,st){ST={N:state.n};G=state.geo;status=st||status;ready=false;err='';for(const k in P)delete P[k];BGTD=null;plan=null;
+function frame(){let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;for(const p of G.poly)for(const[x,y]of p[0]){x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y)}
+ G.bb=[x0,y0,x1,y1];const c=XY((x0+x1)/2,(y0+y1)/2);G.cx=c[0];G.cy=c[1]}
+/* buurtpakket: export en import van de kaartlagen (blokvormen, wegen/water, planwaarden per cel) */
+const b64=u=>{let s='';for(let i=0;i<u.length;i+=32768)s+=String.fromCharCode.apply(null,u.subarray(i,i+32768));return btoa(s)};
+const unb64=s=>{const b=atob(s),u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return u};
+const rnd=pg=>pg.map(r=>r.map(([x,y])=>[r1(x),r1(y)]));
+function dump(){return{v:1,lod:LOD(),n:ST.N,info:{bgt:bgtOK,plan:planOK,bag3d:bag3dOK,msg:err},
+ p:Object.entries(P).filter(([k,v])=>v.parts).map(([k,v])=>[k,v.bj,v.parts]),
+ bgt:BGTD?{weg:BGTD.weg.map(rnd),pad:BGTD.pad.map(rnd),water:BGTD.water.map(rnd)}:null,plan:planCells?b64(planCells):null}}
+function loadPack(state,pk){ST={N:state.n};G=state.geo;ready=false;for(const k in P)delete P[k];plan=null;frame();
+ for(const[pid,bj,parts]of pk.p||[])P[pid]={tri:extrude(parts),foot:parts.map(x=>x[1]),parts,bj};
+ BGTD=pk.bgt?{weg:pk.bgt.weg,pad:pk.bgt.pad,water:pk.bgt.water,groen:[],erf:[]}:null;
+ const inf=pk.info||{};bgtOK=!!inf.bgt;planOK=!!inf.plan;bag3dOK=!!inf.bag3d;err=inf.msg||'';
+ planCells=pk.plan&&pk.n===state.n?unb64(pk.plan):null;if(!planCells)planOK=false;
+ buildStatic(BGTD);refreshOcc(state);ready=bag3dOK;return{n:Object.keys(P).length,bgt:bgtOK,plan:planOK,msg:err,pakket:true}}
+async function load(state,st){ST={N:state.n};G=state.geo;status=st||status;ready=false;err='';for(const k in P)delete P[k];BGTD=null;plan=null;planCells=null;
  let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;for(const p of G.poly)for(const[x,y]of p[0]){x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y)}
  G.bb=[x0,y0,x1,y1];const c=XY((x0+x1)/2,(y0+y1)/2);G.cx=c[0];G.cy=c[1];const msgs=[];
  try{status('3DBAG-gebouwen ophalen…');
@@ -154,7 +202,7 @@ async function load(state,st){ST={N:state.n};G=state.geo;status=st||status;ready
  return{n:Object.keys(P).length,bgt:bgtOK,plan:planOK,msg:err}}
 function setN(n){if(ST)ST.N=n;if(G&&stat&&stat.length!==n*n)buildStatic(BGTD)}
 function link(o,g,mat){if(!G||!ST)return false;const geo=geomFor(o.pids||[]);if(!geo)return false;const m=new THREE.Mesh(geo,mat);m.castShadow=m.receiveShadow=true;g.add(m);return true}
-return{load,setN,link,cell,refreshOcc,orphans,drawGround,drawOverlay,setOverlay:(v,state)=>{ovOn=v;if(state)refreshOcc(state);drawOverlay()},overlayOn:()=>ovOn,
+return{load,loadPack,dump,setN,link,cell,refreshOcc,orphans,drawGround,drawOverlay,setOverlay:(v,state)=>{ovOn=v;if(state)refreshOcc(state);drawOverlay()},overlayOn:()=>ovOn,
  isReady:()=>ready,has:pid=>!!P[pid],info:()=>({bgt:bgtOK,plan:planOK,bag3d:bag3dOK,msg:err,n:Object.keys(P).length}),
  bestemming:(i,j)=>{const[x,y]=cellXY(i,j);return bestemming(...LL(x,y))},cellLL:(i,j)=>LL(...cellXY(i,j)),rd2wgs,wgs2rd}
 })();

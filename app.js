@@ -454,11 +454,21 @@ $('#imp-q').addEventListener('input',e=>{const q=e.target.value.trim();pick_=nul
    $('#imp-sug').querySelectorAll('button').forEach(x=>x.setAttribute('aria-selected',x===b));choose({code:d.buurtcode,naam:d.buurtnaam||d.weergavenaam,gemeente:d.gemeentenaam||''},true)}}
   catch(err){$('#imp-sug').innerHTML=`<p class="note">Zoeken lukt niet (${esc(err.message)}). Vul de buurtcode in, bijv. BU03440420.</p>`}},250)});
 $('#imp-go').onclick=async()=>{if(!pick_)return;const b=$('#imp-go');b.disabled=true;
- try{const s=await importBuurt(pick_,{evm:$('#imp-evm').value,evp:+$('#imp-evp').value||0,pv:+$('#imp-pv').value||0,wp:$('#imp-wp').checked,geo:!!($('#imp-geo')&&$('#imp-geo').checked)});setState(s);ist(`Klaar: ${nf.format(s.buurt.vbo)} verblijfsobjecten samengevoegd tot ${s.objs.length} blokken op een grid van ${s.n}×${s.n}, ${s.trafos.length} trafo's. `+(s.buurt.lab==null?'Energielabels konden niet worden opgehaald; alle labels zijn geschat uit het bouwjaar. ':`Geregistreerde energielabels gevonden voor ${nf.format(s.buurt.lab)} panden. `)+
+ try{const s=await importBuurt(pick_,{evm:$('#imp-evm').value,evp:+$('#imp-evp').value||0,pv:+$('#imp-pv').value||0,wp:$('#imp-wp').checked,geo:!!($('#imp-geo')&&$('#imp-geo').checked)});setState(s);ist(`Klaar${s.buurt.pakket?' (uit buurtpakket)':''}: ${nf.format(s.buurt.vbo)} verblijfsobjecten samengevoegd tot ${s.objs.length} blokken op een grid van ${s.n}×${s.n}, ${s.trafos.length} trafo's. `+(s.buurt.lab==null?'Energielabels konden niet worden opgehaald; alle labels zijn geschat uit het bouwjaar. ':`Geregistreerde energielabels gevonden voor ${nf.format(s.buurt.lab)} panden. `)+
   (s.buurt.ev.mode==='pct'?`Elektrische auto's: scenario ${s.buurt.ev.pct}% van ${nf1.format(s.buurt.ev.apa)} auto per adres.`:s.buurt.ev.msr?`Elektrische auto's: ${nf1.format(s.buurt.ev.share*100)}% van de auto's, uit ${s.buurt.ev.msr} MSR's in SlimLaden.`:`Geen EV-data van SlimLaden voor deze buurt: landelijk gemiddelde gebruikt (7,8% van 0,95 auto per adres).`)+(s.buurt.geo?` Kaartlagen: ${nf.format(s.buurt.geo.n)} gebouwvormen uit 3DBAG`+(s.buurt.geo.bgt?', wegen en water uit de BGT':'')+(s.buurt.geo.plan?', bouwvlakken uit de bestemmingsplannen':'')+'.'+(s.buurt.geo.msg?' Let op: '+s.buurt.geo.msg+'.':''):''));showTab('lab')}
  catch(err){ist('Importeren mislukt: '+err.message+(location.protocol==='file:'?' Open Buurtlab via een webserver.':' Werkt het hier niet, gebruik dan rickwol.github.io/buurtlab.'))}
  b.disabled=false};
+const PACKS=window.BUURTLAB_PACKS||'https://rickwol.github.io/buurtlab-data/pakketten/';
+async function getPack(code){if(window.BUURTLAB_NOPACK)return null;try{const r=await fetch(PACKS+encodeURIComponent(code)+'.json');if(!r.ok)return null;const j=await r.json();return j&&j.v===1?j:null}catch(e){return null}}
+// compacte invoer voor buildFromBag (zelfde velden als de BAG-API, afgerond op ~1 cm)
+function packInputs(f,vbos,pands,labels){const R7=v=>Math.round(v*1e7)/1e7,rr=g=>g&&g.type==='Polygon'?{type:'Polygon',coordinates:g.coordinates.map(r=>r.map(([x,y])=>[R7(x),R7(y)]))}:g&&g.type==='MultiPolygon'?{type:'MultiPolygon',coordinates:g.coordinates.map(p=>p.map(r=>r.map(([x,y])=>[R7(x),R7(y)])))}:null;
+ const u2p={};for(const p of pands)if(p.id!=null)u2p[String(p.id)]=pid((p.properties||{}).identificatie);
+ const V=vbos.map(v=>{const p=v.properties||{},ph=p['pand.href'],ps=Array.isArray(p.pand)?p.pand:p.pand?[p.pand]:ph?(Array.isArray(ph)?ph:[ph]).map(h=>u2p[String(h).split('/').pop()]||String(h)):[];
+  const c=v.geometry&&v.geometry.coordinates;return{properties:{status:p.status,oppervlakte:p.oppervlakte,gebruiksdoel:p.gebruiksdoel,openbare_ruimte_naam:p.openbare_ruimte_naam,pand:ps.map(String)},geometry:c?{type:'Point',coordinates:[R7(c[0]),R7(c[1])]}:null}});
+ const Pd=pands.map(p=>{const q=p.properties||{};return{properties:{identificatie:q.identificatie,status:q.status,bouwjaar:q.bouwjaar},geometry:rr(p.geometry)}});
+ return{buurt:{type:'Feature',geometry:rr(f.geometry),properties:{buurtnaam:(f.properties||{}).buurtnaam,gemeentenaam:(f.properties||{}).gemeentenaam}},vbos:V,pands:Pd,labels}}
 async function importBuurt(pk,opt){
+ const pack=await getPack(pk.code);if(pack)return importFromPack(pk,opt,pack);
  ist('Buurtgrens ophalen bij CBS…');let f=null;
  for(const y of[2025,2026,2024]){try{const j=await getJSON(`${CBS(y)}?f=json&buurtcode=${encodeURIComponent(pk.code)}`);if(j.features&&j.features.length){f=j.features[0];break}}catch(e){}}
  if(!f)throw new Error('buurtcode '+pk.code+' niet gevonden bij CBS.');
@@ -473,9 +483,20 @@ async function importBuurt(pk,opt){
  try{const j=await getJSON(`${RIVM}?service=WFS&version=1.0.0&request=GetFeature&typeName=nl:rvo_energielabels&outputFormat=application/json&maxFeatures=50000&bbox=${bb}&propertyName=identificatie,dominant_label,aant_labels`);
   labels={};for(const f of j.features||[]){const p=f.properties||{},l=mapLab(p.dominant_label);if(l)labels[pid(p.identificatie)]={l,n:+p.aant_labels||1}}}catch(e){labels=null}
  ist('Gebouwen samenvoegen…');
+ if(window.BUURTLAB_EXPORT)window.__buurtlab_inputs=packInputs(f,vbos,pands,labels);
  const s=buildFromBag({polys,vbos,pands,labels,evl,msrs,code:pk.code,naam:pr.buurtnaam||pk.naam,gemeente:pr.gemeentenaam||pk.gemeente,opt});
  if(s.geo&&window.BuurtGeo){const r=await BuurtGeo.load(s,ist);s.buurt.geo=r}
  return s}
+async function localExtras(polys,x0,y0,x1,y1){await evData();const evl=evLocal(polys);const msrs=[];const d=.01;
+ for(let a=Math.floor((x0-d)*20);a<=Math.floor((x1+d)*20);a++)for(let b=Math.floor((y0-d)*20);b<=Math.floor((y1+d)*20);b++){try{const r=await fetch(`profielen/msr/${a}_${b}.json`);if(r.ok)for(const m of await r.json())msrs.push(m)}catch(e){}}
+ return{evl,msrs}}
+async function importFromPack(pk,opt,pack){
+ ist('Buurtpakket geladen; gebouwen samenvoegen…');const I=pack.in,f=I.buurt,gm=f.geometry,polys=gm.type==='Polygon'?[gm.coordinates]:gm.coordinates,pr=f.properties||{};
+ let x0=Infinity,y0=Infinity,x1=-Infinity,y1=-Infinity;for(const p of polys)for(const[x,y]of p[0]){x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y)}
+ const{evl,msrs}=await localExtras(polys,x0,y0,x1,y1);
+ const s=buildFromBag({polys,vbos:I.vbos,pands:I.pands,labels:I.labels,evl,msrs,code:pk.code,naam:pr.buurtnaam||pk.naam,gemeente:pr.gemeentenaam||pk.gemeente,opt});
+ if(s.geo&&window.BuurtGeo){if(pack.geo&&pack.geo.n===s.n){const r=BuurtGeo.loadPack(s,pack.geo);s.buurt.geo=r}else{const r=await BuurtGeo.load(s,ist);s.buurt.geo=r}}
+ s.buurt.pakket=pack.gebouwd||true;return s}
 function buildFromBag({polys,vbos,pands,labels,evl,msrs,code,naam,gemeente,opt}){
  const LB=id=>labels&&labels[id];
  const lat0=(polys[0][0].reduce((s,p)=>s+p[1],0))/polys[0][0].length,lon0=polys[0][0][0][0],kx=111320*Math.cos(lat0*Math.PI/180),ky=110574;
@@ -542,7 +563,7 @@ function buildFromBag({polys,vbos,pands,labels,evl,msrs,code,naam,gemeente,opt})
  const nw=objs.reduce((s,o)=>s+(TYPES[o.type].cat==='w'?o.aantal:0),0),grid=TRAFO[code]||null;
  const geo=GEOI?{v:1,lon0,lat0,kx,ky,x0:bx0,y1:by1,cell:TILE,sloop:[],poly:polys.map(p=>p.map(r=>r.map(([x,y])=>[+x.toFixed(6),+y.toFixed(6)])))}:undefined;
  return{v:2,n,geo,trafos:tr,trafo:tr.length&&tr.every(t=>t.cap>0)?tr.reduce((s,t)=>s+t.cap,0):grid?grid[1]:Math.max(400,Math.ceil(nw/120)*400),strat:state.strat||'ongestuurd',nbkw:state.nbkw??4,buurt:{code,naam,gemeente,vbo:nV,lab:labels?Object.keys(labels).length:null,ev:{share:evl?evl.share:.078,apa,msr:evl?evl.n:0,mode:opt.evm,pct:opt.evp}},grid,objs}}
-window.__buurtlab={buildFromBag,get state(){return state},get R(){return R},recompute,setState,select:id=>select(id),
+window.__buurtlab={buildFromBag,importBuurt:(code,opt)=>importBuurt({code},opt),get state(){return state},get R(){return R},recompute,setState,select:id=>select(id),
  screen:(i,j,y=4)=>{const v=new THREE.Vector3(pos(i),y,pos(j)).project(camera),r=renderer.domElement.getBoundingClientRect();return[Math.round(r.left+(v.x+1)/2*r.width),Math.round(r.top+(1-v.y)/2*r.height)]}};
 
 
@@ -588,7 +609,7 @@ const hadState=!!(()=>{try{return localStorage.getItem(KEY)}catch(e){return null
 try{initThree()}catch(err){view.innerHTML='<p class="hint" style="position:static;margin:20px">De 3D-weergave kon niet laden in deze browser. Het rekenwerk werkt wel.</p>'}
 rebuildAll();
 if(state.geo&&window.BuurtGeo){const st=t=>{const l=$('#geo-load');if(l)l.textContent=t};$('#view').insertAdjacentHTML('beforeend','<p class="hint" id="geo-load" style="top:12px;bottom:auto">Kaartlagen laden…</p>');
- BuurtGeo.load(state,st).then(()=>{BuurtGeo.setN(N);buildGround();rebuildAll();const l=$('#geo-load');if(l)l.remove()}).catch(e=>st('Kaartlagen laden lukt niet: '+e.message))}
+ getPack(state.buurt&&state.buurt.code).then(pk=>pk&&pk.geo&&pk.geo.n===state.n?BuurtGeo.loadPack(state,pk.geo):BuurtGeo.load(state,st)).then(()=>{BuurtGeo.setN(N);buildGround();rebuildAll();const l=$('#geo-load');if(l)l.remove()}).catch(e=>st('Kaartlagen laden lukt niet: '+e.message))}
 showTab(location.hash==='#ontwerpen'?'lab':'kies');
 loadData().then(()=>{$('#loading').remove();recompute()}).catch(err=>{$('#loading').textContent='De profielen konden niet worden geladen ('+err.message+'). Open Buurtlab via een webserver, bijvoorbeeld rickwol.github.io/buurtlab.'});
 }
