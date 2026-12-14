@@ -60,7 +60,7 @@ function parse3dbag(raw,trans,A){
 /* ---------- BGT ---------- */
 async function loadBgt(){const bb=G.bb.map(v=>v.toFixed(6)).join(','),out={weg:[],pad:[],water:[],groen:[],erf:[]};
  for(const c in BGTC){let fs=[];try{fs=await pages(`${BGT}${c}/items?f=json&limit=1000&bbox=${bb}`,'BGT '+c)}catch(e){if(c==='wegdeel'||c==='waterdeel')throw e;continue}
-  for(const f of fs){const p=f.properties||{};if(p.eind_registratie||p.termination_date||(p.status&&p.status!=='bestaand')||!f.geometry)continue;
+  for(const f of fs){const p=f.properties||{};if(p.termination_date||(p.status&&p.status!=='bestaand')||!f.geometry)continue;
    if(+p.relatieve_hoogteligging>0)continue;
    let k=BGTC[c];if(k==='weg'&&/fiets|voet|ruiter|voetgangers|woonerf/.test(p.functie||''))k='pad';
    if(k==='weg'&&/berm|verkeerseiland/.test(p.functie||''))k='groen';
@@ -69,16 +69,26 @@ async function loadBgt(){const bb=G.bb.map(v=>v.toFixed(6)).join(','),out={weg:[
  return out}
 
 /* ---------- bouwvlakken (bestemmingsplannen via WMS) ---------- */
+// IMRO-standaardkleuren van enkelbestemmingen: waar bebouwing past (ja) of een planwijziging vraagt (nee)
+const IMRO=[[[255,255,0],'ja','Wonen'],[[255,190,135],'ja','Gemengd'],[[220,155,120],'ja','Maatschappelijk'],[[180,95,210],'ja','Bedrijf'],[[255,200,190],'ja','Centrum'],
+ [[235,195,215],'ja','Kantoor'],[[255,160,150],'ja','Detailhandel'],[[255,105,35],'ja','Horeca'],[[240,145,190],'ja','Dienstverlening'],
+ [[205,205,205],'nee','Verkeer'],[[175,205,225],'nee','Water'],[[40,200,70],'nee','Groen'],[[200,215,110],'nee','Tuin'],[[130,165,40],'nee','Sport'],[[235,240,210],'nee','Agrarisch']];
+async function wmsImage(layer,b,W,H){const u=`${PLU}?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetMap&LAYERS=${layer}&STYLES=&CRS=CRS:84&BBOX=${b.join(',')}&WIDTH=${W}&HEIGHT=${H}&FORMAT=image/png&TRANSPARENT=true`;
+ const r=await fetch(u);if(!r.ok)throw new Error('HTTP '+r.status);const bmp=await createImageBitmap(await r.blob());
+ const cv=document.createElement('canvas');cv.width=W;cv.height=H;const cx=cv.getContext('2d');cx.drawImage(bmp,0,0);return cx.getImageData(0,0,W,H).data}
 async function loadPlan(){
  const pad=.0012,b=[G.bb[0]-pad,G.bb[1]-pad,G.bb[2]+pad,G.bb[3]+pad],wm=(b[2]-b[0])*G.kx,hm=(b[3]-b[1])*G.ky,sc=Math.max(1.5,Math.max(wm,hm)/2048),W=Math.round(wm/sc),H=Math.round(hm/sc);
- const u=`${PLU}?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetMap&LAYERS=bouwvlak&STYLES=&CRS=CRS:84&BBOX=${b.join(',')}&WIDTH=${W}&HEIGHT=${H}&FORMAT=image/png&TRANSPARENT=true`;
- const r=await fetch(u);if(!r.ok)throw new Error('HTTP '+r.status);const bmp=await createImageBitmap(await r.blob());
- const cv=document.createElement('canvas');cv.width=W;cv.height=H;const cx=cv.getContext('2d');cx.drawImage(bmp,0,0);const d=cx.getImageData(0,0,W,H).data;
- const ink=new Uint8Array(W*H);let nInk=0;for(let k=0;k<W*H;k++)if(d[k*4+3]>24){ink[k]=1;nInk++}
+ const px=(lon,lat)=>{const x=Math.floor((lon-b[0])/(b[2]-b[0])*W),y=Math.floor((b[3]-lat)/(b[3]-b[1])*H);return x>=0&&y>=0&&x<W&&y<H?y*W+x:-1};
+ // bouwvlakken zijn alleen als omtrek getekend: wat niet vanaf de rand bereikbaar is, ligt binnen een bouwvlak
+ const d=await wmsImage('bouwvlak',b,W,H),ink=new Uint8Array(W*H);let nInk=0;for(let k=0;k<W*H;k++)if(d[k*4+3]>24){ink[k]=1;nInk++}
  const out=new Uint8Array(W*H),st=[];const push=k=>{if(!ink[k]&&!out[k]){out[k]=1;st.push(k)}};
  for(let x=0;x<W;x++){push(x);push((H-1)*W+x)}for(let y=0;y<H;y++){push(y*W);push(y*W+W-1)}
  while(st.length){const k=st.pop(),x=k%W,y=(k-x)/W;if(x>0)push(k-1);if(x<W-1)push(k+1);if(y>0)push(k-W);if(y<H-1)push(k+W)}
- return{b,W,H,inside:(lon,lat)=>{const px=Math.floor((lon-b[0])/(b[2]-b[0])*W),py=Math.floor((b[3]-lat)/(b[3]-b[1])*H);return px>=0&&py>=0&&px<W&&py<H&&!out[py*W+px]},nInk}}
+ let e=null;try{e=await wmsImage('enkelbestemming',b,W,H)}catch(er){e=null}
+ const cat=k=>{if(!e||k<0)return null;const near=[k,k-1,k+1,k-W,k+W,k-2,k+2,k-2*W,k+2*W];
+  for(const q of near){if(q<0||q>=W*H||e[q*4+3]<200)continue;const r=e[q*4],g=e[q*4+1],bl=e[q*4+2];if(r+g+bl<120)continue;
+   let best=null,bd=1e9;for(const c of IMRO){const dd=(c[0][0]-r)**2+(c[0][1]-g)**2+(c[0][2]-bl)**2;if(dd<bd){bd=dd;best=c}}if(bd<900)return best[1]}return null};
+ return{nInk,hasE:!!e,inside:(lon,lat)=>{const k=px(lon,lat);return k>=0&&!out[k]},cat:(lon,lat)=>cat(px(lon,lat))}}
 async function bestemming(lon,lat){const e=.00008;
  const u=`${PLU}?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetFeatureInfo&LAYERS=enkelbestemming&QUERY_LAYERS=enkelbestemming&STYLES=&CRS=CRS:84&BBOX=${lon-e},${lat-e},${lon+e},${lat+e}&WIDTH=101&HEIGHT=101&I=50&J=50&INFO_FORMAT=application/json&FEATURE_COUNT=3`;
  const j=await getJSON(u),f=(j.features||[])[0];if(!f)return null;const p=f.properties||{};
@@ -93,7 +103,7 @@ function rasterize(polys,fn){for(const p of polys){let x0=1e9,y0=1e9,x1=-1e9,y1=
 function buildStatic(bgt){const N=ST.N;stat=new Uint8Array(N*N);
  const polyXY=G.poly.map(p=>p.map(r=>r.map(([lo,la])=>XY(lo,la))));
  for(let i=0;i<N;i++)for(let j=0;j<N;j++){const[cx,cy]=cellXY(i,j);if(!polyXY.some(p=>inPoly([cx,cy],p)))continue;
-  let v=2;if(plan){const ll=LL(cx,cy);v=plan.inside(...ll)?2:1}stat[j*N+i]=v}
+  let v=1;if(plan){const ll=LL(cx,cy);v=plan.inside(...ll)?2:plan.cat(...ll)==='nee'?3:1}stat[j*N+i]=v}
  if(bgt)for(const k in BLOCK)rasterize(bgt[k],(i,j)=>{stat[j*N+i]=0});
  pcell={};for(const pid in P){const c=[];rasterize(P[pid].foot,(i,j)=>c.push(j*N+i));pcell[pid]=c}}
 function cell(i,j){if(!stat||i<0||j<0||i>=ST.N||j>=ST.N)return 0;const k=j*ST.N+i;return occ[k]?0:stat[k]}
@@ -115,7 +125,7 @@ let BGTD=null;
 function drawGround(scene,parent,dark){if(ground)parent.remove(ground);ground=groundMesh(BGTD,dark);parent.add(ground);drawOverlay(parent)}
 let ovParent=null,ovOn=false;
 function drawOverlay(parent){ovParent=parent||ovParent;if(overlay&&overlay.parent)overlay.parent.remove(overlay);overlay=null;if(!ovOn||!stat||!ovParent)return;
- const cols={1:new THREE.Color('#f5b700'),2:new THREE.Color('#2a9d4b')},list=[];for(let j=0;j<ST.N;j++)for(let i=0;i<ST.N;i++){const v=cell(i,j);if(v)list.push([i,j,v])}
+ const cols={1:new THREE.Color('#f5b700'),2:new THREE.Color('#2a9d4b'),3:new THREE.Color('#e0602a')},list=[];for(let j=0;j<ST.N;j++)for(let i=0;i<ST.N;i++){const v=cell(i,j);if(v)list.push([i,j,v])}
  const m=new THREE.InstancedMesh(new THREE.PlaneGeometry(TILE-1.6,TILE-1.6).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({transparent:true,opacity:.45,depthWrite:false}),Math.max(1,list.length));
  const o=new THREE.Object3D();list.forEach(([i,j,v],k)=>{const[cx,cy]=cellXY(i,j);o.position.set(sx(cx),.32,sz(cy));o.updateMatrix();m.setMatrixAt(k,o.matrix);m.setColorAt(k,cols[v])});
  m.count=list.length;m.instanceColor&&(m.instanceColor.needsUpdate=true);overlay=m;ovParent.add(m)}
@@ -136,7 +146,7 @@ async function load(state,st){ST={N:state.n};G=state.geo;status=st||status;ready
   status('Gebouwvormen omzetten…');parse3dbag(raw,trans,affineRD());bag3dOK=true}
  catch(e){bag3dOK=false;msgs.push('3DBAG niet bereikbaar ('+e.message+')')}
  try{status('Wegen, water en groen ophalen (BGT)…');BGTD=await loadBgt();bgtOK=true}catch(e){bgtOK=false;msgs.push('BGT niet bereikbaar ('+e.message+')')}
- try{status('Bouwvlakken ophalen (bestemmingsplannen)…');plan=await loadPlan();planOK=plan.nInk>0;if(!planOK){plan=null;msgs.push('geen bouwvlakken gevonden in de bestemmingsplannen')}}catch(e){plan=null;planOK=false;msgs.push('bestemmingsplannen niet bereikbaar ('+e.message+')')}
+ try{status('Bouwvlakken ophalen (bestemmingsplannen)…');plan=await loadPlan();planOK=plan.nInk>0||plan.hasE;if(!planOK){plan=null;msgs.push('geen bestemmingsplan gevonden voor deze buurt')}}catch(e){plan=null;planOK=false;msgs.push('bestemmingsplannen niet bereikbaar ('+e.message+')')}
  buildStatic(BGTD);refreshOcc(state);ready=bag3dOK;err=msgs.join('; ');
  return{n:Object.keys(P).length,bgt:bgtOK,plan:planOK,msg:err}}
 function setN(n){if(ST)ST.N=n;if(G&&stat&&stat.length!==n*n)buildStatic(BGTD)}
