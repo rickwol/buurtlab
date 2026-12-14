@@ -25,10 +25,10 @@ const SCHED={
  industrie:(d,h)=>(dow(d)<5&&h>=6&&h<22)||(dow(d)===5&&h>=6&&h<14)};
 const wDhw=[.1,.05,.05,.05,.1,.4,1.4,1.8,1.2,.7,.5,.5,.5,.4,.4,.5,.7,1,1.3,1.4,1.2,.9,.5,.25];
 async function loadData(){
- const txt=await (await fetch('profielen/profielen_2024.csv')).text();
- const lines=txt.split('\n').filter(l=>l&&l[0]!=='#'),hdr=lines[0].split(',');
- P={};hdr.forEach(h=>P[h]=new Float32Array(Q));
- for(let q=0;q<Q;q++){const c=lines[q+1].split(',');for(let k=0;k<hdr.length;k++)P[hdr[k]][q]=+c[k]}
+ // compacte binaire profielen (uint16 per kolom, zie profielen/maak_bin.py); bron: profielen_2024.csv
+ const [meta,buf]=await Promise.all([fetch('profielen/profielen_2024.json').then(r=>r.json()),fetch('profielen/profielen_2024.bin').then(r=>{if(!r.ok)throw new Error('HTTP '+r.status);return r.arrayBuffer()})]);
+ const U=new Uint16Array(buf);P={};
+ meta.cols.forEach((c,k)=>{const a=new Float32Array(Q),o=k*meta.q,sc=(c.hi-c.lo)/65535;for(let q=0;q<Q;q++)a[q]=c.lo+U[o+q]*sc;P[c.n]=a});
  try{TRAFO=await (await fetch('profielen/trafos_liander.json')).json()}catch(e){TRAFO={}}
  const T=P.temp;S.heat=new Float32Array(Q);S.dhw=new Float32Array(Q);
  for(const k in SCHED)if(SCHED[k])S['h_'+k]=new Float32Array(Q);
@@ -143,29 +143,30 @@ function syncControls(){$('#trafo').value=state.trafo;$('#strat').value=state.st
 function recompute(){
  if(!P)return;
  const T={base:new Float32Array(Q),heat:new Float32Array(Q),ev:new Float32Array(Q),pv:new Float32Array(Q),bat:new Float32Array(Q)};
- const objs=state.objs,parts=objs.map(nonEV),L0=new Float32Array(Q);
- for(const p of parts)for(let q=0;q<Q;q++){T.base[q]+=p.base[q];T.heat[q]+=p.heat[q];T.pv[q]+=p.pv[q]}
+ // geheugenzuinig: per object geen jaarreeksen bewaren (bij 400+ objecten scheelde dat honderden MB's)
+ const objs=state.objs,L0=new Float32Array(Q);
+ for(const o of objs){const p=nonEV(o);for(let q=0;q<Q;q++){T.base[q]+=p.base[q];T.heat[q]+=p.heat[q];T.pv[q]+=p.pv[q]}}
  for(let q=0;q<Q;q++)L0[q]=T.base[q]+T.heat[q]-T.pv[q];
  const ss=[];objs.forEach((o,k)=>{if(o.lp>0)for(const s of sessions(o,k))ss.push(s)});ss.sort((a,b)=>a[0]-b[0]);
  const evRef=new Float32Array(Q);for(const s of ss)chargeDirect(s,evRef);
- const st=state.strat||'ongestuurd',evObj=objs.map(o=>o.lp>0?new Float32Array(Q):null);
- if(ECOL[st]){const pr=P[ECOL[st]];objs.forEach((o,k)=>{if(!evObj[k])return;const kk=o.lp*o.evkwh/8760;for(let q=0;q<Q;q++)evObj[k][q]=kk*pr[q]})}
- else if(st==='dynamisch'){const L=L0.slice();for(const s of ss)chargeValley(s,evObj[s[4]],L)}
- else{const nb=+state.nbkw||0,cap=st==='netbewust'?(q,kw)=>{const h=(q%QD)>>2;return h>=16&&h<21?Math.min(kw,nb):kw}:null;for(const s of ss)chargeDirect(s,evObj[s[4]],cap)}
- for(const a of evObj)if(a)for(let q=0;q<Q;q++)T.ev[q]+=a[q];
+ const st=state.strat||'ongestuurd',prof=ECOL[st]?P[ECOL[st]]:null,evObj=objs.map(o=>o.lp>0&&!prof?new Float32Array(Q):null);
+ if(prof){objs.forEach(o=>{if(!(o.lp>0))return;const kk=o.lp*o.evkwh/8760;for(let q=0;q<Q;q++)T.ev[q]+=kk*prof[q]})}
+ else{if(st==='dynamisch'){const L=L0.slice();for(const s of ss)chargeValley(s,evObj[s[4]],L)}
+  else{const nb=+state.nbkw||0,cap=st==='netbewust'?(q,kw)=>{const h=(q%QD)>>2;return h>=16&&h<21?Math.min(kw,nb):kw}:null;for(const s of ss)chargeDirect(s,evObj[s[4]],cap)}
+  for(const a of evObj)if(a)for(let q=0;q<Q;q++)T.ev[q]+=a[q]}
  const L=new Float32Array(Q);for(let q=0;q<Q;q++)L[q]=L0[q]+T.ev[q];
  const batObj=objs.map(o=>o.type==='batterij'?battery(o,L):null);
  for(const a of batObj)if(a)for(let q=0;q<Q;q++)T.bat[q]+=a[q];
- const per={};let sumPk=0;
- objs.forEach((o,k)=>{const p=parts[k],e=evObj[k],b=batObj[k],net=new Float32Array(Q);let pk=0,yr=0,ex=0;
-  for(let q=0;q<Q;q++){const v=p.base[q]+p.heat[q]-p.pv[q]+(e?e[q]:0)+(b?b[q]:0);net[q]=v;if(v>pk)pk=v;if(v>0)yr+=v*DT;else ex-=v*DT}
-  per[o.id]={net,pk,yr,ex};sumPk+=pk});
  let pk=0,pki=0,mn=0,yr=0,refPk=0;const ref=new Float32Array(Q);
  for(let q=0;q<Q;q++){const v=L[q];if(v>pk){pk=v;pki=q}if(v<mn)mn=v;if(v>0)yr+=v*DT;ref[q]=L0[q]+evRef[q];if(ref[q]>refPk)refPk=ref[q]}
  const sorted=L.slice().sort().reverse(),sref=ref.slice().sort().reverse(),tr=state.trafo||400;let above=0;for(const v of L)if(v>tr)above++;
- const pd=Math.floor(pki/QD),TR=[];
- if(trafos().length){const groups_={};for(const t of trafos())groups_[t.id]={t,s:new Float32Array(Q),no:0,nw:0};const un={t:{id:'',name:'Niet toegewezen',cap:0},s:new Float32Array(Q),no:0,nw:0};
-  for(const o of objs){const g=groups_[o.msr]||un,a=per[o.id].net;g.no++;if(TYPES[o.type].cat==='w')g.nw+=o.aantal;for(let q=0;q<Q;q++)g.s[q]+=a[q]}
+ const pd=Math.floor(pki/QD),TR=[],per={};let sumPk=0;
+ const groups_={},un={t:{id:'',name:'Niet toegewezen',cap:0},s:new Float32Array(Q),no:0,nw:0},hasT=trafos().length>0;if(hasT)for(const t of trafos())groups_[t.id]={t,s:new Float32Array(Q),no:0,nw:0};
+ objs.forEach((o,k)=>{const p=nonEV(o),e=evObj[k],b=batObj[k],kk=prof&&o.lp>0?o.lp*o.evkwh/8760:0,g=hasT?(groups_[o.msr]||un):null;let opk=0,oyr=0,oex=0;
+  if(g){g.no++;if(TYPES[o.type].cat==='w')g.nw+=o.aantal}
+  for(let q=0;q<Q;q++){const v=p.base[q]+p.heat[q]-p.pv[q]+(e?e[q]:kk?kk*prof[q]:0)+(b?b[q]:0);if(v>opk)opk=v;if(v>0)oyr+=v*DT;else oex-=v*DT;if(g)g.s[q]+=v}
+  const v=p.base[pki]+p.heat[pki]-p.pv[pki]+(e?e[pki]:kk?kk*prof[pki]:0)+(b?b[pki]:0);per[o.id]={pk:opk,yr:oyr,ex:oex,atPk:v};sumPk+=opk});
+ if(hasT){
   for(const g of [...Object.values(groups_),un]){if(!g.no&&g!==un&&false)continue;if(g===un&&!g.no)continue;let p=0,pi=0,ab=0;const c=+g.t.cap||0;for(let q=0;q<Q;q++){const v=g.s[q];if(v>p){p=v;pi=q}if(c&&v>c)ab++}TR.push({t:g.t,pk:p,pki:pi,above:ab,no:g.no,nw:g.nw})}}
  R={...T,TR,net:L,ref,pk,pki,exp:-mn,yr,sorted,sref,per,sumPk,above,trafo:tr,refPk,wStart:clamp((pd-3)*QD,0,Q-7*QD)};
  renderKpi();drawWeek();drawLdc();renderWho();renderTrafos();tint();if(sel)renderEditor(true);else if(selT)renderEditor()}
@@ -222,7 +223,7 @@ function drawLdc(){
  [0,2000,4000,6000,8760].forEach(h=>{if(W<420&&(h===2000||h===6000))return;g+=`<text x="${x(h*4)}" y="${Hh-8}" text-anchor="${h===0?'start':h===8760?'end':'middle'}" font-size="12" fill="var(--mute)">${nf.format(h)}</text>`});
  g+=`<text x="${m.l}" y="11" font-size="12" fill="var(--mute)">kW · uren per jaar →</text>`;s.innerHTML=g}
 function renderWho(){
- const i=R.pki,rows=state.objs.map(o=>({o,v:R.per[o.id].net[i]})).sort((a,b)=>b.v-a.v),mx=Math.max(1,...rows.map(r=>r.v));
+ const i=R.pki,rows=state.objs.map(o=>({o,v:R.per[o.id].atPk})).sort((a,b)=>b.v-a.v),mx=Math.max(1,...rows.map(r=>r.v));
  $('#who-sub').textContent=R.pk>0?'Netto bijdrage per object op '+when(R.pki)+'. Klik om aan te passen.':'';
  $('#contrib').innerHTML=rows.slice(0,10).map(r=>`<div class="cb" data-id="${r.o.id}" role="button" tabindex="0"><b>${esc(r.o.name)}</b><span class="tr"><i style="width:${Math.max(0,r.v/mx*100)}%"></i></span><em>${nf.format(r.v)} kW</em></div>`).join('')||'<p class="note">Nog geen gebouwen.</p>';
  const c=[['Basisverbruik',R.base[i],'var(--base)'],['Warmte',R.heat[i],'var(--heat)'],['Laden',R.ev[i],'var(--blue)'],['Batterij',R.bat[i],'var(--bat)'],['Zon',-R.pv[i],'var(--pv)']],cm=Math.max(1,...c.map(a=>Math.abs(a[1])));
@@ -329,10 +330,10 @@ function buildKiosks(){if(!scene)return;if(kioskG)scene.remove(kioskG);kioskG=ne
   g.position.set(pos(t.i)+4.1-(n-1)*2.9,0,pos(t.j)+4.1);g.userData.trafo=t.id;kioskG.add(g)}
  scene.add(kioskG)}
 function rebuildAll(){if(!world)return;for(const k in groups)world.remove(groups[k]);groups={};state.objs.forEach(build);if(GEO()){BuurtGeo.orphans(state,world);BuurtGeo.refreshOcc(state);BuurtGeo.drawOverlay()}buildKiosks();placeRing();tint()}
-function tint(){if(!world||!window.THREE)return;const hot=new THREE.Color('#de5129'),heatOn=cmode==='piek',tr=cmode==='trafo';let mx=1;if(heatOn&&R)for(const o of state.objs){const p=R.per[o.id];if(p)mx=Math.max(mx,p.net[R.pki])}
+function tint(){if(!world||!window.THREE)return;const hot=new THREE.Color('#de5129'),heatOn=cmode==='piek',tr=cmode==='trafo';let mx=1;if(heatOn&&R)for(const o of state.objs){const p=R.per[o.id];if(p)mx=Math.max(mx,p.atPk)}
  for(const o of state.objs){const g=groups[o.id];if(!g)continue;const t=tr&&tById(o.msr);if(g.userData.plate){g.userData.plate.visible=tr;g.userData.plate.material.color.set(t?tCol(t):'#b0b6bf')}
   if(!g.userData.wall)continue;const c=new THREE.Color(g.userData.base);
-  if(heatOn&&R&&R.per[o.id])c.lerp(hot,clamp(R.per[o.id].net[R.pki]/mx,0,1));if(t)c.lerp(new THREE.Color(tCol(t)),.55);g.userData.wall.color.copy(c)}}
+  if(heatOn&&R&&R.per[o.id])c.lerp(hot,clamp(R.per[o.id].atPk/mx,0,1));if(t)c.lerp(new THREE.Color(tCol(t)),.55);g.userData.wall.color.copy(c)}}
 function placeRing(){if(!ring)return;const o=sel&&byId(sel);ring.visible=!!o;if(o)ring.position.set(pos(o.i),.35,pos(o.j))}
 
 /* ---------- UI ---------- */
@@ -371,7 +372,7 @@ function renderEditor(onlyStats){
   $('#tf-cap').onchange=e=>{const v=parseFloat(e.target.value);if(v>=0){tt.cap=v;commit();recompute()}};
   $('#tf-del').onclick=()=>{state.trafos=trafos().filter(t=>t!==tt);for(const x of state.objs)if(x.msr===tt.id)x.msr=(nearestT(x.i,x.j)||{}).id;selT=null;buildKiosks();commit();renderEditor();recompute()};return}
  if(!o){ed.innerHTML=`<h2>Ontwerpen</h2><p>Kies een type in de bouwbalk en klik op een leeg kavel. Klik op een gebouw om omvang, functie, isolatie, verwarming, zonnepanelen en laadpunten aan te passen.</p><p class="note">Of importeer een bestaande buurt uit de BAG en ontwerp daarop verder: vervang de cv-ketels, voeg laadpleinen toe of zet er een batterij bij.</p>`;return}
- const p=R&&R.per[o.id],stats=p?`<dl class="mini" id="ostats"><dt>Jaarafname</dt><dd>${nf1.format(p.yr/1000)} MWh</dd><dt>Eigen piek</dt><dd>${nf.format(p.pk)} kW</dd><dt>Op buurtpiek</dt><dd>${nf.format(p.net[R.pki])} kW</dd><dt>${o.type==='batterij'?'Ontladen':'Teruglevering'}</dt><dd>${nf1.format(p.ex/1000)} MWh</dd></dl>`:'';
+ const p=R&&R.per[o.id],stats=p?`<dl class="mini" id="ostats"><dt>Jaarafname</dt><dd>${nf1.format(p.yr/1000)} MWh</dd><dt>Eigen piek</dt><dd>${nf.format(p.pk)} kW</dd><dt>Op buurtpiek</dt><dd>${nf.format(p.atPk)} kW</dd><dt>${o.type==='batterij'?'Ontladen':'Teruglevering'}</dt><dd>${nf1.format(p.ex/1000)} MWh</dd></dl>`:'';
  if(onlyStats&&$('#ostats')){$('#ostats').outerHTML=stats;return}
  const lay=LAYOUT[TYPES[o.type].cat];
  ed.innerHTML=`<p class="lab">${TYPES[o.type].l}${o.src?' · uit BAG':''}</p><h2>${esc(o.name)}</h2>`+lay.map(r=>r.includes('|')?`<div class="two">${r.split('|').map(k=>fieldHtml(o,k)).join('')}</div>`:fieldHtml(o,r)).join('')+stats+
