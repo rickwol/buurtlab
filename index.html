@@ -157,6 +157,17 @@ table.tt{width:100%;border-collapse:collapse;font-size:15px;margin:8px 0}.tt th{
       <dt>Woningen / laadpunten</dt><dd id="k-cnt"></dd>
     </dl>
     <hr>
+    <div class="steer" id="scen" hidden>
+      <h2>Buurtscenario</h2>
+      <p class="note">Past alle gebouwen in de buurt tegelijk aan. Losse aanpassingen per gebouw worden hierbij overschreven.</p>
+      <label class="fld"><span>Elektrische auto's: <b id="sc-ev-o"></b></span><input id="sc-ev" type="range" min="0" max="100" step="1"></label>
+      <label class="fld"><span>Verwarming woningen</span><select id="sc-verw"></select></label>
+      <label class="fld" id="sc-wp-wrap"><span>Aandeel woningen: <b id="sc-wp-o"></b></span><input id="sc-wp" type="range" min="0" max="100" step="5"></label>
+      <p class="note" id="sc-wp-note"></p>
+      <label class="fld"><span>Zonnepanelen: <b id="sc-pv-o"></b></span><input id="sc-pv" type="range" min="0" max="100" step="5"></label>
+      <p class="note" id="sc-pv-note"></p>
+    </div>
+    <hr id="scen-hr" hidden>
     <div class="steer">
       <h2>Sturing</h2>
       <label class="fld"><span>Laadstrategie</span><select id="strat"></select></label>
