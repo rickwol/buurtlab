@@ -408,9 +408,11 @@ function setCmode(m){cmode=cmode===m?'normaal':m;$('#heatmap').setAttribute('ari
 $('#heatmap').onclick=()=>setCmode('piek');
 /* ---------- buurtscenario: EV-aandeel, verwarming en zon-PV voor de hele buurt ---------- */
 const KWP_M2=.2,LORD=['A+','A','B','C','D','EFG'];
-function pvPot(o){ // kWp potentieel: 3DBAG-dakoppervlak als dat er is, anders een kental
- if(GEO()&&o.pids&&o.pids.length){let m=0,ok=false;for(const p of o.pids){const v=BuurtGeo.pvm2(p);if(v!=null){m+=v;ok=true}}if(ok)return{kwp:Math.round(m*KWP_M2*10)/10,bron:'3dbag'}}
- const c=TYPES[o.type].cat;if(c==='w')return{kwp:o.aantal*(o.type==='app'?1.5:o.type==='vrij'?6:4),bron:'kental'};if(c==='u')return{kwp:Math.round((o.m2||0)/(o.func==='industrie'?1:3)*.6*KWP_M2),bron:'kental'};return{kwp:0,bron:''}}
+function zonMax(){const sc=state.scen||{};return sc.zk==null?1:sc.zk} // max. aantal RVO-belemmeringen voor 'kansrijk'
+function pvPot(o){ // kWp potentieel: 3DBAG-dakoppervlak als dat er is, anders een kental; met RVO-data alleen kansrijke daken
+ if(GEO()&&o.pids&&o.pids.length){let m=0,ok=false;const zm=zonMax(),Z=ZON&&ZON.p;for(const p of o.pids){const v=BuurtGeo.pvm2(p);if(v==null)continue;ok=true;const b=Z&&Z[p];if(Z&&zm<9&&b&&b[0]>zm)continue;m+=v}if(ok)return{kwp:Math.round(m*KWP_M2*10)/10,bron:'3dbag'}}
+ const c=TYPES[o.type].cat;let f=1;if(ZON&&ZON.p&&zonMax()<9&&o.pids&&o.pids.length){let n=0,k=0;for(const p of o.pids){const b=ZON.p[p];if(!b)continue;n++;if(b[0]<=zonMax())k++}if(n)f=k/n}
+ if(c==='w')return{kwp:Math.round(o.aantal*(o.type==='app'?1.5:o.type==='vrij'?6:4)*f*10)/10,bron:'kental'};if(c==='u')return{kwp:Math.round((o.m2||0)/(o.func==='industrie'?1:3)*.6*KWP_M2*f),bron:'kental'};return{kwp:0,bron:''}}
 function scenDefaults(){const b=state.buurt,e=b&&b.ev,ev=e?Math.round((e.mode==='pct'?e.pct/100:e.share)*100):8;
  let pot=0,cur=0;for(const o of state.objs){const c=TYPES[o.type].cat;if(c!=='w'&&c!=='u')continue;pot+=pvPot(o).kwp;cur+=+o.pv||0}
  return{ev,verw:'',wp:0,pv:pot?Math.round(cur/pot*100/5)*5:0}}
@@ -422,7 +424,7 @@ function applyScen(k){const sc=state.scen,apa=state.buurt&&state.buurt.ev?state.
   for(const o of ord){if(done+o.aantal/2<=tot*sc.wp/100){o.verw=sc.verw;done+=o.aantal}else o.verw=o.verw0}}
  else for(const o of W)o.verw=o.verw0;
  if(k==='pv')for(const o of state.objs){const c=TYPES[o.type].cat;if(c==='w'||c==='u')o.pv=Math.round(pvPot(o).kwp*sc.pv/10)/10}}
-function renderScen(){const show=!!state.buurt;$('#scen').hidden=!show;$('#scen-hr').hidden=!show;if(!show)return;
+function renderScen(){const show=!!state.buurt;$('#scen').hidden=!show;$('#scen-hr').hidden=!show;if(!show)return;if(ZONcode!==state.buurt.code)loadZon(state.buurt.code);
  const sc=state.scen||scenDefaults(),apa=state.buurt.ev?state.buurt.ev.apa:.95;
  const W=state.objs.filter(o=>TYPES[o.type].cat==='w'),nw=W.reduce((t,o)=>t+o.aantal,0);
  $('#sc-ev').value=sc.ev;$('#sc-ev-o').textContent=`${sc.ev}% (≈ ${nf.format(Math.round(nw*apa*sc.ev/100))} e-auto's bij ${apa.toLocaleString('nl-NL',{maximumFractionDigits:2})} auto per adres)`;
@@ -431,13 +433,17 @@ function renderScen(){const show=!!state.buurt;$('#scen').hidden=!show;$('#scen-
  const conv=W.filter(o=>o.verw===sc.verw).reduce((t,o)=>t+o.aantal,0);$('#sc-wp-o').textContent=`${sc.wp}%`;
  $('#sc-wp-note').textContent=sc.verw?`${nf.format(conv)} van de ${nf.format(nw)} woningen. De best geïsoleerde woningen (label A+ eerst) gaan het eerst over; de rest houdt de verwarming uit de import.`:'Woningen vanaf 2015 hebben een warmtepomp, de rest een cv-ketel (bij de import gekozen).';
  let pot=0,cur=0,n3=0,nt=0;for(const o of state.objs){const c=TYPES[o.type].cat;if(c!=='w'&&c!=='u')continue;const p=pvPot(o);pot+=p.kwp;cur+=+o.pv||0;nt++;if(p.bron==='3dbag')n3++}
- $('#sc-pv').value=sc.pv;$('#sc-pv-o').textContent=`${sc.pv}% van het geschikte dak`;
+ let zk=0,zt=0;if(ZON&&ZON.p)for(const o of state.objs)for(const p of o.pids||[]){const b=ZON.p[p];if(!b)continue;zt++;if(b[0]<=zonMax())zk++}
+ $('#sc-zk').value=String(zonMax());$('#sc-zk-wrap').hidden=!(ZON&&ZON.p);
+ $('#sc-zk-note').textContent=ZON&&ZON.p?`${nf.format(zk)} van ${nf.format(zt)} panden kansrijk volgens RVO (Kansrijke daken voor zonnestroom, 2024). Belemmeringen: monument, eigendom (VvE/huur), parkeren, constructie, asbest, netcongestie, aansluiting kleinverbruik, kassen.`:'';
+ $('#sc-pv').value=sc.pv;$('#sc-pv-o').textContent=`${sc.pv}% van het ${ZON&&ZON.p&&zonMax()<9?'kansrijke':'geschikte'} dak`;
  $('#sc-pv-note').textContent=`Nu ${nf.format(cur)} kWp van ${nf.format(pot)} kWp mogelijk. `+(n3?`Dakoppervlak uit 3DBAG voor ${n3} van ${nt} gebouwen (60% van platte en 50% van schuine daken, 0,2 kWp/m²)`+(n3<nt?'; de rest geschat.':'.'):'Geschat met kentallen per woning en m²; met "Echte kaart" gebruikt Buurtlab het dakoppervlak uit 3DBAG.')}
 let scT;const scenChange=(k,v)=>{if(!state.scen)state.scen=scenDefaults();state.scen[k]=v;applyScen(k);renderScen();clearTimeout(scT);scT=setTimeout(()=>{commit();rebuildAll();recompute()},120)};
 $('#sc-ev').oninput=e=>scenChange('ev',+e.target.value);
 $('#sc-verw').onchange=e=>{const v=e.target.value;if(!state.scen)state.scen=scenDefaults();if(v&&!state.scen.wp)state.scen.wp=100;scenChange('verw',v)};
 $('#sc-wp').oninput=e=>scenChange('wp',+e.target.value);
 $('#sc-pv').oninput=e=>scenChange('pv',+e.target.value);
+$('#sc-zk').onchange=e=>{if(!state.scen)state.scen=scenDefaults();state.scen.zk=+e.target.value;scenChange('pv',state.scen.pv)};
 $('#bmap').onclick=()=>{if(!GEO())return;const v=!BuurtGeo.overlayOn();BuurtGeo.setOverlay(v,state);$('#bmap').setAttribute('aria-pressed',v)};$('#tmap').onclick=()=>setCmode('trafo');
 function renderTrafos(){const sec=$('#trafos'),T=trafos();$('#tmap').hidden=!T.length;sec.hidden=!T.length;if(!T.length||!R)return;
  const rows=[...R.TR].sort((a,b)=>(b.t.cap?b.pk/b.t.cap:0)-(a.t.cap?a.pk/a.t.cap:0));
@@ -502,6 +508,11 @@ $('#imp-go').onclick=async()=>{if(!pick_)return;const b=$('#imp-go');b.disabled=
  catch(err){ist('Importeren mislukt: '+err.message+(location.protocol==='file:'?' Open Buurtlab via een webserver.':' Werkt het hier niet, gebruik dan rickwol.github.io/buurtlab.'))}
  b.disabled=false};
 const PACKS=window.BUURTLAB_PACKS||'https://rickwol.github.io/buurtlab-data/pakketten/';
+// RVO 'Kansrijke daken': per pand het aantal belemmeringen (zon/<buurtcode>.json in buurtlab-data)
+let ZON=null,ZONcode=null;
+async function loadZon(code){if(!code||ZONcode===code)return ZON;ZONcode=code;ZON=null;
+ try{const r=await fetch(PACKS.replace(/pakketten\/$/,'zon/')+encodeURIComponent(code)+'.json');if(r.ok){const j=await r.json();if(j&&j.v===1)ZON=j}}catch(e){}
+ if(state&&state.buurt&&state.buurt.code===code)renderScen();return ZON}
 async function getPack(code){if(window.BUURTLAB_NOPACK)return null;try{const r=await fetch(PACKS+encodeURIComponent(code)+'.json');if(!r.ok)return null;const j=await r.json();return j&&j.v===1?j:null}catch(e){return null}}
 // compacte invoer voor buildFromBag (zelfde velden als de BAG-API, afgerond op ~1 cm)
 function packInputs(f,vbos,pands,labels){const R7=v=>Math.round(v*1e7)/1e7,rr=g=>g&&g.type==='Polygon'?{type:'Polygon',coordinates:g.coordinates.map(r=>r.map(([x,y])=>[R7(x),R7(y)]))}:g&&g.type==='MultiPolygon'?{type:'MultiPolygon',coordinates:g.coordinates.map(p=>p.map(r=>r.map(([x,y])=>[R7(x),R7(y)])))}:null;
@@ -511,7 +522,7 @@ function packInputs(f,vbos,pands,labels){const R7=v=>Math.round(v*1e7)/1e7,rr=g=
  const Pd=pands.map(p=>{const q=p.properties||{};return{properties:{identificatie:q.identificatie,status:q.status,bouwjaar:q.bouwjaar},geometry:rr(p.geometry)}});
  return{buurt:{type:'Feature',geometry:rr(f.geometry),properties:{buurtnaam:(f.properties||{}).buurtnaam,gemeentenaam:(f.properties||{}).gemeentenaam}},vbos:V,pands:Pd,labels}}
 async function importBuurt(pk,opt){
- const pack=await getPack(pk.code);if(pack)return importFromPack(pk,opt,pack);
+ loadZon(pk.code);const pack=await getPack(pk.code);if(pack)return importFromPack(pk,opt,pack);
  ist('Buurtgrens ophalen bij CBS…');let f=null;
  for(const y of[2025,2026,2024]){try{const j=await getJSON(`${CBS(y)}?f=json&buurtcode=${encodeURIComponent(pk.code)}`);if(j.features&&j.features.length){f=j.features[0];break}}catch(e){}}
  if(!f)throw new Error('buurtcode '+pk.code+' niet gevonden bij CBS.');
