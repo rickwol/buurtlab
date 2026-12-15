@@ -135,7 +135,7 @@ const byId=id=>state.objs.find(o=>o.id===id);
 const occ=(i,j)=>state.objs.find(o=>o.i===i&&o.j===j);
 let N=clamp(+state.n||8,4,state.geo?160:28);const TILE=12,pos=k=>(k-(N-1)/2)*TILE;
 function setState(s,push=true){state=s;N=clamp(+state.n||8,4,NMAX());sel=null;if(GEO())BuurtGeo.setN(N);syncControls();buildGround();rebuildAll();renderName();renderEditor();if(push)commit();recompute()}
-function renderName(){$('#bmap').hidden=!GEO();const b=state.buurt;$('#bchip').textContent=b?b.naam+', '+b.gemeente:state.objs.length?'Eigen ontwerp':'';$('#bname').textContent=b?`${b.naam}, ${b.gemeente} (${b.code}). ${nf.format(b.vbo)} verblijfsobjecten uit de BAG, samengevoegd tot ${state.objs.length} blokken.`:'Ontwerp een buurt of importeer een bestaande, en zie de piekvraag op het net per kwartier.';
+function renderName(){$('#bmap').hidden=!GEO();renderScen();const b=state.buurt;$('#bchip').textContent=b?b.naam+', '+b.gemeente:state.objs.length?'Eigen ontwerp':'';$('#bname').textContent=b?`${b.naam}, ${b.gemeente} (${b.code}). ${nf.format(b.vbo)} verblijfsobjecten uit de BAG, samengevoegd tot ${state.objs.length} blokken.`:'Ontwerp een buurt of importeer een bestaande, en zie de piekvraag op het net per kwartier.';
  const g=state.grid,gi=$('#grid-info');gi.hidden=!g;if(g)gi.textContent=`Liander: ${g[0]} trafo's in deze buurt · capaciteit ${nf.format(g[1])} kW · NBL-limiet ${nf.format(g[2])} kW · som gemeten pieken ${nf.format(g[3])} kW`}
 function syncControls(){$('#trafo').value=state.trafo;$('#strat').value=state.strat||'ongestuurd';$('#nbkw').value=state.nbkw??4;$('#nb-wrap').hidden=state.strat!=='netbewust';$('#strat-note').textContent=SNOTE[state.strat||'ongestuurd']}
 
@@ -161,13 +161,14 @@ function recompute(){
  for(let q=0;q<Q;q++){const v=L[q];if(v>pk){pk=v;pki=q}if(v<mn)mn=v;if(v>0)yr+=v*DT;ref[q]=L0[q]+evRef[q];if(ref[q]>refPk)refPk=ref[q]}
  const sorted=L.slice().sort().reverse(),sref=ref.slice().sort().reverse(),tr=state.trafo||400;let above=0;for(const v of L)if(v>tr)above++;
  const pd=Math.floor(pki/QD),TR=[],per={};let sumPk=0;
- const groups_={},un={t:{id:'',name:'Niet toegewezen',cap:0},s:new Float32Array(Q),no:0,nw:0},hasT=trafos().length>0;if(hasT)for(const t of trafos())groups_[t.id]={t,s:new Float32Array(Q),no:0,nw:0};
+ const mkG=t=>({t,s:new Float32Array(Q),b:new Float32Array(Q),h:new Float32Array(Q),e:new Float32Array(Q),p:new Float32Array(Q),bt:new Float32Array(Q),no:0,nw:0}),groups_={},un=mkG({id:'',name:'Niet toegewezen',cap:0}),hasT=trafos().length>0;if(hasT)for(const t of trafos())groups_[t.id]=mkG(t);
  objs.forEach((o,k)=>{const p=nonEV(o),e=evObj[k],b=batObj[k],kk=prof&&o.lp>0?o.lp*o.evkwh/8760:0,g=hasT?(groups_[o.msr]||un):null;let opk=0,oyr=0,oex=0;
   if(g){g.no++;if(TYPES[o.type].cat==='w')g.nw+=o.aantal}
-  for(let q=0;q<Q;q++){const v=p.base[q]+p.heat[q]-p.pv[q]+(e?e[q]:kk?kk*prof[q]:0)+(b?b[q]:0);if(v>opk)opk=v;if(v>0)oyr+=v*DT;else oex-=v*DT;if(g)g.s[q]+=v}
+  for(let q=0;q<Q;q++){const ev=e?e[q]:kk?kk*prof[q]:0,bv=b?b[q]:0,v=p.base[q]+p.heat[q]-p.pv[q]+ev+bv;if(v>opk)opk=v;if(v>0)oyr+=v*DT;else oex-=v*DT;
+   if(g){g.s[q]+=v;g.b[q]+=p.base[q];g.h[q]+=p.heat[q];g.e[q]+=ev;g.p[q]+=p.pv[q];g.bt[q]+=bv}}
   const v=p.base[pki]+p.heat[pki]-p.pv[pki]+(e?e[pki]:kk?kk*prof[pki]:0)+(b?b[pki]:0);per[o.id]={pk:opk,yr:oyr,ex:oex,atPk:v};sumPk+=opk});
  if(hasT){
-  for(const g of [...Object.values(groups_),un]){if(!g.no&&g!==un&&false)continue;if(g===un&&!g.no)continue;let p=0,pi=0,ab=0;const c=+g.t.cap||0;for(let q=0;q<Q;q++){const v=g.s[q];if(v>p){p=v;pi=q}if(c&&v>c)ab++}TR.push({t:g.t,pk:p,pki:pi,above:ab,no:g.no,nw:g.nw})}}
+  for(const g of [...Object.values(groups_),un]){if(!g.no&&g!==un&&false)continue;if(g===un&&!g.no)continue;let p=0,pi=0,ab=0;const c=+g.t.cap||0;for(let q=0;q<Q;q++){const v=g.s[q];if(v>p){p=v;pi=q}if(c&&v>c)ab++}TR.push({t:g.t,pk:p,pki:pi,above:ab,no:g.no,nw:g.nw,D:{base:g.b,heat:g.h,ev:g.e,pv:g.p,bat:g.bt,net:g.s}})}}
  R={...T,TR,net:L,ref,pk,pki,exp:-mn,yr,sorted,sref,per,sumPk,above,trafo:tr,refPk,wStart:clamp((pd-3)*QD,0,Q-7*QD)};
  renderKpi();drawWeek();drawLdc();renderWho();renderTrafos();tint();if(sel)renderEditor(true);else if(selT)renderEditor()}
 let rt;const schedule=()=>{clearTimeout(rt);rt=setTimeout(recompute,150)};
@@ -192,24 +193,32 @@ function renderKpi(){
 const nice=r=>{const p=Math.pow(10,Math.floor(Math.log10(r||1))),f=r/p;return(f<1.5?1:f<3?2:f<7?5:10)*p};
 function axisY(y,lo,hi,W,m){const st=nice((hi-lo)/4);let s='';for(let v=Math.ceil(lo/st)*st;v<=hi+1e-9;v+=st){const yy=y(v);s+=`<line x1="${m.l}" x2="${W-m.r}" y1="${yy}" y2="${yy}" stroke="var(--line)"/><text x="${m.l-6}" y="${yy+4}" text-anchor="end" font-size="12" fill="var(--mute)">${nf.format(Math.abs(v)<1e-9?0:v)}</text>`}return s}
 function hline(y,v,W,m,col,lab,dy){return`<line x1="${m.l}" x2="${W-m.r}" y1="${y(v)}" y2="${y(v)}" stroke="${col}" stroke-width="1.5" stroke-dasharray="6 4"/><text x="${W-m.r-4}" y="${y(v)+(dy||-6)}" text-anchor="end" font-size="12" fill="${col}">${lab}</text>`}
-function drawWeek(){
- const box=$('#f-week'),s=box.querySelector('svg'),W=box.clientWidth,Hh=box.clientHeight;if(!R||!W)return;
- const st=R.wStart,n=7*QD,m={l:52,r:12,t:16,b:28},nbl=state.grid?state.grid[2]:0;let hi=Math.max(R.trafo,nbl)*1.08,lo=0;
- for(let k=0;k<n;k++){const i=st+k;hi=Math.max(hi,R.base[i]+R.heat[i]+R.ev[i]+Math.max(0,R.bat[i]),R.ref[i]);lo=Math.min(lo,-R.pv[i]+Math.min(0,R.bat[i]))}
+// weekgrafiek: D = {base,heat,ev,pv,bat,net[,ref]} als kwartierreeksen; o = {cap,nbl,pk,pki,meas}
+function weekSvg(box,st,D,o){const s=box.querySelector('svg'),W=box.clientWidth,Hh=box.clientHeight;if(!W)return;
+ const n=7*QD,m={l:52,r:12,t:16,b:28},cap=o.cap||0,nbl=o.nbl||0;let hi=Math.max(cap,nbl,o.meas||0,1)*1.08,lo=0;
+ for(let k=0;k<n;k++){const i=st+k;hi=Math.max(hi,D.base[i]+D.heat[i]+D.ev[i]+Math.max(0,D.bat[i]),D.ref?D.ref[i]:0,D.net[i]);lo=Math.min(lo,-D.pv[i]+Math.min(0,D.bat[i]),D.net[i])}
  const x=k=>m.l+(W-m.l-m.r)*k/(n-1),y=v=>m.t+(Hh-m.t-m.b)*(hi-v)/(hi-lo);
  const stp=Math.max(1,Math.floor(n/(W-m.l-m.r)));const ks=[];for(let k=0;k<n;k+=stp)ks.push(k);
  const area=(a,b,c)=>{let d='M';for(const k of ks)d+=x(k).toFixed(1)+','+y(b(k)).toFixed(1)+' ';for(let j=ks.length-1;j>=0;j--)d+='L'+x(ks[j]).toFixed(1)+','+y(a(ks[j])).toFixed(1)+' ';return`<path d="${d}Z" fill="${c}" opacity=".9"/>`};
- const B=k=>R.base[st+k],BH=k=>B(k)+R.heat[st+k],BHE=k=>BH(k)+R.ev[st+k],BHEB=k=>BHE(k)+Math.max(0,R.bat[st+k]),Z=()=>0,PV=k=>-R.pv[st+k],PVB=k=>PV(k)+Math.min(0,R.bat[st+k]);
+ const B=k=>D.base[st+k],BH=k=>B(k)+D.heat[st+k],BHE=k=>BH(k)+D.ev[st+k],BHEB=k=>BHE(k)+Math.max(0,D.bat[st+k]),Z=()=>0,PV=k=>-D.pv[st+k],PVB=k=>PV(k)+Math.min(0,D.bat[st+k]);
  let g=axisY(y,lo,hi,W,m);
  for(let k=0;k<n;k+=QD){g+=`<line x1="${x(k)}" x2="${x(k)}" y1="${m.t}" y2="${Hh-m.b}" stroke="var(--line)" stroke-dasharray="2 3"/><text x="${x(Math.min(k+QD/2,n-1))}" y="${Hh-8}" text-anchor="middle" font-size="12" fill="var(--mute)">${W<520?WD[dow(Math.floor((st+k)/QD))]:dayStr(Math.floor((st+k)/QD),true)}</text>`}
  g+=area(Z,B,'var(--base)')+area(B,BH,'var(--heat)')+area(BH,BHE,'var(--blue)')+area(BHE,BHEB,'var(--bat)')+area(PV,Z,'var(--pv)')+area(PVB,PV,'var(--bat)');
  const line=(f,c,w,da)=>{let p='';for(const k of ks)p+=x(k).toFixed(1)+','+y(f(k)).toFixed(1)+' ';return`<polyline points="${p}" fill="none" stroke="${c}" stroke-width="${w}"${da?` stroke-dasharray="${da}"`:''}/>`};
- if(Math.abs(R.refPk-R.pk)>.5)g+=line(k=>R.ref[st+k],'var(--mute)',1.3,'4 3');
- g+=line(k=>R.net[st+k],'var(--ink)',1.6);
- g+=hline(y,R.trafo,W,m,'var(--bad)',`capaciteit ${nf.format(R.trafo)} kVA`);
- if(nbl&&Math.abs(nbl-R.trafo)>R.trafo*.03)g+=hline(y,nbl,W,m,'var(--nbl)',`NBL-limiet ${nf.format(nbl)} kW`,14);
- if(R.pk>0){const k=R.pki-st,px=x(k),py=y(R.pk);g+=`<circle cx="${px}" cy="${py}" r="5" fill="var(--accent)" stroke="var(--ink)" stroke-width="1.5"/><text x="${px+(px>W*.7?-9:9)}" y="${Math.max(py-8,14)}" text-anchor="${px>W*.7?'end':'start'}" font-size="13" font-weight="600" fill="var(--ink)">${nf.format(R.pk)} kW</text>`}
+ if(D.ref&&o.showRef)g+=line(k=>D.ref[st+k],'var(--mute)',1.3,'4 3');
+ g+=line(k=>D.net[st+k],'var(--ink)',1.6);
+ if(cap)g+=hline(y,cap,W,m,'var(--bad)',`capaciteit ${nf.format(cap)} ${o.capUnit||'kVA'}`);
+ if(nbl&&Math.abs(nbl-cap)>cap*.03)g+=hline(y,nbl,W,m,'var(--nbl)',`NBL-limiet ${nf.format(nbl)} kW`,14);
+ if(o.meas)g+=hline(y,o.meas,W,m,'var(--mute)',`gemeten piek ${nf.format(o.meas)} kW`,28);
+ if(o.pk>0&&o.pki>=st&&o.pki<st+n){const k=o.pki-st,px=x(k),py=y(o.pk);g+=`<circle cx="${px}" cy="${py}" r="5" fill="var(--accent)" stroke="var(--ink)" stroke-width="1.5"/><text x="${px+(px>W*.7?-9:9)}" y="${Math.max(py-8,14)}" text-anchor="${px>W*.7?'end':'start'}" font-size="13" font-weight="600" fill="var(--ink)">${nf.format(o.pk)} kW</text>`}
  g+=`<text x="${m.l}" y="11" font-size="12" fill="var(--mute)">kW</text>`;s.innerHTML=g}
+function drawWeek(){if(!R)return;weekSvg($('#f-week'),R.wStart,R,{cap:R.trafo,nbl:state.grid?state.grid[2]:0,pk:R.pk,pki:R.pki,showRef:Math.abs(R.refPk-R.pk)>.5})}
+// trafo-week: per trafo een eigen week (standaard de week van de trafopiek)
+const tWeek={};
+function drawTWeek(tt,r){const box=$('#f-tweek');if(!box||!r)return;const c=+tt.cap||0;
+ if(tWeek[tt.id]==null)tWeek[tt.id]=clamp((Math.floor(r.pki/QD)-3)*QD,0,Q-7*QD);const st=tWeek[tt.id];
+ $('#tw-lab').textContent=`${dayStr(Math.floor(st/QD))} – ${dayStr(Math.floor(st/QD)+6)}`;
+ weekSvg(box,st,r.D,{cap:c,capUnit:'kW',nbl:+tt.nbl||0,meas:+tt.pk||0,pk:r.pk,pki:r.pki})}
 function drawLdc(){
  const box=$('#f-ldc'),s=box.querySelector('svg'),W=box.clientWidth,Hh=box.clientHeight;if(!R||!W)return;
  const m={l:52,r:12,t:16,b:28},hi=Math.max(R.sorted[0],R.sref[0],R.trafo*1.08,1),lo=Math.min(0,R.sorted[Q-1]);
@@ -329,7 +338,7 @@ function buildKiosks(){if(!scene)return;if(kioskG)scene.remove(kioskG);kioskG=ne
   const dk=new THREE.Mesh(new THREE.CylinderGeometry(1.3,1.3,.35,24),m);dk.position.set(0,8.3,0);g.add(dk);const bolt=new THREE.Mesh(new THREE.ConeGeometry(.55,1.1,4),mats.acc);bolt.position.set(0,9.1,0);bolt.rotation.x=Math.PI;g.add(bolt);
   g.position.set(pos(t.i)+4.1-(n-1)*2.9,0,pos(t.j)+4.1);g.userData.trafo=t.id;kioskG.add(g)}
  scene.add(kioskG)}
-function rebuildAll(){if(!world)return;for(const k in groups)world.remove(groups[k]);groups={};state.objs.forEach(build);if(GEO()){BuurtGeo.orphans(state,world);BuurtGeo.refreshOcc(state);BuurtGeo.drawOverlay()}buildKiosks();placeRing();tint()}
+function rebuildAll(){if(!world)return;for(const k in groups)world.remove(groups[k]);groups={};state.objs.forEach(build);if(GEO()){BuurtGeo.orphans(state,world);BuurtGeo.refreshOcc(state);BuurtGeo.drawOverlay()}buildKiosks();placeRing();tint();if(state.buurt)renderScen()}
 function tint(){if(!world||!window.THREE)return;const hot=new THREE.Color('#de5129'),heatOn=cmode==='piek',tr=cmode==='trafo';let mx=1;if(heatOn&&R)for(const o of state.objs){const p=R.per[o.id];if(p)mx=Math.max(mx,p.atPk)}
  for(const o of state.objs){const g=groups[o.id];if(!g)continue;const t=tr&&tById(o.msr);if(g.userData.plate){g.userData.plate.visible=tr;g.userData.plate.material.color.set(t?tCol(t):'#b0b6bf')}
   if(!g.userData.wall)continue;const c=new THREE.Color(g.userData.base);
@@ -367,7 +376,9 @@ function renderEditor(onlyStats){
    <label class="fld"><span>Naam</span><input id="tf-name" type="text" maxlength="60" value="${esc(tt.name)}"></label>
    <label class="fld"><span>Capaciteit (kW)</span><input id="tf-cap" type="number" min="0" max="5000" value="${c}"></label>
    <dl class="mini"><dt>Aangesloten objecten</dt><dd>${r?r.no:0}</dd><dt>Woningen</dt><dd>${r?nf.format(r.nw):0}</dd><dt>Piek model</dt><dd>${r?nf.format(r.pk)+' kW':'–'}</dd>${r&&r.pk?`<dt>Moment</dt><dd>${when(r.pki)}</dd>`:''}${c?`<dt>Belasting</dt><dd>${r?nf.format(r.pk/c*100):0}%</dd>`:''}${tt.nbl?`<dt>NBL-limiet</dt><dd>${nf.format(tt.nbl)} kW</dd>`:''}${tt.pk?`<dt>Gemeten piek (Liander)</dt><dd>${nf.format(tt.pk)} kW</dd>`:''}</dl>
+   ${r?`<p class="lab" style="margin-top:14px">Belasting per week</p><div class="acts" style="align-items:center;gap:6px;margin:4px 0"><button class="btn" id="tw-prev" aria-label="Vorige week">◀</button><span id="tw-lab" style="flex:1;text-align:center;font-size:14px"></span><button class="btn" id="tw-next" aria-label="Volgende week">▶</button><button class="btn" id="tw-pk">Piekweek</button></div><div class="fig" id="f-tweek" style="min-height:230px"><svg role="img" aria-label="Belasting van deze trafo over een week"></svg></div><p class="note">Gestapeld: basis, warmte, laden en batterij; onder de nul zon-PV. Zwarte lijn: netto belasting van deze trafo.</p>`:''}
    <p class="note">Klik op een gebouw en kies bij "Trafo" een andere trafo om de toewijzing te wijzigen.</p><div class="acts"><button class="btn warn" id="tf-del">Trafo verwijderen</button></div>`;
+  if(r){const mv=d=>{tWeek[tt.id]=clamp((tWeek[tt.id]||0)+d*7*QD,0,Q-7*QD);drawTWeek(tt,r)};$('#tw-prev').onclick=()=>mv(-1);$('#tw-next').onclick=()=>mv(1);$('#tw-pk').onclick=()=>{tWeek[tt.id]=null;drawTWeek(tt,r)};requestAnimationFrame(()=>drawTWeek(tt,r))}
   $('#tf-name').onchange=e=>{tt.name=e.target.value.slice(0,60);commit();renderTrafos()};
   $('#tf-cap').onchange=e=>{const v=parseFloat(e.target.value);if(v>=0){tt.cap=v;commit();recompute()}};
   $('#tf-del').onclick=()=>{state.trafos=trafos().filter(t=>t!==tt);for(const x of state.objs)if(x.msr===tt.id)x.msr=(nearestT(x.i,x.j)||{}).id;selT=null;buildKiosks();commit();renderEditor();recompute()};return}
@@ -395,6 +406,38 @@ $('#contrib').addEventListener('click',e=>{const r=e.target.closest('.cb');if(r)
 $('#contrib').addEventListener('keydown',e=>{if(e.key==='Enter'){const r=e.target.closest('.cb');if(r)select(+r.dataset.id)}});
 function setCmode(m){cmode=cmode===m?'normaal':m;$('#heatmap').setAttribute('aria-pressed',cmode==='piek');$('#tmap').setAttribute('aria-pressed',cmode==='trafo');tint()}
 $('#heatmap').onclick=()=>setCmode('piek');
+/* ---------- buurtscenario: EV-aandeel, verwarming en zon-PV voor de hele buurt ---------- */
+const KWP_M2=.2,LORD=['A+','A','B','C','D','EFG'];
+function pvPot(o){ // kWp potentieel: 3DBAG-dakoppervlak als dat er is, anders een kental
+ if(GEO()&&o.pids&&o.pids.length){let m=0,ok=false;for(const p of o.pids){const v=BuurtGeo.pvm2(p);if(v!=null){m+=v;ok=true}}if(ok)return{kwp:Math.round(m*KWP_M2*10)/10,bron:'3dbag'}}
+ const c=TYPES[o.type].cat;if(c==='w')return{kwp:o.aantal*(o.type==='app'?1.5:o.type==='vrij'?6:4),bron:'kental'};if(c==='u')return{kwp:Math.round((o.m2||0)/(o.func==='industrie'?1:3)*.6*KWP_M2),bron:'kental'};return{kwp:0,bron:''}}
+function scenDefaults(){const b=state.buurt,e=b&&b.ev,ev=e?Math.round((e.mode==='pct'?e.pct/100:e.share)*100):8;
+ let pot=0,cur=0;for(const o of state.objs){const c=TYPES[o.type].cat;if(c!=='w'&&c!=='u')continue;pot+=pvPot(o).kwp;cur+=+o.pv||0}
+ return{ev,verw:'',wp:0,pv:pot?Math.round(cur/pot*100/5)*5:0}}
+function applyScen(k){const sc=state.scen,apa=state.buurt&&state.buurt.ev?state.buurt.ev.apa:.95;let acc=0;
+ const W=state.objs.filter(o=>TYPES[o.type].cat==='w');
+ if(k==='ev')for(const o of W){acc+=o.aantal*apa*sc.ev/100;o.lp=Math.floor(acc);acc-=o.lp;o.evkwh=o.evkwh||3500}
+ for(const o of W)if(o.verw0===undefined)o.verw0=o.verw;
+ if(k!=='verw'&&k!=='wp');else if(sc.verw){const ord=W.slice().sort((a,b)=>LORD.indexOf(a.label)-LORD.indexOf(b.label)||b.id-a.id),tot=W.reduce((t,o)=>t+o.aantal,0);let done=0;
+  for(const o of ord){if(done+o.aantal/2<=tot*sc.wp/100){o.verw=sc.verw;done+=o.aantal}else o.verw=o.verw0}}
+ else for(const o of W)o.verw=o.verw0;
+ if(k==='pv')for(const o of state.objs){const c=TYPES[o.type].cat;if(c==='w'||c==='u')o.pv=Math.round(pvPot(o).kwp*sc.pv/10)/10}}
+function renderScen(){const show=!!state.buurt;$('#scen').hidden=!show;$('#scen-hr').hidden=!show;if(!show)return;
+ const sc=state.scen||scenDefaults(),apa=state.buurt.ev?state.buurt.ev.apa:.95;
+ const W=state.objs.filter(o=>TYPES[o.type].cat==='w'),nw=W.reduce((t,o)=>t+o.aantal,0);
+ $('#sc-ev').value=sc.ev;$('#sc-ev-o').textContent=`${sc.ev}% (≈ ${nf.format(Math.round(nw*apa*sc.ev/100))} e-auto's bij ${apa.toLocaleString('nl-NL',{maximumFractionDigits:2})} auto per adres)`;
+ const sv=$('#sc-verw');if(!sv.options.length)sv.innerHTML='<option value="">Zoals geïmporteerd</option>'+VERW.map(([v,l])=>`<option value="${v}">${l}</option>`).join('');
+ sv.value=sc.verw;$('#sc-wp-wrap').hidden=!sc.verw;$('#sc-wp').value=sc.wp;
+ const conv=W.filter(o=>o.verw===sc.verw).reduce((t,o)=>t+o.aantal,0);$('#sc-wp-o').textContent=`${sc.wp}%`;
+ $('#sc-wp-note').textContent=sc.verw?`${nf.format(conv)} van de ${nf.format(nw)} woningen. De best geïsoleerde woningen (label A+ eerst) gaan het eerst over; de rest houdt de verwarming uit de import.`:'Woningen vanaf 2015 hebben een warmtepomp, de rest een cv-ketel (bij de import gekozen).';
+ let pot=0,cur=0,n3=0,nt=0;for(const o of state.objs){const c=TYPES[o.type].cat;if(c!=='w'&&c!=='u')continue;const p=pvPot(o);pot+=p.kwp;cur+=+o.pv||0;nt++;if(p.bron==='3dbag')n3++}
+ $('#sc-pv').value=sc.pv;$('#sc-pv-o').textContent=`${sc.pv}% van het geschikte dak`;
+ $('#sc-pv-note').textContent=`Nu ${nf.format(cur)} kWp van ${nf.format(pot)} kWp mogelijk. `+(n3?`Dakoppervlak uit 3DBAG voor ${n3} van ${nt} gebouwen (60% van platte en 50% van schuine daken, 0,2 kWp/m²)`+(n3<nt?'; de rest geschat.':'.'):'Geschat met kentallen per woning en m²; met "Echte kaart" gebruikt Buurtlab het dakoppervlak uit 3DBAG.')}
+let scT;const scenChange=(k,v)=>{if(!state.scen)state.scen=scenDefaults();state.scen[k]=v;applyScen(k);renderScen();clearTimeout(scT);scT=setTimeout(()=>{commit();rebuildAll();recompute()},120)};
+$('#sc-ev').oninput=e=>scenChange('ev',+e.target.value);
+$('#sc-verw').onchange=e=>{const v=e.target.value;if(!state.scen)state.scen=scenDefaults();if(v&&!state.scen.wp)state.scen.wp=100;scenChange('verw',v)};
+$('#sc-wp').oninput=e=>scenChange('wp',+e.target.value);
+$('#sc-pv').oninput=e=>scenChange('pv',+e.target.value);
 $('#bmap').onclick=()=>{if(!GEO())return;const v=!BuurtGeo.overlayOn();BuurtGeo.setOverlay(v,state);$('#bmap').setAttribute('aria-pressed',v)};$('#tmap').onclick=()=>setCmode('trafo');
 function renderTrafos(){const sec=$('#trafos'),T=trafos();$('#tmap').hidden=!T.length;sec.hidden=!T.length;if(!T.length||!R)return;
  const rows=[...R.TR].sort((a,b)=>(b.t.cap?b.pk/b.t.cap:0)-(a.t.cap?a.pk/a.t.cap:0));
@@ -563,7 +606,7 @@ function buildFromBag({polys,vbos,pands,labels,evl,msrs,code,naam,gemeente,opt})
  const nw=objs.reduce((s,o)=>s+(TYPES[o.type].cat==='w'?o.aantal:0),0),grid=TRAFO[code]||null;
  const geo=GEOI?{v:1,lon0,lat0,kx,ky,x0:bx0,y1:by1,cell:TILE,sloop:[],poly:polys.map(p=>p.map(r=>r.map(([x,y])=>[+x.toFixed(6),+y.toFixed(6)])))}:undefined;
  return{v:2,n,geo,trafos:tr,trafo:tr.length&&tr.every(t=>t.cap>0)?tr.reduce((s,t)=>s+t.cap,0):grid?grid[1]:Math.max(400,Math.ceil(nw/120)*400),strat:state.strat||'ongestuurd',nbkw:state.nbkw??4,buurt:{code,naam,gemeente,vbo:nV,lab:labels?Object.keys(labels).length:null,ev:{share:evl?evl.share:.078,apa,msr:evl?evl.n:0,mode:opt.evm,pct:opt.evp}},grid,objs}}
-window.__buurtlab={buildFromBag,importBuurt:(code,opt)=>importBuurt({code},opt),get state(){return state},get R(){return R},recompute,setState,select:id=>select(id),
+window.__buurtlab={buildFromBag,selectT:id=>selectT(id),importBuurt:(code,opt)=>importBuurt({code},opt),get state(){return state},get R(){return R},recompute,setState,select:id=>select(id),
  screen:(i,j,y=4)=>{const v=new THREE.Vector3(pos(i),y,pos(j)).project(camera),r=renderer.domElement.getBoundingClientRect();return[Math.round(r.left+(v.x+1)/2*r.width),Math.round(r.top+(1-v.y)/2*r.height)]}};
 
 

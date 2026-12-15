@@ -72,8 +72,10 @@ function parse3dbag(raw,trans,A){
    g.boundaries.forEach((shell,si)=>shell.forEach((face,fi)=>{const ty=(S[vals[si]&&vals[si][fi]]||{}).type||'WallSurface';
     const rings=face.map(r=>r.map(k=>V[k]));if(ty==='GroundSurface'){foot.push(rings.map(r=>r.map(p=>[p[0],p[1]])));return}
     const sh=ty==='RoofSurface'?.8:1;for(const p of triRing(rings))tri.push(p[0],p[1],Math.max(0,p[2]-g0),sh)}))}
-  if(parts){P[pid]={tri:extrude(parts),foot,parts,bj:+at.oorspronkelijkbouwjaar||0};continue}
-  if(!tri.length)continue;P[pid]={tri:new Float32Array(tri),foot,bj:+at.oorspronkelijkbouwjaar||0}}}
+  // geschikt dakoppervlak voor PV: 60% van plat dak, 50% van schuin dak (deel op het noorden valt af), geen glazen daken
+  const pvm2=at.b3_is_glas_dak?0:Math.round(.6*(+at.b3_opp_dak_plat||0)+.5*(+at.b3_opp_dak_schuin||0));
+  if(parts){P[pid]={tri:extrude(parts),foot,parts,bj:+at.oorspronkelijkbouwjaar||0,pvm2};continue}
+  if(!tri.length)continue;P[pid]={tri:new Float32Array(tri),foot,bj:+at.oorspronkelijkbouwjaar||0,pvm2}}}
 
 /* ---------- BGT ---------- */
 // BGT-vlakken lopen vaak ver buiten de buurt door (water, doorgaande wegen): knippen op de buurt plus marge en vereenvoudigen (0,3 m)
@@ -177,10 +179,10 @@ const b64=u=>{let s='';for(let i=0;i<u.length;i+=32768)s+=String.fromCharCode.ap
 const unb64=s=>{const b=atob(s),u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return u};
 const rnd=pg=>pg.map(r=>r.map(([x,y])=>[r1(x),r1(y)]));
 function dump(){return{v:1,lod:LOD(),n:ST.N,info:{bgt:bgtOK,plan:planOK,bag3d:bag3dOK,msg:err},
- p:Object.entries(P).filter(([k,v])=>v.parts).map(([k,v])=>[k,v.bj,v.parts]),
+ p:Object.entries(P).filter(([k,v])=>v.parts).map(([k,v])=>[k,v.bj,v.parts,v.pvm2]),
  bgt:BGTD?{weg:BGTD.weg.map(rnd),pad:BGTD.pad.map(rnd),water:BGTD.water.map(rnd)}:null,plan:planCells?b64(planCells):null}}
 function loadPack(state,pk){ST={N:state.n};G=state.geo;ready=false;for(const k in P)delete P[k];plan=null;frame();
- for(const[pid,bj,parts]of pk.p||[])P[pid]={tri:extrude(parts),foot:parts.map(x=>x[1]),parts,bj};
+ for(const[pid,bj,parts,pvm2]of pk.p||[])P[pid]={tri:extrude(parts),foot:parts.map(x=>x[1]),parts,bj,pvm2:pvm2==null?null:pvm2};
  BGTD=pk.bgt?{weg:pk.bgt.weg,pad:pk.bgt.pad,water:pk.bgt.water,groen:[],erf:[]}:null;
  const inf=pk.info||{};bgtOK=!!inf.bgt;planOK=!!inf.plan;bag3dOK=!!inf.bag3d;err=inf.msg||'';
  planCells=pk.plan&&pk.n===state.n?unb64(pk.plan):null;if(!planCells)planOK=false;
@@ -203,6 +205,6 @@ async function load(state,st){ST={N:state.n};G=state.geo;status=st||status;ready
 function setN(n){if(ST)ST.N=n;if(G&&stat&&stat.length!==n*n)buildStatic(BGTD)}
 function link(o,g,mat){if(!G||!ST)return false;const geo=geomFor(o.pids||[]);if(!geo)return false;const m=new THREE.Mesh(geo,mat);m.castShadow=m.receiveShadow=true;g.add(m);return true}
 return{load,loadPack,dump,setN,link,cell,refreshOcc,orphans,drawGround,drawOverlay,setOverlay:(v,state)=>{ovOn=v;if(state)refreshOcc(state);drawOverlay()},overlayOn:()=>ovOn,
- isReady:()=>ready,has:pid=>!!P[pid],info:()=>({bgt:bgtOK,plan:planOK,bag3d:bag3dOK,msg:err,n:Object.keys(P).length}),
+ isReady:()=>ready,has:pid=>!!P[pid],pvm2:pid=>P[pid]&&P[pid].pvm2!=null?P[pid].pvm2:null,info:()=>({bgt:bgtOK,plan:planOK,bag3d:bag3dOK,msg:err,n:Object.keys(P).length}),
  bestemming:(i,j)=>{const[x,y]=cellXY(i,j);return bestemming(...LL(x,y))},cellLL:(i,j)=>LL(...cellXY(i,j)),rd2wgs,wgs2rd}
 })();
