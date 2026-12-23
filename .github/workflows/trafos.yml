@@ -1,0 +1,47 @@
+name: Trafodata uit SlimLaden
+# Leest de SQL-tabel van SlimLaden en zet nieuwe trafobestanden op een aparte branch. Er verandert niets aan main.
+# Nodig: repository secret SLIMLADEN_DB_URL (zie README).
+on:
+  workflow_dispatch:
+    inputs:
+      tabel:
+        description: Naam van de SQL-tabel
+        default: datamichael06mei26
+        required: true
+      gebied:
+        description: Welk gebied
+        type: choice
+        options: [amsterdam, alles]
+        default: amsterdam
+permissions:
+  contents: write
+jobs:
+  export:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install "psycopg[binary]>=3.1,<4" "pyproj>=3.6,<4" "shapely>=2,<3"
+      - name: Exporteren
+        env:
+          SLIMLADEN_DB_URL: ${{ secrets.SLIMLADEN_DB_URL }}
+          TABEL: ${{ inputs.tabel }}
+          GEBIED: ${{ inputs.gebied }}
+        run: |
+          set -o pipefail
+          python tools/export_trafos.py --tabel "$TABEL" --gebied "$GEBIED" 2>&1 | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Op een branch zetten
+        env:
+          BRANCH: trafodata-${{ github.run_number }}
+        run: |
+          git add profielen/msr
+          if git diff --cached --quiet; then echo "Geen wijzigingen: de trafobestanden zijn al actueel." >> "$GITHUB_STEP_SUMMARY"; exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -c "$BRANCH"
+          git commit -m "Trafodata uit SlimLaden (SQL)"
+          git push origin "$BRANCH"
+          echo "Klaar. Bekijk de wijziging: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/compare/$BRANCH" >> "$GITHUB_STEP_SUMMARY"

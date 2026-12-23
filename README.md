@@ -38,7 +38,22 @@ Ontbreekt een cijfer, dan gelden de kentallen. Netbewust laden toont bewust de p
 
 - Winkels, kantoren en bedrijven met een basispiek vanaf 100 kW krijgen automatisch een eigen klanttrafo. Ze tellen niet mee in de buurtpiek en niet op de buurttrafo. De grens is instelbaar (0 = nooit; bij een eigen ontwerp staat hij uit) en per gebouw te overrulen.
 - Verwijzen twee MSR's uit SlimLaden naar hetzelfde Liander-station, dan voegt Buurtlab ze samen tot één trafo.
-- Beperking: `profielen/msr/` is gemaakt uit `LIEV_WP4_NL_data.xlsx`, dat per MSR hooguit 100 adrespunten bevat (de westelijkste). De toewijzing van gebouwen is daardoor onnauwkeurig. De SQL-tabel van SlimLaden heeft de volledige lijst.
+- Beperking: de huidige `profielen/msr/` komt uit `LIEV_WP4_NL_data.xlsx`, met per MSR hooguit 100 adrespunten (de westelijkste). De toewijzing van gebouwen is daardoor onnauwkeurig tot de export hieronder is gedraaid.
+
+### Trafodata verversen uit de SQL-database van SlimLaden
+
+1. Maak in de database een gebruiker die alleen deze tabel mag lezen:
+   ```sql
+   CREATE USER buurtlab_lezer WITH PASSWORD 'kies-een-lang-wachtwoord';
+   GRANT CONNECT ON DATABASE databasenaam TO buurtlab_lezer;
+   GRANT USAGE ON SCHEMA public TO buurtlab_lezer;
+   GRANT SELECT ON datamichael06mei26 TO buurtlab_lezer;
+   ```
+2. Zet op GitHub onder *Settings > Secrets and variables > Actions* een repository secret `SLIMLADEN_DB_URL`:
+   `postgresql://buurtlab_lezer:wachtwoord@host:5432/databasenaam?sslmode=require`. Zet dit nooit in een bestand.
+3. Start *Actions > Trafodata uit SlimLaden > Run workflow*. De nieuwe bestanden komen op een aparte branch; `main` verandert niet.
+
+`tools/export_trafos.py` leest alleen `owner_msr` en `vbo_points`. De ligging van de MSR's en de Liander-stations komen uit `tools/*.csv.gz`.
 
 ## Echte kaart (3DBAG, BGT, bestemmingsplannen)
 
