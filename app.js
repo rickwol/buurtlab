@@ -101,11 +101,14 @@ function sessions(o,idx){
     const e=Math.min(e0*(.5+r())*(vd>Q?(Q-aq)/(vd-aq):1),kw*(dq-aq)*DT);out.push([aq,dq,e,kw,idx]);busy=dq}}}
  return out}
 /* Grote utiliteit heeft meestal een eigen klanttrafo op het middenspanningsnet en belast de buurttrafo dan niet.
-   Automatisch vanaf state.kgrens kW basispiek (geïmporteerde buurt: 100, eigen ontwerp: uit); per gebouw te overrulen met o.net. */
+   Automatisch vanaf state.kgrens kW basispiek (geïmporteerde buurt: 100, eigen ontwerp: uit), en al vanaf de helft als er een
+   middenspanningskabel bij het pand eindigt (o.ms). Met kabel telt de piek van het hele pand, zonder kabel die van het grootste
+   verblijfsobject (twintig winkels in één pand zijn geen klant). o.pf = die piek / eigen piek bij het importeren. Per gebouw te overrulen met o.net. */
 const KGRENS=()=>state.kgrens??(state.buurt?100:0);
 const PMAX={};
 function basisPiek(o){if(TYPES[o.type].cat!=='u'||!P)return 0;const f=o.func||TYPES[o.type].d.func;PMAX[f]=PMAX[f]||maxOf(P[f]);return KWHM2[f]*o.m2/8760*PMAX[f]}
-const klant=o=>TYPES[o.type].cat==='u'&&(o.net==='eigen'||o.net!=='buurt'&&KGRENS()>0&&basisPiek(o)>=KGRENS());
+const klant=o=>TYPES[o.type].cat==='u'&&(o.net==='eigen'||o.net!=='buurt'&&KGRENS()>0&&basisPiek(o)*(o.pf||1)>=KGRENS()*(o.ms?.5:1));
+const NIEUW='nieuw'; // verzamelpunt voor nieuwbouw waarvan de trafo nog niet in de Liander-data staat
 // sessies per gebouw onthouden zolang de laadgegevens gelijk blijven
 let SES=new Map(),SES2=null;
 const sesKey=o=>[o.id,o.type,o.lp,o.lpkw,o.evkwh,o.gebruik].join('|');
@@ -155,7 +158,7 @@ const occ=(i,j)=>state.objs.find(o=>o.i===i&&o.j===j);
 let N=clamp(+state.n||8,4,state.geo?160:28);const TILE=12,pos=k=>(k-(N-1)/2)*TILE;
 function setState(s,push=true){state=s;N=clamp(+state.n||8,4,NMAX());sel=null;selT=null;if(GEO())BuurtGeo.setN(N);syncControls();buildGround();rebuildAll();renderName();renderEditor();if(push)commit();recompute()}
 function renderName(){$('#bmap').hidden=!GEO();renderScen();const b=state.buurt;$('#bchip').textContent=b?b.naam+', '+b.gemeente:state.objs.length?'Eigen ontwerp':'';$('#bname').textContent=b?`${b.naam}, ${b.gemeente} (${b.code}). ${nf.format(b.vbo)} verblijfsobjecten uit de BAG, samengevoegd tot ${state.objs.length} blokken.`:'Ontwerp een buurt of importeer een bestaande, en zie de piekvraag op het net per kwartier.';
- const g=state.grid,gi=$('#grid-info');gi.hidden=!g;if(g)gi.textContent=`Liander: ${g[0]} trafo's binnen de buurtgrens · capaciteit ${nf.format(g[1])} kW · NBL-limiet ${nf.format(g[2])} kW · som gemeten pieken ${nf.format(g[3])} kW.`+(trafos().length?` In het model: ${trafos().length} trafo's die gebouwen in deze buurt voeden; sommige staan net buiten de grens.`:'')}
+ const g=state.grid,gi=$('#grid-info');gi.hidden=!g;if(g)gi.textContent=`Liander: ${g[0]} trafo's binnen de buurtgrens · capaciteit ${nf.format(g[1])} kW · NBL-limiet ${nf.format(g[2])} kW · som gemeten pieken ${nf.format(g[3])} kW.`+(trafos().length?` In het model: ${trafos().filter(t=>t.id!==NIEUW).length} trafo's die gebouwen in deze buurt voeden; sommige staan net buiten de grens.`:'')}
 function syncControls(){$('#trafo').value=state.trafo;$('#strat').value=state.strat||'ongestuurd';$('#nbkw').value=state.nbkw??4;$('#nb-wrap').hidden=state.strat!=='netbewust';$('#strat-note').textContent=SNOTE[state.strat||'ongestuurd']}
 
 /* ---------- results ---------- */
@@ -384,7 +387,7 @@ function build(o){
  g.position.set(pos(o.i),0,pos(o.j));world.add(g);groups[o.id]=g}
 let kioskG=null;
 function buildKiosks(){if(!scene)return;teken();weg(kioskG);kioskG=new THREE.Group();const cnt={};
- for(const t of trafos()){const k=t.i+','+t.j,n=cnt[k]=(cnt[k]||0)+1,g=new THREE.Group(),m=new THREE.MeshStandardMaterial({color:tCol(t),roughness:.7,flatShading:true});
+ for(const t of trafos()){if(t.id===NIEUW)continue;const k=t.i+','+t.j,n=cnt[k]=(cnt[k]||0)+1,g=new THREE.Group(),m=new THREE.MeshStandardMaterial({color:tCol(t),roughness:.7,flatShading:true});
   box(g,2.6,3,2.1,m,0,1.5,0);box(g,2.9,.3,2.4,mats.dark,0,3.15,0);box(g,.8,1.9,.05,mats.dark,-.5,1.2,1.08);box(g,.14,5,.14,mats.dark,0,5.6,0);
   const dk=new THREE.Mesh(new THREE.CylinderGeometry(1.3,1.3,.35,24),m);dk.position.set(0,8.3,0);g.add(dk);const bolt=new THREE.Mesh(new THREE.ConeGeometry(.55,1.1,4),mats.acc);bolt.position.set(0,9.1,0);bolt.rotation.x=Math.PI;g.add(bolt);
   g.position.set(pos(t.i)+4.1-(n-1)*2.9,0,pos(t.j)+4.1);g.userData.trafo=t.id;g.userData.mat=m;kioskG.add(g)}
@@ -412,7 +415,7 @@ function setHint(m){$('#hint').textContent=m?m:moving?'Klik op een leeg kavel om
 const nextId=()=>Math.max(0,...state.objs.map(o=>o.id))+1;
 function add(type,i,j){const id=nextId(),cnt=state.objs.filter(o=>o.type===type).length+1;
  const o=Object.assign({id,type,i,j,name:TYPES[type].l+' '+cnt},TYPES[type].d);if(GEO())o.plan=cellOK(i,j);const nt=nearestT(i,j);if(nt)o.msr=nt.id;state.objs.push(o);build(o);tint();commit();select(id);recompute()}
-function nearestT(i,j){let b=null,bd=1e9;for(const t of trafos()){const d=(t.i-i)**2+(t.j-j)**2;if(d<bd){bd=d;b=t}}return b}
+function nearestT(i,j){let b=null,bd=1e9;for(const t of trafos()){if(t.id===NIEUW)continue;const d=(t.i-i)**2+(t.j-j)**2;if(d<bd){bd=d;b=t}}return b}
 const toEditor=()=>{const sd=$('.side');if(innerWidth<=900)sd.scrollIntoView({block:'start'});else sd.scrollTo({top:Math.max(0,$('#editor').offsetTop-sd.offsetTop-12),behavior:'smooth'})};
 function selectT(id){sel=null;selT=id;placeRing();tint();renderEditor();toEditor()}
 function select(id){const had=selT;sel=id;selT=null;if(had)tint();placeRing();renderEditor();if(id)toEditor()}
@@ -516,7 +519,7 @@ function renderTrafos(){const sec=$('#trafos'),T=trafos();$('#tmap').hidden=!T.l
  $('#trafo-rows').innerHTML=rows.map(r=>{const c=+r.t.cap||0,l=c?r.mx/c*100:0,col=r.t.id?tCol(r.t):'#b0b6bf';return`<tr data-t="${esc(r.t.id)}"><td><span class="sw" style="background:${col}"></span>${esc(r.t.name)}</td><td>${r.no} / ${nf.format(r.nw)}</td><td>${nf.format(r.pk)}</td><td>${nf.format(r.ex)}</td><td>${c?nf.format(c):'–'}</td><td>${r.t.pk?nf.format(r.t.pk):'–'}</td><td><span class="lb"><i style="width:${Math.min(100,l)}%;background:${l>100?'var(--bad)':l>80?'var(--accent)':'var(--blue)'}"></i></span>${c?nf.format(l)+'%':''}</td></tr>`}).join('');
  if(R.klanten.n)$('#trafo-rows').insertAdjacentHTML('beforeend',`<tr style="cursor:default"><td><span class="sw" style="background:#b0b6bf"></span>Eigen klanttrafo's (tellen niet mee)</td><td>${nf.format(R.klanten.n)} / 0</td><td>${nf.format(R.klanten.pk)}</td><td>–</td><td>–</td><td>–</td><td></td></tr>`);
  $('#kgrens').value=KGRENS();if(selT)$('#trafo-rows').querySelectorAll('tr[data-t]').forEach(x=>x.classList.toggle('gekozen',x.dataset.t===selT));
- const ov=rows.filter(r=>r.t.cap&&r.mx>r.t.cap),over=ov.length,oa=ov.filter(r=>r.pk>r.t.cap).length,ot=ov.filter(r=>r.ex>r.t.cap).length;$('#trafo-sub').textContent=over?`${over} van de ${T.length} trafo's worden in het model overbelast: ${oa} door afname, ${ot} door teruglevering.`:`Alle ${T.length} trafo's blijven in het model binnen hun capaciteit.`}
+ const nT=T.filter(t=>t.id!==NIEUW).length,ov=rows.filter(r=>r.t.cap&&r.mx>r.t.cap),over=ov.length,oa=ov.filter(r=>r.pk>r.t.cap).length,ot=ov.filter(r=>r.ex>r.t.cap).length;$('#trafo-sub').textContent=over?`${over} van de ${nT} trafo's worden in het model overbelast: ${oa} door afname, ${ot} door teruglevering.`:nT?`Alle ${nT} trafo's blijven in het model binnen hun capaciteit.`:'Van deze nieuwbouw is nog geen trafo bekend.'}
 $('#trafo-rows').addEventListener('click',e=>{const r=e.target.closest('tr');if(r&&r.dataset.t){if(selT===r.dataset.t){select(null);return}selectT(r.dataset.t);window.scrollTo({top:0,behavior:'smooth'})}});
 $('#kgrens').addEventListener('change',e=>{const v=parseFloat(e.target.value);if(v>=0){state.kgrens=v;commit();recompute()}});
 $('#trafo').addEventListener('input',e=>{const v=parseFloat(e.target.value);if(v>0){state.trafo=v;schedule()}});$('#trafo').addEventListener('change',commit);
@@ -658,7 +661,7 @@ async function haalKoppeling(code){try{const r=await fetch('profielen/koppeling/
 function buildFromBag({polys,vbos,pands,labels,evl,msrs,kop,code,naam,gemeente,opt}){
  const LB=id=>labels&&labels[id];
  // k: volgnummer van de trafo, lp: volgt uit laadpaaldata
- const KT=id=>{const v=kop&&kop.p[id];return v==null?null:v<0?{k:-1-v,lp:1}:{k:v,lp:0}},tk=id=>{const t=KT(id);return t?{msr:kop.t[t.k][0],lpk:t.lp}:{}};
+ const KT=id=>{const v=kop&&kop.p[id];return v==null?null:v<0?{k:-1-v,lp:1}:{k:v,lp:0}},NW=new Set(kop&&kop.n||[]),MSP=new Set(kop&&kop.k||[]),tk=id=>{const t=KT(id);return t?{msr:NW.has(id)?NIEUW:kop.t[t.k][0],lpk:t.lp}:{}};
  const lat0=(polys[0][0].reduce((s,p)=>s+p[1],0))/polys[0][0].length,lon0=polys[0][0][0][0],kx=111320*Math.cos(lat0*Math.PI/180),ky=110574;
  const XY=([lo,la])=>[(lo-lon0)*kx,(la-lat0)*ky];
  const bad=/ingetrokken|niet gerealiseerd|ten onrechte|gesloopt/i;
@@ -669,7 +672,7 @@ function buildFromBag({polys,vbos,pands,labels,evl,msrs,kop,code,naam,gemeente,o
   const ph=pr['pand.href'],ps=Array.isArray(pr.pand)?pr.pand:pr.pand?[pr.pand]:ph?(Array.isArray(ph)?ph:[ph]).map(h=>u2p[String(h).split('/').pop()]||String(h)):[];const id=ps.length?pid(ps[0]):'v'+nV;nV++;
   (byP[id]=byP[id]||{w:0,wm2:0,u:{},str:{},pt:c}).pt=byP[id].pt;const B=byP[id];
   const gd=String(pr.gebruiksdoel||'').split(/[,;]/)[0].trim(),m2=+pr.oppervlakte||0;
-  if(gd==='woonfunctie'){B.w++;B.wm2+=m2}else if(UTIL[gd]){B.u[gd]=(B.u[gd]||0)+m2}
+  if(gd==='woonfunctie'){B.w++;B.wm2+=m2}else if(UTIL[gd]){B.u[gd]=(B.u[gd]||0)+m2;B.gr=Math.max(B.gr||0,basisPiek({type:UTIL[gd][0],func:UTIL[gd][1],m2}))}
   const st=pr.openbare_ruimte_naam;if(st)B.str[st]=(B.str[st]||0)+1}
  const blocks=[],single=[];
  for(const id in byP){const B=byP[id],P_=pmap[id],bj=P_?+P_.pr.bouwjaar:0,ring=P_&&P_.geo.type==='Polygon'?P_.geo.coordinates[0]:P_&&P_.geo.type==='MultiPolygon'?P_.geo.coordinates[0][0]:null;
@@ -678,7 +681,8 @@ function buildFromBag({polys,vbos,pands,labels,evl,msrs,kop,code,naam,gemeente,o
   const lb=LB(id),lab=lb?lb.l:labelFromYear(bj),real=lb?Math.min(lb.n,Math.max(1,B.w)):0;
   if(B.w>=4)blocks.push({type:'app',aantal:B.w,m2:B.wm2/B.w,bj,lab,real,x:cen[0],y:cen[1],street:street&&street[0],pids:[id],...tk(id)});
   else if(B.w>0)single.push({id,w:B.w,m2:B.wm2,bj,lab,real,x:cen[0],y:cen[1],ring,street:street&&street[0],...tk(id)});
-  for(const gd in B.u){const m2=B.u[gd];if(m2<30)continue;const[t,fn,nm]=UTIL[gd];blocks.push({type:t,func:fn,m2,bj,lab,real:lb?1:0,x:cen[0],y:cen[1],street:street&&street[0],nm,pids:B.w>=4?[]:[id],...tk(id)})}}
+  let pp=0;for(const gd in B.u)if(B.u[gd]>=30)pp+=basisPiek({type:UTIL[gd][0],func:UTIL[gd][1],m2:B.u[gd]});const ms=MSP.has(id)?1:0;if(!ms)pp=B.gr||0;
+  for(const gd in B.u){const m2=B.u[gd];if(m2<30)continue;const[t,fn,nm]=UTIL[gd];blocks.push({type:t,func:fn,m2,bj,lab,real:lb?1:0,x:cen[0],y:cen[1],street:street&&street[0],nm,pids:B.w>=4?[]:[id],pp,ms,...tk(id)})}}
  const parent=single.map((_,k)=>k),find=k=>{while(parent[k]!==k){parent[k]=parent[parent[k]];k=parent[k]}return k};
  const vmap=new Map();single.forEach((s,k)=>{if(!s.ring)return;const seen=new Set();for(const[x,y]of s.ring){const key=x.toFixed(6)+','+y.toFixed(6);if(seen.has(key))continue;seen.add(key);const l=vmap.get(key);if(l)l.push(k);else vmap.set(key,[k])}});
  const pairs=new Map();for(const l of vmap.values())for(let a=0;a<l.length;a++)for(let b=a+1;b<l.length;b++){const key=l[a]<l[b]?l[a]+'|'+l[b]:l[b]+'|'+l[a];pairs.set(key,(pairs.get(key)||0)+1)}
@@ -691,9 +695,9 @@ function buildFromBag({polys,vbos,pands,labels,evl,msrs,kop,code,naam,gemeente,o
    blocks.push({type:w<=2&&ch.length<=2?'vrij':'rij',...(ch[0].msr?{msr:ch[0].msr,lpk:ch.every(a=>a.lpk)?1:0}:{}),pids:ch.map(a=>a.id),aantal:w,m2:m2/w,bj,lab,real,x:ch.reduce((s,a)=>s+a.x,0)/ch.length,y:ch.reduce((s,a)=>s+a.y,0)/ch.length,street:street&&street[0]})}}
  if(!blocks.length)throw new Error('geen gebouwen gevonden in deze buurt.');
  let M=[];
- if(kop){M=kop.t.map(t=>({id:t[0],loc:XY([t[1]/1e5,t[2]/1e5]),pts:[],cap:t[3],nbl:t[4],pk:t[5],name:t[6],ntr:t[7]}));
+ if(kop){M=kop.t.map(t=>({id:t[0],loc:XY([t[1]/1e5,t[2]/1e5]),pts:[],cap:t[3],nbl:t[4],pk:t[5],name:t[6],ntr:t[7]}));if(NW.size)M.push({id:NIEUW,loc:[0,0],pts:[],cap:0,nbl:0,pk:0,name:'',ntr:0});
   // pand zonder koppeling (bijvoorbeeld een ligplaats): zelfde trafo als het dichtstbijzijnde blok
-  const met=blocks.filter(b=>b.msr);for(const b of blocks)if(!b.msr){let bd=1e18;for(const c of met){const d=(c.x-b.x)**2+(c.y-b.y)**2;if(d<bd){bd=d;b.msr=c.msr}}}}
+  const met=blocks.filter(b=>b.msr&&b.msr!==NIEUW);for(const b of blocks)if(!b.msr){let bd=1e18;for(const c of met){const d=(c.x-b.x)**2+(c.y-b.y)**2;if(d<bd){bd=d;b.msr=c.msr}}}}
  else if(msrs&&msrs.length){for(const r of msrs){const pts=[];let inside=inPolys([r[1]/1e5,r[2]/1e5],polys);const d=r[8];for(let k=0;k<d.length;k+=2){const ll=[(r[1]+d[k])/1e5,(r[2]+d[k+1])/1e5];if(!inside&&inPolys(ll,polys))inside=true;pts.push(XY(ll))}
    if(inside)M.push({id:r[0],loc:XY([r[1]/1e5,r[2]/1e5]),pts,cap:r[3],nbl:r[4],pk:r[5],name:r[6],ntr:r[7]})}
   // twee SlimLaden-MSR's bij hetzelfde Liander-station: één trafo, anders telt de capaciteit dubbel
@@ -708,7 +712,7 @@ function buildFromBag({polys,vbos,pands,labels,evl,msrs,kop,code,naam,gemeente,o
  const span=Math.max(bx1-bx0,by1-by0,50);let n=GEOI?clamp(Math.ceil(span/TILE)+2,8,160):clamp(Math.ceil(span/50)+1,8,24),merged;
  for(let f=1;;f++){const cell=GEOI?TILE:span/(n-1)*f,grp={};
   for(const b of blocks){const lab=b.lab,ci=Math.floor((b.x-bx0)/cell),cj=Math.floor((by1-b.y)/cell);
-   const key=[b.msr||'',b.type,b.func||'',b.type==='rij'||b.type==='vrij'||b.type==='app'?lab:'',ci,cj].join('|');const g=grp[key]=grp[key]||{...b,aantal:0,m2s:0,bjs:0,ws:0,xs:0,ys:0,k:0,streets:{},rl:0,nu:0,pids:[],lpk:1};g.lpk=g.lpk&&b.lpk?1:0;g.pids=g.pids.concat(b.pids||[]);g.rl+=b.real||0;g.nu+=b.aantal||1;
+   const key=[b.msr||'',b.type,b.func||'',b.type==='rij'||b.type==='vrij'||b.type==='app'?lab:'',b.pp>=100?2:b.ms&&b.pp>=50?1:0,ci,cj].join('|');const g=grp[key]=grp[key]||{...b,aantal:0,m2s:0,bjs:0,ws:0,xs:0,ys:0,k:0,streets:{},rl:0,nu:0,pids:[],lpk:1,pp:0,ms:0};g.lpk=g.lpk&&b.lpk?1:0;g.pp=Math.max(g.pp,b.pp||0);g.ms=g.ms||b.ms||0;g.pids=g.pids.concat(b.pids||[]);g.rl+=b.real||0;g.nu+=b.aantal||1;
    const w=b.aantal||1;g.aantal+=b.aantal||0;g.m2s+=b.aantal?b.m2*b.aantal:b.m2;g.bjs+=(b.bj||0)*w;g.ws+=w;g.xs+=b.x;g.ys+=b.y;g.k++;if(b.street)g.streets[b.street]=(g.streets[b.street]||0)+w}
   merged=Object.values(grp);if(GEOI||merged.length<=n*n*.8||f>6)break}
  const objs=[],used=new Set();let id=0;merged.sort((a,b)=>(b.aantal||b.m2s/100)-(a.aantal||a.m2s/100));
@@ -722,14 +726,15 @@ function buildFromBag({polys,vbos,pands,labels,evl,msrs,kop,code,naam,gemeente,o
    o.name=(g.type==='app'?'Flat ':g.type==='vrij'?'Huis ':'Rij ')+(sn||'zonder straat')+(bj?` (${bj})`:'');
    o.src=`${g.aantal} woningen, gemiddeld ${o.m2} m², bouwjaar ≈ ${bj||'onbekend'}; ${lsrc}`}
   else{o.m2=Math.round(g.m2s);o.func=g.func;o.label=lab;o.verw='gas';o.pv=0;o.lp=0;o.name=g.nm+(sn?' '+sn:'');o.src=`${nf.format(o.m2)} m² ${g.nm.toLowerCase()} uit de BAG, bouwjaar ≈ ${bj||'onbekend'}; ${lsrc}`}
-  if(kop&&g.msr)o.src+=g.lpk?'; trafo volgens laadpalen op dezelfde kabel':'; trafo geschat met de kabelkaart';
+  if(g.pp){const e=basisPiek(o);if(e>0)o.pf=Math.round(g.pp/e*1000)/1000;if(g.ms){o.ms=1;o.src+='; middenspanningskabel eindigt bij dit pand'}}
+  if(g.msr===NIEUW)o.src+='; trafo nog onbekend (nieuwbouw)';else if(kop&&g.msr)o.src+=g.lpk?'; trafo volgens laadpalen op dezelfde kabel':'; trafo geschat met de kabelkaart';
   objs.push(o)}
  const start=ijkCbs(objs,cb,opt);
- const usedM=new Set(objs.map(o=>o.msr).filter(Boolean)),tr=M.filter(m=>usedM.has(m.id)).map((m,k)=>({id:m.id,name:m.name?'MSR '+m.name:'MSR '+m.id,cap:m.cap||0,nbl:m.nbl||0,pk:m.pk||0,src:m.cap?`Liander, ${m.ntr} transformator${m.ntr>1?'en':''}`:'geen capaciteitsdata',
+ const usedM=new Set(objs.map(o=>o.msr).filter(Boolean)),tr=M.filter(m=>usedM.has(m.id)).map((m,k)=>({id:m.id,name:m.id===NIEUW?'Nieuwbouw, trafo onbekend':m.name?'MSR '+m.name:'MSR '+m.id,cap:m.cap||0,nbl:m.nbl||0,pk:m.pk||0,src:m.cap?`Liander, ${m.ntr} transformator${m.ntr>1?'en':''}`:m.id===NIEUW?'BAG, bouwjaar vanaf 2025':'geen capaciteitsdata',
   i:clamp(Math.round((m.loc[0]-bx0)/cell),0,n-1),j:clamp(Math.round((by1-m.loc[1])/cell),0,n-1)}));
  const nw=objs.reduce((s,o)=>s+(TYPES[o.type].cat==='w'?o.aantal:0),0),grid=TRAFO[code]||null;
  const geo=GEOI?{v:1,lon0,lat0,kx,ky,x0:bx0,y1:by1,cell:TILE,sloop:[],poly:polys.map(p=>p.map(r=>r.map(([x,y])=>[+x.toFixed(6),+y.toFixed(6)])))}:undefined;
- return{v:2,n,geo,trafos:tr,trafo:tr.length&&tr.every(t=>t.cap>0)?tr.reduce((s,t)=>s+t.cap,0):grid?grid[1]:Math.max(400,Math.ceil(nw/120)*400),strat:state.strat||'ongestuurd',nbkw:state.nbkw??4,buurt:{code,naam,gemeente,vbo:nV,lab:labels?Object.keys(labels).length:null,start,ev:{share:evl?evl.share:.078,apa,apaBron:apaCbs?'cbs':evl?'slimladen':'landelijk',msr:evl?evl.n:0,mode:opt.evm,pct:opt.evp}},grid,objs}}
+ return{v:2,n,geo,trafos:tr,trafo:tr.some(t=>t.id!==NIEUW)&&tr.every(t=>t.cap>0||t.id===NIEUW)?tr.reduce((s,t)=>s+t.cap,0):grid?grid[1]:Math.max(400,Math.ceil(nw/120)*400),strat:state.strat||'ongestuurd',nbkw:state.nbkw??4,buurt:{code,naam,gemeente,vbo:nV,lab:labels?Object.keys(labels).length:null,start,ev:{share:evl?evl.share:.078,apa,apaBron:apaCbs?'cbs':evl?'slimladen':'landelijk',msr:evl?evl.n:0,mode:opt.evm,pct:opt.evp}},grid,objs}}
 window.__buurtlab={buildFromBag,selectT:id=>selectT(id),importBuurt:(code,opt)=>importBuurt({code},opt),get state(){return state},get R(){return R},recompute,setState,select:id=>select(id),
  screen:(i,j,y=4)=>{const v=new THREE.Vector3(pos(i),y,pos(j)).project(camera),r=renderer.domElement.getBoundingClientRect();return[Math.round(r.left+(v.x+1)/2*r.width),Math.round(r.top+(1-v.y)/2*r.height)]}};
 

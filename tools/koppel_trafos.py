@@ -11,7 +11,11 @@ Model: kosten = 60 (laadpaal) of 30 (pand) x afstand tot de kabel + route langs 
 + 100 per kast op de route - 25 x ln(capaciteit). Het station met de laagste kosten wint.
 Bekende laadpalen tellen mee als extra vertrekpunt. Correctie: ligt een punt op een kabelstuk (tussen
 kasten en stations) waarop alle bekende laadpalen dezelfde trafo hebben, en ligt de dichtstbijzijnde
-binnen 100 m, dan geldt die trafo. EAN's worden alleen gebruikt om regels te groeperen, nooit bewaard.
+binnen 100 m, dan geldt die trafo. Verder per pand:
+- k: er eindigt een middenspanningskabel binnen 10 m, buiten een Liander-station. Aanwijzing voor een klanttrafo.
+- n: nieuwbouw (vanaf 2025) op een station met samen minstens 50 nieuwe woningen. Het eigen station staat dan
+  waarschijnlijk nog niet in de data, dus de app hangt deze panden niet aan het gevonden station.
+EAN's worden alleen gebruikt om regels te groeperen, nooit bewaard.
 """
 import argparse, collections, glob, gzip, json, os, pickle, re, time, urllib.parse, urllib.request
 from concurrent.futures import ThreadPoolExecutor
@@ -26,12 +30,13 @@ BRON = 'https://services1.arcgis.com/v6W5HAVrpgSg3vts/arcgis/rest/services/Liand
 GEBIED = (108500, 474500, 136500, 496000)          # RD, Amsterdam en omgeving
 TOL, R_STATION, R_KAST = .02, 5, 1.5               # m: kabels verbinden, station en kast aan kabeleinde
 KAST, CAP, START_PAAL, R_CORR = 100, 25, 101., 100
+R_MS, NIEUW_VANAF, NIEUW_MIN = 10, 2025, 50
 naar_rd = Transformer.from_crs(4326, 28992, always_xy=True).transform
 naar_ll = Transformer.from_crs(28992, 4326, always_xy=True).transform
 getal = lambda s: float(s.replace(',', '.'))
 
 
-def ophalen():
+def ophalen(lagen):
     def vraag(l, q):
         for t in range(6):
             try:
@@ -42,7 +47,7 @@ def ophalen():
                 if t == 5: raise
                 time.sleep(2 * (t + 1))
     uit = {}
-    for l in (642, 643, 112):                       # MS-stations, LS-kasten, LS-kabels
+    for l in lagen:
         ids = sorted(vraag(l, dict(f='json', where='1=1', geometry=','.join(map(str, GEBIED)), geometryType='esriGeometryEnvelope',
                                    inSR=28992, spatialRel='esriSpatialRelIntersects', returnIdsOnly='true'))['objectIds'])
         blok = lambda k: [(f['attributes'], f['geometry']) for f in vraag(l, dict(f='json', objectIds=','.join(map(str, ids[k:k + 500])),
@@ -51,6 +56,14 @@ def ophalen():
         if len(uit[l]) < .99 * len(ids): raise SystemExit(f'laag {l}: {len(uit[l])} van {len(ids)} opgehaald')
         print('laag', l, len(uit[l]), flush=True)
     return uit
+
+
+def ms_einden(D):
+    """einden van middenspanningskabels die geen andere MS-kabel en geen Liander-station raken"""
+    L = [np.array(p)[:, :2] for _, g in D[424] for p in g['paths'] if len(p) > 1]; ep = np.array([[l[0], l[-1]] for l in L]).reshape(-1, 2)
+    e, l = shapely.STRtree([shapely.LineString(p) for p in L]).query(shapely.points(ep), predicate='dwithin', distance=.05)
+    raak = np.zeros(len(ep), bool); raak[e[l != e // 2]] = True
+    return ep[~raak & (cKDTree(np.array([[g['x'], g['y']] for _, g in D[642]])).query(ep)[0] >= 8)]
 
 
 def in_gebied(X): return (X[:, 0] > GEBIED[0]) & (X[:, 0] < GEBIED[2]) & (X[:, 1] > GEBIED[1]) & (X[:, 1] < GEBIED[3])
@@ -147,8 +160,9 @@ def main():
     ap = argparse.ArgumentParser(); ap.add_argument('--knelpunt', required=True); ap.add_argument('--laadpaal', required=True); ap.add_argument('--pakketten')
     ap.add_argument('--cache', default='liander.pkl'); ap.add_argument('--uit', default='profielen/koppeling'); ap.add_argument('--toets', action='store_true'); A = ap.parse_args()
     if not A.toets and not A.pakketten: ap.error('--pakketten is nodig om de koppeling te schrijven')
-    if os.path.exists(A.cache): D = pickle.load(open(A.cache, 'rb'))
-    else: D = ophalen(); pickle.dump(D, open(A.cache, 'wb'))
+    D = pickle.load(open(A.cache, 'rb')) if os.path.exists(A.cache) else {}
+    mist = [l for l in (642, 643, 112, 424) if l not in D]      # MS-stations, LS-kasten, LS-kabels, MS-kabels
+    if mist: D.update(ophalen(mist)); pickle.dump(D, open(A.cache, 'wb'))
     k, X0, XK = stations(A.knelpunt, np.array([[g['x'], g['y']] for _, g in D[642]])); QX, T = laadpalen(A.laadpaal, k)
     net = Net(D, XK, k.cap.values, QX, T); dicht = cKDTree(X0); print(len(k), 'stations,', len(QX), 'laadpalen,', net.nl, 'kabels', flush=True)
     if A.toets:                                    # laadpalen binnen 25 m van elkaar blijven samen, 10 groepen
@@ -160,11 +174,18 @@ def main():
             print(f'{naam}: {100 * ok.mean():.1f}% juist van {len(ok)}; correctie geldt bij {c.sum()}, daarvan {100 * ok[c].mean():.1f}% juist', flush=True)
         return
     net.reken(np.ones(len(QX), bool)); som = collections.Counter(); P, XX = [], []; pand = lambda s: (re.search(r'\d{16}', str(s)) or [str(s)])[0]
+    ms = shapely.STRtree(shapely.points(ms_einden(D))); klant, bouwjaar, woningen = set(), {}, {}; weg = re.compile('ingetrokken|niet gerealiseerd|ten onrechte|gesloopt', re.I)
     for f in sorted(glob.glob(os.path.join(A.pakketten, '*.json.gz'))):
-        code = os.path.basename(f).split('.')[0]; punten = collections.Counter()
-        for v in json.load(gzip.open(f))['in']['vbos']:
+        code = os.path.basename(f).split('.')[0]; punten = collections.Counter(); won = collections.Counter(); inv_ = json.load(gzip.open(f))['in']
+        for v in inv_['vbos']:
             if v.get('geometry'):
                 for p in v['properties'].get('pand') or []: punten[(pand(p), *v['geometry']['coordinates'][:2])] += 1
+                if v['properties'].get('pand') and str(v['properties'].get('gebruiksdoel')).startswith('woonfunctie') and not weg.search(v['properties'].get('status') or ''): won[pand(v['properties']['pand'][0])] += 1
+        for p, n in won.items(): woningen[p] = max(n, woningen.get(p, 0))
+        pn = [p for p in inv_['pands'] if p.get('geometry')]; ids = [pand(p['properties']['identificatie']) for p in pn]
+        for i, p in zip(ids, pn): bouwjaar[i] = int(p['properties'].get('bouwjaar') or 0)
+        vorm = shapely.transform(shapely.from_geojson([json.dumps(p['geometry']) for p in pn]), lambda a: np.array(naar_rd(a[:, 0], a[:, 1])).T)
+        if len(pn): klant |= {ids[i] for i in ms.query(vorm, predicate='dwithin', distance=R_MS)[0]}
         for (p, x, y), n in punten.items(): P.append((code, p, n)); XX.append((x, y))
     XX = np.array(naar_rd(*np.array(XX).T)).T; u, inv = np.unique(np.round(XX, 1), axis=0, return_inverse=True); inv = inv.ravel(); print(len(P), 'adrespunten,', len(u), 'uniek', flush=True)
     r = [net.kies(u[i:i + 20000], 30, 30, 20) for i in range(0, len(u), 20000)]; w = np.concatenate([a for a, _ in r]); c = np.concatenate([b for _, b in r])
@@ -177,12 +198,16 @@ def main():
     rij = lambda t: [k.nr[t], round(ll[t][0] * 1e5), round(ll[t][1] * 1e5), round(k.cap[t]), round(k.nbl[t]), round(k.pk[t]),
                      f'{k.naam[t]} · {tekst(k.straat[t]).title()} {tekst(k.hnr[t])}'.strip(), int(k.n[t])]
     os.makedirs(A.uit, exist_ok=True)
-    for code, S in stem.items():
-        keus = {p: t.most_common(1)[0][0] for p, t in S.items()}; ts = sorted(set(keus.values())); ix = {t: i for i, t in enumerate(ts)}
+    keuze = {code: {p: t.most_common(1)[0][0] for p, t in S.items()} for code, S in stem.items()}; per = collections.Counter()
+    nw = {p: t for K_ in keuze.values() for p, t in K_.items() if bouwjaar.get(p, 0) >= NIEUW_VANAF}
+    for p, t in nw.items(): per[t] += woningen.get(p, 0)
+    for code, keus in keuze.items():
+        ts = sorted(set(keus.values())); ix = {t: i for i, t in enumerate(ts)}
         # p: pand -> volgnummer in t; negatief (-1 = nummer 0) als de trafo uit laadpaaldata volgt
         uit = dict(v=1, t=[rij(t) for t in ts], p={p: (-1 - ix[t] if (p, t) in cor[code] else ix[t]) for p, t in sorted(keus.items())})
+        uit['k'] = sorted(p for p in keus if p in klant); uit['n'] = sorted(p for p, t in keus.items() if p in nw and per[t] >= NIEUW_MIN and (p, t) not in cor[code])
         json.dump(uit, open(os.path.join(A.uit, code + '.json'), 'w'), ensure_ascii=False, separators=(',', ':'))
-        som['buurten'] += 1; som['panden'] += len(keus); som['panden via laadpaal'] += sum((p, t) in cor[code] for p, t in keus.items())
+        som['buurten'] += 1; som['panden'] += len(keus); som['MS-kabel'] += len(uit['k']); som['nieuwbouw apart'] += len(uit['n']); som['panden via laadpaal'] += sum((p, t) in cor[code] for p, t in keus.items())
     print(dict(som))
 
 
