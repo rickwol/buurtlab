@@ -43,7 +43,9 @@ const SPEC={'A+':30,A:45,B:65,C:90,D:115,EFG:155},LF={'A+':1.15,A:1.12,B:1.05,C:
 const VERW=[['gas','Cv-ketel (gas)'],['hybride','Hybride warmtepomp'],['wp_lucht','Lucht/water-warmtepomp'],['wp_bodem','Bodemwarmtepomp'],['warmtenet','Warmtenet'],['elektrisch','Elektrisch (direct)']];
 const KW=[[3.7,'3,7 kW'],[7.4,'7,4 kW'],[11,'11 kW'],[22,'22 kW']];
 const FUNCS={winkel:[['winkel','Winkel of horeca']],kantoor:[['kantoor','Kantoor of zorg'],['onderwijs','Onderwijs'],['logies','Logies'],['sport','Sport of bijeenkomst']],fabriek:[['industrie','Industrie of bedrijf']]};
-const KWHM2={winkel:180,kantoor:90,onderwijs:45,logies:110,sport:70,industrie:150};
+// kantoor en industrie: CBS Energiekentallen utiliteitsbouw (83374NED, 2012); industrie = groothandel zonder koeling, want het BAG-doel
+// industriefunctie is in de stad vooral opslag en werkplaats. Productiebedrijven liggen veel hoger (ECN-E--15-068: 62-642)
+const KWHM2={winkel:180,kantoor:65,onderwijs:45,logies:110,sport:70,industrie:50};
 const TYPES={
  rij:{l:'Rijwoningen',cat:'w',kwh:2700,dhw:1800,d:{aantal:6,m2:110,label:'C',verw:'gas',pv:0,lp:1,lpkw:11,evkwh:2500}},
  vrij:{l:'Vrijstaand',cat:'w',kwh:3300,dhw:1800,d:{aantal:1,m2:160,label:'B',verw:'wp_lucht',pv:6,lp:1,lpkw:11,evkwh:2500}},
@@ -103,7 +105,7 @@ function sessions(o,idx){
 /* Grote utiliteit heeft meestal een eigen klanttrafo op het middenspanningsnet en belast de buurttrafo dan niet.
    Automatisch vanaf state.kgrens kW basispiek (geïmporteerde buurt: 100, eigen ontwerp: uit), en al vanaf de helft als er een
    middenspanningskabel bij het pand eindigt (o.ms). Met kabel telt de piek van het hele pand, zonder kabel die van het grootste
-   verblijfsobject (twintig winkels in één pand zijn geen klant). o.pf = die piek / eigen piek bij het importeren. Per gebouw te overrulen met o.net. */
+   verblijfsobject (twintig winkels in één pand zijn geen klant), of de helft van het hele pand als dat meer is. o.pf = die piek / eigen piek bij het importeren. Per gebouw te overrulen met o.net. */
 const KGRENS=()=>state.kgrens??(state.buurt?100:0);
 const PMAX={};
 function basisPiek(o){if(TYPES[o.type].cat!=='u'||!P)return 0;const f=o.func||TYPES[o.type].d.func;PMAX[f]=PMAX[f]||maxOf(P[f]);return KWHM2[f]*o.m2/8760*PMAX[f]}
@@ -681,7 +683,7 @@ function buildFromBag({polys,vbos,pands,labels,evl,msrs,kop,code,naam,gemeente,o
   const lb=LB(id),lab=lb?lb.l:labelFromYear(bj),real=lb?Math.min(lb.n,Math.max(1,B.w)):0;
   if(B.w>=4)blocks.push({type:'app',aantal:B.w,m2:B.wm2/B.w,bj,lab,real,x:cen[0],y:cen[1],street:street&&street[0],pids:[id],...tk(id)});
   else if(B.w>0)single.push({id,w:B.w,m2:B.wm2,bj,lab,real,x:cen[0],y:cen[1],ring,street:street&&street[0],...tk(id)});
-  let pp=0;for(const gd in B.u)if(B.u[gd]>=30)pp+=basisPiek({type:UTIL[gd][0],func:UTIL[gd][1],m2:B.u[gd]});const ms=MSP.has(id)?1:0;if(!ms)pp=B.gr||0;
+  let pp=0;for(const gd in B.u)if(B.u[gd]>=30)pp+=basisPiek({type:UTIL[gd][0],func:UTIL[gd][1],m2:B.u[gd]});const ms=MSP.has(id)?1:0;if(!ms)pp=Math.max(B.gr||0,pp/2);
   for(const gd in B.u){const m2=B.u[gd];if(m2<30)continue;const[t,fn,nm]=UTIL[gd];blocks.push({type:t,func:fn,m2,bj,lab,real:lb?1:0,x:cen[0],y:cen[1],street:street&&street[0],nm,pids:B.w>=4?[]:[id],pp,ms,...tk(id)})}}
  const parent=single.map((_,k)=>k),find=k=>{while(parent[k]!==k){parent[k]=parent[parent[k]];k=parent[k]}return k};
  const vmap=new Map();single.forEach((s,k)=>{if(!s.ring)return;const seen=new Set();for(const[x,y]of s.ring){const key=x.toFixed(6)+','+y.toFixed(6);if(seen.has(key))continue;seen.add(key);const l=vmap.get(key);if(l)l.push(k);else vmap.set(key,[k])}});
