@@ -29,6 +29,7 @@ Blokken in dezelfde rastercel en met hetzelfde label worden samengevoegd, en het
 Bij het importeren zet Buurtlab de woningen op de CBS Kerncijfers wijken en buurten 2024 (via PDOK):
 - Verwarming: aandeel stadsverwarming, aardgasvrij en gas. Welk gebouw wat krijgt, is geschat: warmtenet eerst voor flats van na 1960 en nieuwbouw, daarna warmtepompen voor de nieuwste woningen. Is het aandeel stadsverwarming onbekend en is 20% of meer aardgasvrij, dan geldt de regel op bouwjaar.
 - Basisverbruik: geschaald op de gemiddelde elektriciteitslevering per woning.
+- Utiliteit: vaste kentallen per m². Kantoor/zorg 65 en industrie 50 kWh/m² volgen [CBS 83374NED](https://www.cbs.nl/nl-nl/cijfers/detail/83374NED) (2012): kantoren 51–91 en groothandel zonder koeling 46–70, afhankelijk van de grootte. Productiebedrijven liggen vaak veel hoger.
 - Warmtevraag: geschaald op het gasverbruik per gaswoning (8,8 kWh per m³, 95% rendement, 37 m³ voor koken), alleen als 20% of meer op gas zit.
 - Zonnepanelen en auto's per woning.
 
@@ -52,7 +53,7 @@ Met `--toets` geeft het script alleen de score.
 
 ## Trafo's en grote gebouwen
 
-- Een pand krijgt automatisch een eigen klanttrafo als één verblijfsobject een basispiek vanaf 100 kW heeft, of als er binnen 10 m een middenspanningskabel eindigt (buiten een Liander-station) en het hele pand vanaf 50 kW vraagt. Zo tellen veel kleine winkels in één pand niet als klant. Ze tellen niet mee in de buurtpiek en niet op de buurttrafo. De grens is instelbaar (0 = nooit; bij een eigen ontwerp staat hij uit) en per gebouw te overrulen.
+- Een pand krijgt automatisch een eigen klanttrafo als één verblijfsobject een basispiek vanaf 100 kW heeft, als het hele pand vanaf 200 kW vraagt, of als er binnen 10 m een middenspanningskabel eindigt (buiten een Liander-station) en het hele pand vanaf 50 kW vraagt. Zo tellen veel kleine winkels in één pand niet als klant. Ze tellen niet mee in de buurtpiek en niet op de buurttrafo. De grens is instelbaar (0 = nooit; bij een eigen ontwerp staat hij uit) en per gebouw te overrulen.
 - Nieuwbouw (bouwjaar vanaf 2025) staat apart onder "Nieuwbouw, trafo onbekend" als er samen minstens 50 nieuwe woningen op één station uitkomen. Het telt mee in de buurtpiek, niet op een bestaande trafo.
 - Verwijzen twee MSR's uit SlimLaden naar hetzelfde Liander-station, dan voegt Buurtlab ze samen tot één trafo.
 - Beperking: `profielen/msr/` is gemaakt uit `LIEV_WP4_NL_data.xlsx`, dat per MSR hooguit 100 adrespunten bevat (de westelijkste). Deze lijst geldt alleen nog voor een buurt zonder bestand in `profielen/koppeling/`.
