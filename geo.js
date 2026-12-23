@@ -18,6 +18,7 @@ function wgs2rd(lon,lat){let x=155000+(lon-5.38720621)*68800,y=463000+(lat-52.15
 /* ---------- toestand ---------- */
 let G=null,ST=null,status=()=>{},ready=false,err='';
 const P={}; // pid -> {tri:Float32Array (x,y,z,shade per vertex), foot:[[x,y]...][], h, bj}
+const weg=g=>{if(!g)return;if(g.parent)g.parent.remove(g);g.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.isInstancedMesh)o.dispose();if(o.material)o.material.dispose()})}; // GPU-geheugen vrijgeven
 let ground=null,orphanG=null,overlay=null,base=null,plan=null,planOK=false,bgtOK=false,bag3dOK=false;
 const sx=x=>x-G.x0-(ST.N-1)/2*TILE,sz=y=>(G.y1-y)-(ST.N-1)/2*TILE;
 const XY=(lon,lat)=>[(lon-G.lon0)*G.kx,(lat-G.lat0)*G.ky];
@@ -159,14 +160,14 @@ function groundMesh(bgt,dark){const grp=new THREE.Group();if(!bgt)return grp;con
   const m=new THREE.Mesh(g,new THREE.MeshStandardMaterial({color:dark?new THREE.Color(COL[k]).multiplyScalar(.55):COL[k],roughness:.95}));m.position.y=.05+li*.03;m.receiveShadow=true;m.userData.bgt=k;grp.add(m)});
  return grp}
 let BGTD=null;
-function drawGround(scene,parent,dark){if(ground)parent.remove(ground);ground=groundMesh(BGTD,dark);parent.add(ground);drawOverlay(parent)}
+function drawGround(scene,parent,dark){weg(ground);ground=groundMesh(BGTD,dark);parent.add(ground);drawOverlay(parent)}
 let ovParent=null,ovOn=false;
-function drawOverlay(parent){ovParent=parent||ovParent;if(overlay&&overlay.parent)overlay.parent.remove(overlay);overlay=null;if(!ovOn||!stat||!ovParent)return;
+function drawOverlay(parent){ovParent=parent||ovParent;weg(overlay);overlay=null;if(!ovOn||!stat||!ovParent)return;
  const cols={1:new THREE.Color('#f5b700'),2:new THREE.Color('#2a9d4b'),3:new THREE.Color('#e0602a')},list=[];for(let j=0;j<ST.N;j++)for(let i=0;i<ST.N;i++){const v=cell(i,j);if(v)list.push([i,j,v])}
  const m=new THREE.InstancedMesh(new THREE.PlaneGeometry(TILE-1.6,TILE-1.6).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({transparent:true,opacity:.45,depthWrite:false}),Math.max(1,list.length));
  const o=new THREE.Object3D();list.forEach(([i,j,v],k)=>{const[cx,cy]=cellXY(i,j);o.position.set(sx(cx),.32,sz(cy));o.updateMatrix();m.setMatrixAt(k,o.matrix);m.setColorAt(k,cols[v])});
  m.count=list.length;m.instanceColor&&(m.instanceColor.needsUpdate=true);overlay=m;ovParent.add(m)}
-function orphans(state,parent){if(orphanG&&orphanG.parent)orphanG.parent.remove(orphanG);orphanG=null;if(!G||!ST)return;
+function orphans(state,parent){weg(orphanG);orphanG=null;if(!G||!ST)return;
  const claimed=new Set();for(const o of state.objs)for(const p of o.pids||[])claimed.add(p);const gone=new Set(state.geo.sloop||[]);
  const ids=Object.keys(P).filter(p=>!claimed.has(p)&&!gone.has(p)),g=geomFor(ids);if(!g)return;
  orphanG=new THREE.Mesh(g,new THREE.MeshStandardMaterial({color:'#c9ccd1',vertexColors:true,roughness:.9}));orphanG.castShadow=orphanG.receiveShadow=true;parent.add(orphanG)}
