@@ -513,7 +513,11 @@ let ZON=null,ZONcode=null;
 async function loadZon(code){if(!code||ZONcode===code)return ZON;ZONcode=code;ZON=null;
  try{const r=await fetch(PACKS.replace(/pakketten\/$/,'zon/')+encodeURIComponent(code)+'.json');if(r.ok){const j=await r.json();if(j&&j.v===1)ZON=j}}catch(e){}
  if(state&&state.buurt&&state.buurt.code===code)renderScen();return ZON}
-async function getPack(code){if(window.BUURTLAB_NOPACK)return null;try{const r=await fetch(PACKS+encodeURIComponent(code)+'.json');if(!r.ok)return null;const j=await r.json();return j&&j.v===1?j:null}catch(e){return null}}
+// pakketten staan gecomprimeerd (.json.gz); GitHub Pages stuurt ze als binair bestand, dus zelf uitpakken
+async function getPack(code){if(window.BUURTLAB_NOPACK)return null;try{const r=await fetch(PACKS+encodeURIComponent(code)+'.json.gz');if(!r.ok)return null;
+ const buf=new Uint8Array(await r.arrayBuffer());let txt;
+ if(buf[0]===0x1f&&buf[1]===0x8b)txt=await new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'))).text();else txt=new TextDecoder().decode(buf);
+ const j=JSON.parse(txt);return j&&j.v===1?j:null}catch(e){return null}}
 // compacte invoer voor buildFromBag (zelfde velden als de BAG-API, afgerond op ~1 cm)
 function packInputs(f,vbos,pands,labels){const R7=v=>Math.round(v*1e7)/1e7,rr=g=>g&&g.type==='Polygon'?{type:'Polygon',coordinates:g.coordinates.map(r=>r.map(([x,y])=>[R7(x),R7(y)]))}:g&&g.type==='MultiPolygon'?{type:'MultiPolygon',coordinates:g.coordinates.map(p=>p.map(r=>r.map(([x,y])=>[R7(x),R7(y)])))}:null;
  const u2p={};for(const p of pands)if(p.id!=null)u2p[String(p.id)]=pid((p.properties||{}).identificatie);
