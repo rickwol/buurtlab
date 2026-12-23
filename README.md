@@ -34,6 +34,12 @@ Bij het importeren zet Buurtlab de woningen op de CBS Kerncijfers wijken en buur
 
 Ontbreekt een cijfer, dan gelden de kentallen. Netbewust laden toont bewust de piek die ontstaat als alle auto's na 21 uur hervatten.
 
+## Trafo's en grote gebouwen
+
+- Winkels, kantoren en bedrijven met een basispiek vanaf 100 kW krijgen automatisch een eigen klanttrafo. Ze tellen niet mee in de buurtpiek en niet op de buurttrafo. De grens is instelbaar (0 = nooit; bij een eigen ontwerp staat hij uit) en per gebouw te overrulen.
+- Verwijzen twee MSR's uit SlimLaden naar hetzelfde Liander-station, dan voegt Buurtlab ze samen tot één trafo.
+- Beperking: `profielen/msr/` is gemaakt uit `LIEV_WP4_NL_data.xlsx`, dat per MSR hooguit 100 adrespunten bevat (de westelijkste). De toewijzing van gebouwen is daardoor onnauwkeurig. De SQL-tabel van SlimLaden heeft de volledige lijst.
+
 ## Echte kaart (3DBAG, BGT, bestemmingsplannen)
 
 Met de optie "Echte kaart" bij het importeren gebruikt Buurtlab een raster van 12 m op de echte ligging van de buurt:
