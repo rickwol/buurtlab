@@ -24,6 +24,16 @@ Zoekt een CBS-buurt op en haalt via PDOK de panden en verblijfsobjecten uit de B
 
 Blokken in dezelfde rastercel en met hetzelfde label worden samengevoegd, en het grid schaalt mee met de buurt. Energielabels komen per pand uit EP-Online via de RIVM-dienst `rvo_energielabels`. Waar geen label geregistreerd is, schat Buurtlab het uit het bouwjaar. Elk blok wordt gekoppeld aan de MSR waarvan een aangesloten adrespunt het dichtst bij ligt (uit SlimLaden). De trafo's komen als huisjes in 3D, met kleuring per trafo en de belasting per trafo. In het Liander-gebied komen per trafo de capaciteit, de NBL-limiet en de gemeten piek mee. Bij een eigen ontwerp kun je zelf trafo's toevoegen en gebouwen toewijzen.
 
+## Startsituatie volgens het CBS
+
+Bij het importeren zet Buurtlab de woningen op de CBS Kerncijfers wijken en buurten 2024 (via PDOK):
+- Verwarming: aandeel stadsverwarming, aardgasvrij en gas. Welk gebouw wat krijgt, is geschat: warmtenet eerst voor flats van na 1960 en nieuwbouw, daarna warmtepompen voor de nieuwste woningen. Is het aandeel stadsverwarming onbekend en is 20% of meer aardgasvrij, dan geldt de regel op bouwjaar.
+- Basisverbruik: geschaald op de gemiddelde elektriciteitslevering per woning.
+- Warmtevraag: geschaald op het gasverbruik per gaswoning (8,8 kWh per m³, 95% rendement, 37 m³ voor koken), alleen als 20% of meer op gas zit.
+- Zonnepanelen en auto's per woning.
+
+Ontbreekt een cijfer, dan gelden de kentallen. Netbewust laden toont bewust de piek die ontstaat als alle auto's na 21 uur hervatten.
+
 ## Echte kaart (3DBAG, BGT, bestemmingsplannen)
 
 Met de optie "Echte kaart" bij het importeren gebruikt Buurtlab een raster van 12 m op de echte ligging van de buurt:
