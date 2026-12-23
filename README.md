@@ -22,7 +22,7 @@ Zoekt een CBS-buurt op en haalt via PDOK de panden en verblijfsobjecten uit de B
 - Panden met 4 of meer woningen worden appartementen.
 - Utiliteit krijgt een object per functie.
 
-Blokken in dezelfde rastercel en met hetzelfde label worden samengevoegd, en het grid schaalt mee met de buurt. Energielabels komen per pand uit EP-Online via de RIVM-dienst `rvo_energielabels`. Waar geen label geregistreerd is, schat Buurtlab het uit het bouwjaar. Elk blok wordt gekoppeld aan de MSR waarvan een aangesloten adrespunt het dichtst bij ligt (uit SlimLaden). De trafo's komen als huisjes in 3D, met kleuring per trafo en de belasting per trafo. In het Liander-gebied komen per trafo de capaciteit, de NBL-limiet en de gemeten piek mee. Bij een eigen ontwerp kun je zelf trafo's toevoegen en gebouwen toewijzen.
+Blokken in dezelfde rastercel en met hetzelfde label worden samengevoegd, en het grid schaalt mee met de buurt. Energielabels komen per pand uit EP-Online via de RIVM-dienst `rvo_energielabels`. Waar geen label geregistreerd is, schat Buurtlab het uit het bouwjaar. Elk blok wordt gekoppeld aan een MSR met het kabelmodel (zie *Trafo per gebouw*). De trafo's komen als huisjes in 3D, met kleuring per trafo en de belasting per trafo. In het Liander-gebied komen per trafo de capaciteit, de NBL-limiet en de gemeten piek mee. Bij een eigen ontwerp kun je zelf trafo's toevoegen en gebouwen toewijzen.
 
 ## Startsituatie volgens het CBS
 
@@ -34,11 +34,27 @@ Bij het importeren zet Buurtlab de woningen op de CBS Kerncijfers wijken en buur
 
 Ontbreekt een cijfer, dan gelden de kentallen. Netbewust laden toont bewust de piek die ontstaat als alle auto's na 21 uur hervatten.
 
+## Trafo per gebouw
+
+`tools/koppel_trafos.py` koppelt elk pand in Amsterdam aan een MSR, met open data van Liander:
+- **Kabelmodel:** de goedkoopste route langs de laagspanningskabels, met 100 m toeslag per kast en een voorkeur voor grotere trafo's. Bekende laadpalen tellen mee als extra vertrekpunt.
+- **Correctie met laadpalen:** hebben alle laadpalen op een kabelstuk (tussen kasten en stations) dezelfde trafo, en ligt de dichtstbijzijnde binnen 100 m, dan geldt die trafo.
+- **Geen kabelroute** (ongeveer 6% van de adrespunten): het dichtstbijzijnde station.
+
+Score op 2.727 laadpalen in Amsterdam die niet waren meegenomen: 89,6% juist, en 89,5% met de instelling voor panden. Voor gebouwen zelf is er geen controle. De grootste foutbron zijn de open punten in het net; die staan niet op de kaart. Voor een buurt zonder bestand in `profielen/koppeling/` geldt het dichtstbijzijnde adrespunt uit SlimLaden.
+
+Verversen, met de twee CSV's van de Liander-pagina *Netbewust publiek laden* (deze niet in de repo zetten):
+```
+pip install numpy pandas scipy shapely pyproj
+python3 tools/koppel_trafos.py --knelpunt knelpunt.csv --laadpaal laadpaal.csv --pakketten ../buurtlab-data/pakketten
+```
+Met `--toets` geeft het script alleen de score.
+
 ## Trafo's en grote gebouwen
 
 - Winkels, kantoren en bedrijven met een basispiek vanaf 100 kW krijgen automatisch een eigen klanttrafo. Ze tellen niet mee in de buurtpiek en niet op de buurttrafo. De grens is instelbaar (0 = nooit; bij een eigen ontwerp staat hij uit) en per gebouw te overrulen.
 - Verwijzen twee MSR's uit SlimLaden naar hetzelfde Liander-station, dan voegt Buurtlab ze samen tot één trafo.
-- Beperking: `profielen/msr/` is gemaakt uit `LIEV_WP4_NL_data.xlsx`, dat per MSR hooguit 100 adrespunten bevat (de westelijkste). De toewijzing van gebouwen is daardoor onnauwkeurig. De SQL-tabel van SlimLaden heeft de volledige lijst.
+- Beperking: `profielen/msr/` is gemaakt uit `LIEV_WP4_NL_data.xlsx`, dat per MSR hooguit 100 adrespunten bevat (de westelijkste). Deze lijst geldt alleen nog voor een buurt zonder bestand in `profielen/koppeling/`.
 
 ## Echte kaart (3DBAG, BGT, bestemmingsplannen)
 
@@ -57,7 +73,8 @@ Coördinaten: RD naar WGS84 met de benaderingsformules (ongeveer 0,3 m nauwkeuri
 - `geo.js`: kaartlagen (3DBAG, BGT, bouwvlakken) en het bouwraster
 - `profielen/profielen_2024.csv`: kwartierprofielen (gemiddelde = 1), temperatuur en day-ahead-prijs
 - `profielen/ev_msr.json`: per MSR uit SlimLaden `[lon, lat, adrespunten (max 100), EV's, personenauto's]`
-- `profielen/msr/{lon*20}_{lat*20}.json`: MSR's per kaarttegel `[id, lon·1e5, lat·1e5, capaciteit kW, NBL kW, gemeten piek kW, naam, aantal transformatoren, adrespunten als offsets]`, uit SlimLaden gekoppeld aan het dichtstbijzijnde Liander-station (≤200 m)
+- `profielen/koppeling/<buurtcode>.json`: `t` = trafo's `[stationsnummer, lon·1e5, lat·1e5, capaciteit kW, NBL kW, jaarpiek kW, naam, aantal transformatoren]`, `p` = per pand het volgnummer in `t`; negatief (−1 = nummer 0) als de trafo uit laadpaaldata volgt
+- `profielen/msr/{lon*20}_{lat*20}.json`: MSR's per kaarttegel `[id, lon·1e5, lat·1e5, capaciteit kW, NBL kW, gemeten piek kW, naam, aantal transformatoren, adrespunten als offsets]`, uit SlimLaden gekoppeld aan het dichtstbijzijnde Liander-station (≤200 m); alleen nog gebruikt zonder koppelbestand
 - `profielen/trafos_liander.json`: per buurtcode `[aantal trafo's, capaciteit kW, NBL kW, som gemeten pieken kW]`, geteld op ligging binnen de CBS-buurten 2025 (de buurtcodes in het Liander-bestand zijn deels verouderd)
 
 ## Lokaal draaien
