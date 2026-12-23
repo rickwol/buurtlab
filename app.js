@@ -47,14 +47,19 @@ const FUNCS={winkel:[['winkel','Winkel of horeca']],kantoor:[['kantoor','Kantoor
 // industriefunctie is in de stad vooral opslag en werkplaats. Productiebedrijven liggen veel hoger (ECN-E--15-068: 62-642)
 const KWHM2={winkel:180,kantoor:65,onderwijs:45,logies:110,sport:70,industrie:50};
 const TYPES={
- rij:{l:'Rijwoningen',cat:'w',kwh:2700,dhw:1800,d:{aantal:6,m2:110,label:'C',verw:'gas',pv:0,lp:1,lpkw:11,evkwh:2500}},
- vrij:{l:'Vrijstaand',cat:'w',kwh:3300,dhw:1800,d:{aantal:1,m2:160,label:'B',verw:'wp_lucht',pv:6,lp:1,lpkw:11,evkwh:2500}},
- app:{l:'Appartementen',cat:'w',kwh:1900,dhw:1500,d:{aantal:24,m2:75,label:'B',verw:'warmtenet',pv:15,lp:4,lpkw:11,evkwh:2500}},
+ rij:{l:'Rijwoningen',cat:'w',dhw:1800,d:{aantal:6,m2:110,label:'C',verw:'gas',pv:0,lp:1,lpkw:11,evkwh:2500}},
+ vrij:{l:'Vrijstaand',cat:'w',dhw:1800,d:{aantal:1,m2:160,label:'B',verw:'wp_lucht',pv:6,lp:1,lpkw:11,evkwh:2500}},
+ app:{l:'Appartementen',cat:'w',dhw:1500,d:{aantal:24,m2:75,label:'B',verw:'warmtenet',pv:15,lp:4,lpkw:11,evkwh:2500}},
  winkel:{l:'Winkel',cat:'u',d:{func:'winkel',m2:1200,label:'C',verw:'gas',pv:60,lp:4,lpkw:11,evkwh:2000}},
  kantoor:{l:'Kantoor',cat:'u',d:{func:'kantoor',m2:2500,label:'B',verw:'wp_lucht',pv:80,lp:10,lpkw:11,evkwh:2500}},
  fabriek:{l:'Bedrijfspand',cat:'u',d:{func:'industrie',m2:3000,label:'D',verw:'gas',pv:150,lp:2,lpkw:11,evkwh:2500}},
  laadplein:{l:'Laadplein',cat:'l',d:{lp:8,lpkw:11,gebruik:'publiek',evkwh:4000}},
  batterij:{l:'Batterij',cat:'b',d:{kwh:500,kw:125,bstrat:'piek',doel:0}}};
+/* Stroom per woning zonder elektrisch verwarmen: naar m², type en bouwjaar. Afgeleid uit het gemiddelde verbruik per postcode-6 (CBS 2023)
+   en de BAG-woningen in Amsterdam (tools/woningverbruik.py). Tussen de m²-punten rechte lijnen, daarbuiten vlak. */
+const KWH_M2=[[25,1150],[50,1280],[75,1780],[100,2130],[150,2920],[250,3970]],KWH_TYPE={app:1,rij:1.09,vrij:1.38},KWH_BJ=[[1946,1.01],[1965,1.05],[1975,1.05],[1992,1],[2006,.99],[2015,1.06],[1e9,.97]];
+function kwhWoning(type,m2,bj){const L=KWH_M2,m=clamp(+m2||80,L[0][0],L[L.length-1][0]);let i=1;while(L[i][0]<m)i++;const[a,x]=L[i-1],[b,y]=L[i];
+ return(x+(y-x)*(m-a)/(b-a))*KWH_TYPE[type]*(bj>1000?KWH_BJ.find(r=>bj<r[0])[1]:1)}
 const ICON={
  rij:'<path d="M2 13l5-5 5 5 5-5 5 5v9H2z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>',
  vrij:'<path d="M4 12l8-7 8 7v9H4z M10 21v-5h4v5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>',
@@ -85,7 +90,7 @@ function unit(k){if(UNIT[k])return UNIT[k];const[t,a,l,f]=k.split('|');if(t==='b
  return UNIT[k]=u}
 // termen van één gebouw: [soort b|h|p, eenheidsreeks, coëfficiënt]
 function termen(o){const ty=TYPES[o.type],t=[];if(ty.cat==='l'||ty.cat==='b')return t;let f='woon',ann,shA,dhwA=0;
- if(ty.cat==='w'){ann=(+o.ekwh||ty.kwh)*o.aantal;shA=SPEC[o.label]*(o.wf||1)*o.m2*o.aantal;dhwA=ty.dhw*o.aantal}
+ if(ty.cat==='w'){ann=(+o.ekwh||kwhWoning(o.type,o.m2,o.bj)*(+o.kf||1))*o.aantal;shA=SPEC[o.label]*(o.wf||1)*o.m2*o.aantal;dhwA=ty.dhw*o.aantal}
  else{f=o.func||ty.d.func;ann=KWHM2[f]*o.m2;shA=SPEC[o.label]*.75*o.m2}
  t.push(['b','b|'+f,ann/8760]);
  if(o.verw!=='gas'&&o.verw!=='warmtenet'){if(shA>0)t.push(['h','h|'+o.verw+'|'+o.label+'|'+f,shA]);if(dhwA>0&&o.verw!=='hybride')t.push(['h','d|'+o.verw+'|',dhwA])}
@@ -432,7 +437,7 @@ const FIELDS={
 const LAYOUT={w:['name','aantal|m2','ekwh','label','verw','pv','lp|lpkw','evkwh'],u:['name','func','m2','label','verw','pv','lp|lpkw','evkwh'],l:['name','gebruik','lp|lpkw','evkwh'],b:['name','kwh|kw','bstrat','doel']};
 function fieldHtml(o,k){const f=FIELDS[k],l=typeof f.l==='function'?f.l(o):f.l,id='f-'+k,opts=typeof f.o==='function'?f.o(o):f.o;
  if(f.t==='sel')return`<label class="fld"><span>${l}</span><select id="${id}" data-k="${k}">${opts.map(([v,t])=>`<option value="${v}"${String(o[k])===String(v)?' selected':''}>${t}</option>`).join('')}</select></label>`;
- return`<label class="fld"><span>${l}</span><input id="${id}" data-k="${k}" ${f.t==='num'?`type="number" inputmode="decimal" min="${f.min}" max="${f.max}"`:'type="text" maxlength="60"'} value="${esc(o[k]??(k==='ekwh'?TYPES[o.type].kwh:''))}"></label>`}
+ return`<label class="fld"><span>${l}</span><input id="${id}" data-k="${k}" ${f.t==='num'?`type="number" inputmode="decimal" min="${f.min}" max="${f.max}"`:'type="text" maxlength="60"'} value="${esc(o[k]??(k==='ekwh'?Math.round(kwhWoning(o.type,o.m2,o.bj)*(+o.kf||1)):''))}"></label>`}
 function renderEditor(onlyStats){
  const ed=$('#editor'),o=sel&&byId(sel),tt=!o&&selT&&tById(selT);
  if(tt){const r=R&&R.TR.find(x=>x.t===tt),c=+tt.cap||0;
@@ -457,7 +462,7 @@ function renderEditor(onlyStats){
   (o.src?`<p class="note">${esc(o.src)}</p>`:'')+(GEO()?`<p class="note" id="geo-note">${o.pids&&!o.pids.length?'Deze functie zit in een gebouw met woningen en heeft geen eigen gebouwvorm (gele schijf).':o.pids&&o.pids.length?`Echte gebouwvorm uit 3DBAG (${o.pids.length} pand${o.pids.length>1?'en':''}). Verwijderen = slopen: de grond komt vrij voor nieuwbouw.`:!BuurtGeo.info().plan?'':o.plan===3?'Let op: de bestemming (bijvoorbeeld verkeer of groen) staat hier geen gebouw toe. Hier bouwen vraagt een planwijziging.':o.plan===1?'Buiten een bouwvlak. Of hier gebouwd mag worden, hangt af van de bouwregels in het plan.':o.plan===2?'Binnen een bouwvlak van het bestemmingsplan.':''}</p><p class="note" id="geo-best"></p>`:'')+`<div class="acts" style="margin-top:6px">${GEO()&&o.pids&&o.pids.length?'':'<button class="btn" id="mv">Verplaatsen</button>'}<button class="btn" id="dup">Dupliceren</button><button class="btn warn" id="del">${GEO()&&o.pids&&o.pids.length?'Slopen':'Verwijderen'}</button></div>`;
  ed.querySelectorAll('[data-k]').forEach(el=>{
   const up=()=>{const k=el.dataset.k,f=FIELDS[k];let v=el.value;if(f.t==='num'||f.n){v=parseFloat(v);if(!isFinite(v))return;if(f.min!=null)v=clamp(v,f.min,f.max)}o[k]=v;
-   if(k==='name'){ed.querySelector('h2').textContent=v;renderWho();return}build(o);tint();schedule()};
+   if(k==='name'){ed.querySelector('h2').textContent=v;renderWho();return}if(k==='m2'&&!o.ekwh){const e=ed.querySelector('[data-k=ekwh]');if(e)e.value=Math.round(kwhWoning(o.type,o.m2,o.bj)*(+o.kf||1))}build(o);tint();schedule()};
   el.addEventListener('input',up);el.addEventListener('change',()=>{up();commit()})});
  if(GEO()){const oi=o.id;BuurtGeo.bestemming(o.i,o.j).then(b=>{if(b&&sel===oi&&$('#geo-best'))$('#geo-best').textContent='Bestemming (bestemmingsplan): '+b}).catch(()=>{})}
  if($('#mv'))$('#mv').onclick=()=>{moving=true;tool=null;document.querySelectorAll('.tool').forEach(b=>b.setAttribute('aria-pressed','false'));setHint()};
@@ -651,8 +656,8 @@ function ijkCbs(objs,cb,opt){if(!cb)return null;const W=objs.filter(o=>TYPES[o.t
   else{const net=cb.net||0;deel(W.slice().sort((a,b)=>((b.type==='app'&&b.bj>=1960||b.bj>=2005)-(a.type==='app'&&a.bj>=1960||a.bj>=2005))||nieuw(a,b)),net,'warmtenet');
    if(cb.vrij!=null)deel(W.filter(o=>o.verw==='gas').sort(nieuw),Math.max(0,cb.vrij-net),'wp_lucht');uit.verw=true}}
  const wp=W.reduce((t,o)=>t+(o.verw==='wp_lucht'?o.aantal:0),0)/tot;
- if(cb.kwh){let f=clamp(cb.kwh*tot/W.reduce((t,o)=>t+TYPES[o.type].kwh*o.aantal,0),.5,1.8);if(wp>.25)f=Math.min(f,1); // levering bevat dan ook warmtepompstroom
-  for(const o of W)o.ekwh=Math.round(TYPES[o.type].kwh*f);uit.kwh=cb.kwh}
+ if(cb.kwh){let f=clamp(cb.kwh*tot/W.reduce((t,o)=>t+kwhWoning(o.type,o.m2,o.bj)*o.aantal,0),.5,1.8);if(wp>.25)f=Math.min(f,1); // levering bevat dan ook warmtepompstroom
+  for(const o of W)o.kf=Math.round(f*1000)/1000;uit.kwh=cb.kwh}
  // gas: gemiddelde over alle woningen -> per gaswoning; min koken, 8,8 kWh/m³ en 95% rendement = nuttige warmte
  const G=W.filter(o=>o.verw==='gas'),ng=G.reduce((t,o)=>t+o.aantal,0);
  if(cb.m3>0&&cb.gas>=20&&ng){const nut=Math.max(0,cb.m3/(cb.gas/100)-37)*8.8*.95,sh=G.reduce((t,o)=>t+SPEC[o.label]*o.m2*o.aantal,0)/ng,dhw=G.reduce((t,o)=>t+TYPES[o.type].dhw*o.aantal,0)/ng;
