@@ -622,7 +622,7 @@ async function importBuurt(pk,opt){
  ist('Energielabels ophalen bij RIVM…');const labels=await haalLabels(x0,y0,x1,y1);
  ist('Gebouwen samenvoegen…');
  if(window.BUURTLAB_EXPORT)window.__buurtlab_inputs=packInputs(f,vbos,pands,labels);
- const s=buildFromBag({polys,vbos,pands,labels,evl,msrs,code:pk.code,naam:pr.buurtnaam||pk.naam,gemeente:pr.gemeentenaam||pk.gemeente,opt});
+ const s=buildFromBag({polys,vbos,pands,labels,evl,msrs,kop:await haalKoppeling(pk.code),code:pk.code,naam:pr.buurtnaam||pk.naam,gemeente:pr.gemeentenaam||pk.gemeente,opt});
  if(s.geo&&window.BuurtGeo){const r=await BuurtGeo.load(s,ist);s.buurt.geo=r}
  return s}
 async function localExtras(polys,x0,y0,x1,y1){await evData();const evl=evLocal(polys);const msrs=[];const d=.01;
@@ -634,7 +634,7 @@ async function importFromPack(pk,opt,pack){
  const{evl,msrs}=await localExtras(polys,x0,y0,x1,y1);
  // pakketten van vóór de RD-reparatie bevatten geen labels: dan live ophalen
  let labels=I.labels;if(!labels||!Object.keys(labels).length){ist('Energielabels ophalen bij RIVM…');labels=await haalLabels(x0,y0,x1,y1)}
- const s=buildFromBag({polys,vbos:I.vbos,pands:I.pands,labels,evl,msrs,code:pk.code,naam:pr.buurtnaam||pk.naam,gemeente:pr.gemeentenaam||pk.gemeente,opt});
+ const s=buildFromBag({polys,vbos:I.vbos,pands:I.pands,labels,evl,msrs,kop:await haalKoppeling(pk.code),code:pk.code,naam:pr.buurtnaam||pk.naam,gemeente:pr.gemeentenaam||pk.gemeente,opt});
  if(s.geo&&window.BuurtGeo){if(pack.geo&&pack.geo.n===s.n){const r=BuurtGeo.loadPack(s,pack.geo);s.buurt.geo=r}else{const r=await BuurtGeo.load(s,ist);s.buurt.geo=r}}
  s.buurt.pakket=pack.gebouwd||true;return s}
 /* Zet verwarming, elektriciteit en warmtevraag van de woningen op de CBS-cijfers van de buurt.
@@ -653,8 +653,12 @@ function ijkCbs(objs,cb,opt){if(!cb)return null;const W=objs.filter(o=>TYPES[o.t
  if(cb.m3>0&&cb.gas>=20&&ng){const nut=Math.max(0,cb.m3/(cb.gas/100)-37)*8.8*.95,sh=G.reduce((t,o)=>t+SPEC[o.label]*o.m2*o.aantal,0)/ng,dhw=G.reduce((t,o)=>t+TYPES[o.type].dhw*o.aantal,0)/ng;
   const f=clamp((nut-dhw)/sh,.2,1.5);for(const o of W)o.wf=Math.round(f*1000)/1000;uit.wf=Math.round(f*100)/100;uit.m3=Math.round(cb.m3/(cb.gas/100))}
  return uit}
-function buildFromBag({polys,vbos,pands,labels,evl,msrs,code,naam,gemeente,opt}){
+/* Pand -> trafo uit het kabelmodel (tools/koppel_trafos.py). Ontbreekt de buurt, dan geldt het dichtstbijzijnde SlimLaden-adrespunt. */
+async function haalKoppeling(code){try{const r=await fetch('profielen/koppeling/'+encodeURIComponent(code)+'.json');if(r.ok){const j=await r.json();if(j&&j.v===1&&j.t.length)return j}}catch(e){}return null}
+function buildFromBag({polys,vbos,pands,labels,evl,msrs,kop,code,naam,gemeente,opt}){
  const LB=id=>labels&&labels[id];
+ // k: volgnummer van de trafo, lp: volgt uit laadpaaldata
+ const KT=id=>{const v=kop&&kop.p[id];return v==null?null:v<0?{k:-1-v,lp:1}:{k:v,lp:0}},tk=id=>{const t=KT(id);return t?{msr:kop.t[t.k][0],lpk:t.lp}:{}};
  const lat0=(polys[0][0].reduce((s,p)=>s+p[1],0))/polys[0][0].length,lon0=polys[0][0][0][0],kx=111320*Math.cos(lat0*Math.PI/180),ky=110574;
  const XY=([lo,la])=>[(lo-lon0)*kx,(la-lat0)*ky];
  const bad=/ingetrokken|niet gerealiseerd|ten onrechte|gesloopt/i;
@@ -672,22 +676,25 @@ function buildFromBag({polys,vbos,pands,labels,evl,msrs,code,naam,gemeente,opt})
   const cen=ring?XY([ring.reduce((s,p)=>s+p[0],0)/ring.length,ring.reduce((s,p)=>s+p[1],0)/ring.length]):XY(B.pt);
   const street=Object.entries(B.str).sort((a,b)=>b[1]-a[1])[0];
   const lb=LB(id),lab=lb?lb.l:labelFromYear(bj),real=lb?Math.min(lb.n,Math.max(1,B.w)):0;
-  if(B.w>=4)blocks.push({type:'app',aantal:B.w,m2:B.wm2/B.w,bj,lab,real,x:cen[0],y:cen[1],street:street&&street[0],pids:[id]});
-  else if(B.w>0)single.push({id,w:B.w,m2:B.wm2,bj,lab,real,x:cen[0],y:cen[1],ring,street:street&&street[0]});
-  for(const gd in B.u){const m2=B.u[gd];if(m2<30)continue;const[t,fn,nm]=UTIL[gd];blocks.push({type:t,func:fn,m2,bj,lab,real:lb?1:0,x:cen[0],y:cen[1],street:street&&street[0],nm,pids:B.w>=4?[]:[id]})}}
+  if(B.w>=4)blocks.push({type:'app',aantal:B.w,m2:B.wm2/B.w,bj,lab,real,x:cen[0],y:cen[1],street:street&&street[0],pids:[id],...tk(id)});
+  else if(B.w>0)single.push({id,w:B.w,m2:B.wm2,bj,lab,real,x:cen[0],y:cen[1],ring,street:street&&street[0],...tk(id)});
+  for(const gd in B.u){const m2=B.u[gd];if(m2<30)continue;const[t,fn,nm]=UTIL[gd];blocks.push({type:t,func:fn,m2,bj,lab,real:lb?1:0,x:cen[0],y:cen[1],street:street&&street[0],nm,pids:B.w>=4?[]:[id],...tk(id)})}}
  const parent=single.map((_,k)=>k),find=k=>{while(parent[k]!==k){parent[k]=parent[parent[k]];k=parent[k]}return k};
  const vmap=new Map();single.forEach((s,k)=>{if(!s.ring)return;const seen=new Set();for(const[x,y]of s.ring){const key=x.toFixed(6)+','+y.toFixed(6);if(seen.has(key))continue;seen.add(key);const l=vmap.get(key);if(l)l.push(k);else vmap.set(key,[k])}});
  const pairs=new Map();for(const l of vmap.values())for(let a=0;a<l.length;a++)for(let b=a+1;b<l.length;b++){const key=l[a]<l[b]?l[a]+'|'+l[b]:l[b]+'|'+l[a];pairs.set(key,(pairs.get(key)||0)+1)}
  for(const[key,c]of pairs)if(c>=2){const[a,b]=key.split('|').map(Number);parent[find(a)]=find(b)}
- const cl={};single.forEach((s,k)=>{(cl[find(k)]=cl[find(k)]||[]).push(s)});
+ const cl={};single.forEach((s,k)=>{const c=find(k)+'|'+(s.msr||'');(cl[c]=cl[c]||[]).push(s)}); // per trafo apart
  for(const k in cl){let m=cl[k];const xs=m.map(s=>s.x),ys=m.map(s=>s.y);const ax=Math.max(...xs)-Math.min(...xs)>=Math.max(...ys)-Math.min(...ys)?'x':'y';m.sort((a,b)=>a[ax]-b[ax]);
   for(let c=0;c<m.length;c+=10){const ch=m.slice(c,c+10),w=ch.reduce((s,a)=>s+a.w,0),m2=ch.reduce((s,a)=>s+a.m2,0),bj=Math.round(ch.reduce((s,a)=>s+a.bj*a.w,0)/w);
    const st={},lv={};ch.forEach(a=>{if(a.street)st[a.street]=(st[a.street]||0)+a.w;lv[a.lab]=(lv[a.lab]||0)+a.w});const street=Object.entries(st).sort((a,b)=>b[1]-a[1])[0];
    const lab=Object.entries(lv).sort((a,b)=>b[1]-a[1])[0][0],real=ch.reduce((s,a)=>s+a.real,0);
-   blocks.push({type:w<=2&&ch.length<=2?'vrij':'rij',pids:ch.map(a=>a.id),aantal:w,m2:m2/w,bj,lab,real,x:ch.reduce((s,a)=>s+a.x,0)/ch.length,y:ch.reduce((s,a)=>s+a.y,0)/ch.length,street:street&&street[0]})}}
+   blocks.push({type:w<=2&&ch.length<=2?'vrij':'rij',...(ch[0].msr?{msr:ch[0].msr,lpk:ch.every(a=>a.lpk)?1:0}:{}),pids:ch.map(a=>a.id),aantal:w,m2:m2/w,bj,lab,real,x:ch.reduce((s,a)=>s+a.x,0)/ch.length,y:ch.reduce((s,a)=>s+a.y,0)/ch.length,street:street&&street[0]})}}
  if(!blocks.length)throw new Error('geen gebouwen gevonden in deze buurt.');
  let M=[];
- if(msrs&&msrs.length){for(const r of msrs){const pts=[];let inside=inPolys([r[1]/1e5,r[2]/1e5],polys);const d=r[8];for(let k=0;k<d.length;k+=2){const ll=[(r[1]+d[k])/1e5,(r[2]+d[k+1])/1e5];if(!inside&&inPolys(ll,polys))inside=true;pts.push(XY(ll))}
+ if(kop){M=kop.t.map(t=>({id:t[0],loc:XY([t[1]/1e5,t[2]/1e5]),pts:[],cap:t[3],nbl:t[4],pk:t[5],name:t[6],ntr:t[7]}));
+  // pand zonder koppeling (bijvoorbeeld een ligplaats): zelfde trafo als het dichtstbijzijnde blok
+  const met=blocks.filter(b=>b.msr);for(const b of blocks)if(!b.msr){let bd=1e18;for(const c of met){const d=(c.x-b.x)**2+(c.y-b.y)**2;if(d<bd){bd=d;b.msr=c.msr}}}}
+ else if(msrs&&msrs.length){for(const r of msrs){const pts=[];let inside=inPolys([r[1]/1e5,r[2]/1e5],polys);const d=r[8];for(let k=0;k<d.length;k+=2){const ll=[(r[1]+d[k])/1e5,(r[2]+d[k+1])/1e5];if(!inside&&inPolys(ll,polys))inside=true;pts.push(XY(ll))}
    if(inside)M.push({id:r[0],loc:XY([r[1]/1e5,r[2]/1e5]),pts,cap:r[3],nbl:r[4],pk:r[5],name:r[6],ntr:r[7]})}
   // twee SlimLaden-MSR's bij hetzelfde Liander-station: één trafo, anders telt de capaciteit dubbel
   {const st=new Map(),U=[];for(const m of M){const k=m.cap>0&&m.name?[m.name,m.cap,m.pk].join('|'):null,x=k&&st.get(k);if(x){x.pts=x.pts.concat(m.pts);continue}if(k)st.set(k,m);U.push(m)}M=U}
@@ -701,7 +708,7 @@ function buildFromBag({polys,vbos,pands,labels,evl,msrs,code,naam,gemeente,opt})
  const span=Math.max(bx1-bx0,by1-by0,50);let n=GEOI?clamp(Math.ceil(span/TILE)+2,8,160):clamp(Math.ceil(span/50)+1,8,24),merged;
  for(let f=1;;f++){const cell=GEOI?TILE:span/(n-1)*f,grp={};
   for(const b of blocks){const lab=b.lab,ci=Math.floor((b.x-bx0)/cell),cj=Math.floor((by1-b.y)/cell);
-   const key=[b.msr||'',b.type,b.func||'',b.type==='rij'||b.type==='vrij'||b.type==='app'?lab:'',ci,cj].join('|');const g=grp[key]=grp[key]||{...b,aantal:0,m2s:0,bjs:0,ws:0,xs:0,ys:0,k:0,streets:{},rl:0,nu:0,pids:[]};g.pids=g.pids.concat(b.pids||[]);g.rl+=b.real||0;g.nu+=b.aantal||1;
+   const key=[b.msr||'',b.type,b.func||'',b.type==='rij'||b.type==='vrij'||b.type==='app'?lab:'',ci,cj].join('|');const g=grp[key]=grp[key]||{...b,aantal:0,m2s:0,bjs:0,ws:0,xs:0,ys:0,k:0,streets:{},rl:0,nu:0,pids:[],lpk:1};g.lpk=g.lpk&&b.lpk?1:0;g.pids=g.pids.concat(b.pids||[]);g.rl+=b.real||0;g.nu+=b.aantal||1;
    const w=b.aantal||1;g.aantal+=b.aantal||0;g.m2s+=b.aantal?b.m2*b.aantal:b.m2;g.bjs+=(b.bj||0)*w;g.ws+=w;g.xs+=b.x;g.ys+=b.y;g.k++;if(b.street)g.streets[b.street]=(g.streets[b.street]||0)+w}
   merged=Object.values(grp);if(GEOI||merged.length<=n*n*.8||f>6)break}
  const objs=[],used=new Set();let id=0;merged.sort((a,b)=>(b.aantal||b.m2s/100)-(a.aantal||a.m2s/100));
@@ -715,6 +722,7 @@ function buildFromBag({polys,vbos,pands,labels,evl,msrs,code,naam,gemeente,opt})
    o.name=(g.type==='app'?'Flat ':g.type==='vrij'?'Huis ':'Rij ')+(sn||'zonder straat')+(bj?` (${bj})`:'');
    o.src=`${g.aantal} woningen, gemiddeld ${o.m2} m², bouwjaar ≈ ${bj||'onbekend'}; ${lsrc}`}
   else{o.m2=Math.round(g.m2s);o.func=g.func;o.label=lab;o.verw='gas';o.pv=0;o.lp=0;o.name=g.nm+(sn?' '+sn:'');o.src=`${nf.format(o.m2)} m² ${g.nm.toLowerCase()} uit de BAG, bouwjaar ≈ ${bj||'onbekend'}; ${lsrc}`}
+  if(kop&&g.msr)o.src+=g.lpk?'; trafo volgens laadpalen op dezelfde kabel':'; trafo geschat met de kabelkaart';
   objs.push(o)}
  const start=ijkCbs(objs,cb,opt);
  const usedM=new Set(objs.map(o=>o.msr).filter(Boolean)),tr=M.filter(m=>usedM.has(m.id)).map((m,k)=>({id:m.id,name:m.name?'MSR '+m.name:'MSR '+m.id,cap:m.cap||0,nbl:m.nbl||0,pk:m.pk||0,src:m.cap?`Liander, ${m.ntr} transformator${m.ntr>1?'en':''}`:'geen capaciteitsdata',

@@ -1,0 +1,189 @@
+#!/usr/bin/env python3
+"""Koppelt panden aan MSR's (trafostations) met de kabelkaart en de laadpaaldata van Liander.
+
+  python3 tools/koppel_trafos.py --knelpunt knelpunt.csv --laadpaal laadpaal.csv \
+      --pakketten ../buurtlab-data/pakketten [--cache liander.pkl] [--toets]
+
+Schrijft profielen/koppeling/<buurtcode>.json. Met --toets alleen de score op laadpalen, niets schrijven.
+De cache is een pickle: gebruik alleen een bestand dat dit script zelf heeft gemaakt.
+
+Model: kosten = 60 (laadpaal) of 30 (pand) x afstand tot de kabel + route langs de laagspanningskabel
++ 100 per kast op de route - 25 x ln(capaciteit). Het station met de laagste kosten wint.
+Bekende laadpalen tellen mee als extra vertrekpunt. Correctie: ligt een punt op een kabelstuk (tussen
+kasten en stations) waarop alle bekende laadpalen dezelfde trafo hebben, en ligt de dichtstbijzijnde
+binnen 100 m, dan geldt die trafo. EAN's worden alleen gebruikt om regels te groeperen, nooit bewaard.
+"""
+import argparse, collections, glob, gzip, json, os, pickle, re, time, urllib.parse, urllib.request
+from concurrent.futures import ThreadPoolExecutor
+import numpy as np, pandas as pd, shapely
+from pyproj import Transformer
+from scipy.cluster.hierarchy import fcluster, linkage
+from scipy.sparse import coo_matrix
+from scipy.sparse.csgraph import connected_components, dijkstra
+from scipy.spatial import cKDTree
+
+BRON = 'https://services1.arcgis.com/v6W5HAVrpgSg3vts/arcgis/rest/services/Liander_Open_Data_Elektra/FeatureServer/'
+GEBIED = (108500, 474500, 136500, 496000)          # RD, Amsterdam en omgeving
+TOL, R_STATION, R_KAST = .02, 5, 1.5               # m: kabels verbinden, station en kast aan kabeleinde
+KAST, CAP, START_PAAL, R_CORR = 100, 25, 101., 100
+naar_rd = Transformer.from_crs(4326, 28992, always_xy=True).transform
+naar_ll = Transformer.from_crs(28992, 4326, always_xy=True).transform
+getal = lambda s: float(s.replace(',', '.'))
+
+
+def ophalen():
+    def vraag(l, q):
+        for t in range(6):
+            try:
+                j = json.load(urllib.request.urlopen(BRON + f'{l}/query', urllib.parse.urlencode(q).encode(), timeout=120))
+                if 'error' in j: raise RuntimeError(j['error'])
+                return j
+            except Exception:
+                if t == 5: raise
+                time.sleep(2 * (t + 1))
+    uit = {}
+    for l in (642, 643, 112):                       # MS-stations, LS-kasten, LS-kabels
+        ids = sorted(vraag(l, dict(f='json', where='1=1', geometry=','.join(map(str, GEBIED)), geometryType='esriGeometryEnvelope',
+                                   inSR=28992, spatialRel='esriSpatialRelIntersects', returnIdsOnly='true'))['objectIds'])
+        blok = lambda k: [(f['attributes'], f['geometry']) for f in vraag(l, dict(f='json', objectIds=','.join(map(str, ids[k:k + 500])),
+                          outFields='OBJECTID', outSR=28992, geometryPrecision=2))['features'] if f.get('geometry')]
+        with ThreadPoolExecutor(6) as ex: uit[l] = [x for b in ex.map(blok, range(0, len(ids), 500)) for x in b]
+        if len(uit[l]) < .99 * len(ids): raise SystemExit(f'laag {l}: {len(uit[l])} van {len(ids)} opgehaald')
+        print('laag', l, len(uit[l]), flush=True)
+    return uit
+
+
+def in_gebied(X): return (X[:, 0] > GEBIED[0]) & (X[:, 0] < GEBIED[2]) & (X[:, 1] > GEBIED[1]) & (X[:, 1] < GEBIED[3])
+
+
+def stations(pad, ms):
+    K = pd.read_csv(pad, sep=';', dtype=str, encoding='utf-8-sig')
+    K['nr'] = K.SUBSTATION_NAME.str.replace(' ', '')
+    for a, b in (('pk', 'ANALOGVALUE_VALUE'), ('cap', 'ACTIVEPOWERLIMIT_VALUE'), ('nbl', 'ACTIVEPOWERLIMIT_VALUE_NBL')):
+        K[a] = pd.to_numeric(K[b].str.replace(',', '.'), errors='coerce').fillna(0)
+    k = K.groupby('nr', sort=False).agg(naam=('SUBSTATION_NAME', 'first'), straat=('STREETDETAIL_NAME', 'first'), hnr=('STREETDETAIL_NUMBER', 'first'),
+        x=('POSITIONPOINT_XPOSITION', 'first'), y=('POSITIONPOINT_YPOSITION', 'first'), pk=('pk', 'sum'), cap=('cap', 'sum'), nbl=('nbl', 'sum'), n=('nr', 'size')).reset_index()
+    X = np.array(naar_rd(k.x.map(getal).values, k.y.map(getal).values)).T
+    b = in_gebied(X); k = k[b].reset_index(drop=True); X = X[b]
+    d, i = cKDTree(ms).query(X); XK = X.copy(); XK[d <= 15] = ms[i[d <= 15]]     # ligging volgens de kaart
+    return k, X, XK
+
+
+def laadpalen(pad, k):
+    L = pd.read_csv(pad, sep=';', dtype=str, encoding='utf-8-sig')
+    L = L[(L.TOWNDETAIL_NAME == 'AMSTERDAM') & ~L.POSITIONPOINT_XPOSITION.str.contains('N')].copy()
+    nr = {s: i for i, s in enumerate(k.nr)}; L['t'] = L.CONDUCTINGEQUIPMENT_NAME.str.split('-').str[0].map(nr)
+    Q = L.groupby('MARKETEVALUATIONPOINT_EAN').agg(x=('POSITIONPOINT_XPOSITION', 'first'), y=('POSITIONPOINT_YPOSITION', 'first'),
+        t=('t', lambda v: tuple(sorted({int(i) for i in v.dropna()}))))
+    X = np.array(naar_rd(Q.x.map(getal).values, Q.y.map(getal).values)).T
+    b = Q.t.map(len).gt(0).values & in_gebied(X)
+    return X[b], [frozenset(t) for t in Q.t[b]]
+
+
+class Net:
+    """Laagspanningsnet; laadpalen (QX) staan als knoop op hun dichtstbijzijnde kabel."""
+    def __init__(s, D, XK, cap, QX, T):
+        L = [np.array(p)[:, :2] for _, g in D[112] for p in g['paths'] if len(p) > 1]
+        s.LS = np.array([shapely.LineString(p) for p in L]); s.LEN = shapely.length(s.LS); s.tr = shapely.STRtree(s.LS); nl = s.nl = len(L)
+        ep = np.array([[l[0], l[-1]] for l in L]).reshape(-1, 2)
+        e, l = s.tr.query(shapely.points(ep), predicate='dwithin', distance=TOL); m = l != e // 2; e, l = e[m], l[m]
+        s.QX, s.T = QX, T; pq = shapely.points(QX)
+        (qi, ql), qd = s.tr.query_nearest(pq, return_distance=True, all_matches=False); o = np.argsort(qi); s.ql, s.qoff = ql[o], qd[o]
+        # knopen: beide kabeleinden, aftakpunten, laadpalen
+        li = np.r_[np.arange(nl), np.arange(nl), l, s.ql]
+        po = np.r_[np.zeros(nl), s.LEN, shapely.line_locate_point(s.LS[l], shapely.points(ep[e])), shapely.line_locate_point(s.LS[s.ql], pq)]
+        n = s.n0 = len(li); s.qn = n - len(QX) + np.arange(len(QX)); knoop = lambda x: np.where(x % 2 == 0, x // 2, nl + x // 2)
+        o = np.lexsort((po, li)); s.li, s.po, s.vlg = li[o], po[o], o; a, b = o[:-1], o[1:]; z = li[a] == li[b]
+        I = [a[z], 2 * nl + np.arange(len(e))]; J = [b[z], knoop(e)]; W = [po[b[z]] - po[a[z]], np.full(len(e), .01)]
+        # kabelstuk = wat verbonden is zonder door een kast of station te gaan
+        i_, j_ = np.concatenate(I), np.concatenate(J)
+        s.stuk = connected_components(coo_matrix((np.ones(len(i_)), (i_, j_)), shape=(n, n)), directed=False)[1]
+        kt = np.array([[g['x'], g['y']] for _, g in D[643]]); t = cKDTree(ep); ns = s.ns = len(XK)
+        for i, v in enumerate(t.query_ball_point(XK, R_STATION)):
+            v = np.array(v, int); I.append(np.full(len(v), n + i)); J.append(knoop(v)); W.append(np.full(len(v), .01))
+        ver = cKDTree(XK).query(kt)[0] >= R_STATION
+        for i, v in enumerate(t.query_ball_point(kt, R_KAST)):
+            if ver[i]: v = np.array(v, int); I.append(np.full(len(v), n + ns + i)); J.append(knoop(v)); W.append(np.full(len(v), KAST / 2 + .005))
+        s.I, s.J, s.W = np.concatenate(I).astype(int), np.concatenate(J).astype(int), np.maximum(np.concatenate(W), 1e-3); s.N = n + ns + len(kt) + 1
+        st = -CAP * np.log(np.maximum(cap, 50)); s.start = st - st.min() + 1
+        s.paal = np.array([min(q, key=lambda i: np.hypot(*(XK[i] - x))) for q, x in zip(T, QX)])
+
+    def reken(s, gebruik):
+        """goedkoopste station per knoop, met de laadpalen in `gebruik` als extra vertrekpunt"""
+        u = np.where(gebruik & (s.qoff < 8))[0]; v = s.N - 1
+        I = np.r_[s.I, np.full(s.ns + len(u), v)]; J = np.r_[s.J, s.n0 + np.arange(s.ns), s.qn[u]]; W = np.r_[s.W, s.start, np.full(len(u), START_PAAL)]
+        o = np.lexsort((W, J, I)); I, J, W = I[o], J[o], W[o]; e = np.r_[True, (I[1:] != I[:-1]) | (J[1:] != J[:-1])]
+        d, p = dijkstra(coo_matrix((W[e], (I[e], J[e])), shape=(s.N, s.N)).tocsr(), directed=False, indices=v, return_predecessors=True)
+        begin = np.full(s.N, -1); begin[s.n0:s.n0 + s.ns] = np.arange(s.ns); begin[s.qn[u]] = s.paal[u]; uit = np.full(s.N, -1)
+        for x in np.argsort(d):
+            if not np.isfinite(d[x]): break
+            if x != v: uit[x] = begin[x] if p[x] == v else uit[p[x]]
+        s.d, s.uit = d, uit
+        g = collections.defaultdict(list); s.zeker = {}
+        for q in np.where(gebruik & (s.qoff < 4))[0]: g[s.stuk[s.qn[q]]].append(q)
+        for c, q in g.items():                       # alle laadpalen op het stuk eens over een trafo
+            t = frozenset.intersection(*[s.T[i] for i in q])
+            if len(t) == 1: s.zeker[c] = (min(t), s.QX[q])
+
+    def kies(s, X, R, lam, ver):
+        """station per punt (-1 = geen route), en of de laadpaalcorrectie geldt (kabel binnen `ver` m)"""
+        pt = shapely.points(X); q, l = s.tr.query(pt, predicate='dwithin', distance=R)
+        (ni, nl), nd = s.tr.query_nearest(pt, return_distance=True, all_matches=False); f = nd > R; q, l = np.r_[q, ni[f]], np.r_[l, nl[f]]
+        off = shapely.distance(pt[q], s.LS[l]); pos = shapely.line_locate_point(s.LS[l], pt[q])
+        # buurknopen op dezelfde kabel, links en rechts van het punt
+        sl = s.li * 1e6 + s.po; j = np.clip(np.searchsorted(sl, l * 1e6 + pos), 1, len(sl) - 1)
+        re_ = np.where(s.li[j] == l, j, j - 1); li_ = np.where(s.li[j - 1] == l, j - 1, j); a, b = s.vlg[li_], s.vlg[re_]
+        da = s.d[a] + np.abs(pos - s.po[li_]); db = s.d[b] + np.abs(s.po[re_] - pos)
+        c = np.minimum(da, db) + lam * off; k = np.where(da <= db, s.uit[a], s.uit[b]); uit = np.full(len(X), -1); corr = np.zeros(len(X), bool)
+        o = np.argsort(c)[::-1]; uit[q[o]] = np.where(np.isfinite(c[o]), k[o], -1)
+        o = np.argsort(off)[::-1]; bij = np.zeros(len(X), int); bij[q[o]] = o        # dichtstbijzijnde kabel
+        for i in range(len(X)):
+            z = s.zeker.get(s.stuk[a[bij[i]]])
+            if z and off[bij[i]] < ver and np.hypot(*(z[1] - X[i]).T).min() <= R_CORR: corr[i] = True; uit[i] = z[0]
+        return uit, corr
+
+
+def main():
+    ap = argparse.ArgumentParser(); ap.add_argument('--knelpunt', required=True); ap.add_argument('--laadpaal', required=True); ap.add_argument('--pakketten')
+    ap.add_argument('--cache', default='liander.pkl'); ap.add_argument('--uit', default='profielen/koppeling'); ap.add_argument('--toets', action='store_true'); A = ap.parse_args()
+    if not A.toets and not A.pakketten: ap.error('--pakketten is nodig om de koppeling te schrijven')
+    if os.path.exists(A.cache): D = pickle.load(open(A.cache, 'rb'))
+    else: D = ophalen(); pickle.dump(D, open(A.cache, 'wb'))
+    k, X0, XK = stations(A.knelpunt, np.array([[g['x'], g['y']] for _, g in D[642]])); QX, T = laadpalen(A.laadpaal, k)
+    net = Net(D, XK, k.cap.values, QX, T); dicht = cKDTree(X0); print(len(k), 'stations,', len(QX), 'laadpalen,', net.nl, 'kabels', flush=True)
+    if A.toets:                                    # laadpalen binnen 25 m van elkaar blijven samen, 10 groepen
+        cl = fcluster(linkage(QX, 'single'), 25, 'distance'); f = np.random.default_rng(4).integers(0, 10, cl.max() + 1)[cl]
+        for naam, inst in (('laadpaalinstelling', (15, 60, 8)), ('pandinstelling', (30, 30, 20))):
+            p = np.zeros(len(QX), int); c = np.zeros(len(QX), bool)
+            for v in range(10): net.reken(f != v); m = f == v; p[m], c[m] = net.kies(QX[m], *inst)
+            p = np.where(p < 0, dicht.query(QX)[1], p); ok = np.array([a in t for a, t in zip(p, T)])
+            print(f'{naam}: {100 * ok.mean():.1f}% juist van {len(ok)}; correctie geldt bij {c.sum()}, daarvan {100 * ok[c].mean():.1f}% juist', flush=True)
+        return
+    net.reken(np.ones(len(QX), bool)); som = collections.Counter(); P, XX = [], []; pand = lambda s: (re.search(r'\d{16}', str(s)) or [str(s)])[0]
+    for f in sorted(glob.glob(os.path.join(A.pakketten, '*.json.gz'))):
+        code = os.path.basename(f).split('.')[0]; punten = collections.Counter()
+        for v in json.load(gzip.open(f))['in']['vbos']:
+            if v.get('geometry'):
+                for p in v['properties'].get('pand') or []: punten[(pand(p), *v['geometry']['coordinates'][:2])] += 1
+        for (p, x, y), n in punten.items(): P.append((code, p, n)); XX.append((x, y))
+    XX = np.array(naar_rd(*np.array(XX).T)).T; u, inv = np.unique(np.round(XX, 1), axis=0, return_inverse=True); inv = inv.ravel(); print(len(P), 'adrespunten,', len(u), 'uniek', flush=True)
+    r = [net.kies(u[i:i + 20000], 30, 30, 20) for i in range(0, len(u), 20000)]; w = np.concatenate([a for a, _ in r]); c = np.concatenate([b for _, b in r])
+    som['punten zonder route'] = int((w < 0)[inv].sum()); w = np.where(w < 0, dicht.query(u)[1], w)
+    stem = collections.defaultdict(lambda: collections.defaultdict(collections.Counter)); cor = collections.defaultdict(set)
+    for (code, p, n), i in zip(P, inv):
+        stem[code][p][int(w[i])] += n
+        if c[i]: cor[code].add((p, int(w[i])))
+    ll = np.array(naar_ll(*XK.T)).T; tekst = lambda s: s if isinstance(s, str) else ''
+    rij = lambda t: [k.nr[t], round(ll[t][0] * 1e5), round(ll[t][1] * 1e5), round(k.cap[t]), round(k.nbl[t]), round(k.pk[t]),
+                     f'{k.naam[t]} · {tekst(k.straat[t]).title()} {tekst(k.hnr[t])}'.strip(), int(k.n[t])]
+    os.makedirs(A.uit, exist_ok=True)
+    for code, S in stem.items():
+        keus = {p: t.most_common(1)[0][0] for p, t in S.items()}; ts = sorted(set(keus.values())); ix = {t: i for i, t in enumerate(ts)}
+        # p: pand -> volgnummer in t; negatief (-1 = nummer 0) als de trafo uit laadpaaldata volgt
+        uit = dict(v=1, t=[rij(t) for t in ts], p={p: (-1 - ix[t] if (p, t) in cor[code] else ix[t]) for p, t in sorted(keus.items())})
+        json.dump(uit, open(os.path.join(A.uit, code + '.json'), 'w'), ensure_ascii=False, separators=(',', ':'))
+        som['buurten'] += 1; som['panden'] += len(keus); som['panden via laadpaal'] += sum((p, t) in cor[code] for p, t in keus.items())
+    print(dict(som))
+
+
+if __name__ == '__main__': main()
