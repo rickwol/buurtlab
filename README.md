@@ -28,7 +28,7 @@ Blokken in dezelfde rastercel en met hetzelfde label worden samengevoegd, en het
 
 Bij het importeren zet Buurtlab de woningen op de CBS Kerncijfers wijken en buurten 2024 (via PDOK):
 - Verwarming: aandeel stadsverwarming, aardgasvrij en gas. Welk gebouw wat krijgt, is geschat: warmtenet eerst voor flats van na 1960 en nieuwbouw, daarna warmtepompen voor de nieuwste woningen. Is het aandeel stadsverwarming onbekend en is 20% of meer aardgasvrij, dan geldt de regel op bouwjaar.
-- Basisverbruik: geschaald op de gemiddelde elektriciteitslevering per woning.
+- Basisverbruik per woning: naar oppervlakte, type en bouwjaar, daarna geschaald op de gemiddelde elektriciteitslevering in de buurt. De verdeling komt uit `tools/woningverbruik.py`: CBS-verbruik per postcode-6 (2023) gekoppeld aan de BAG-woningen in Amsterdam (412.690 woningen in 15.356 postcodes). Op wijken buiten de fit is de gemiddelde afwijking per postcode 221 kWh, tegen 450 kWh met één vast getal per type. Oppervlakte bepaalt bijna alles; bouwjaar scheelt hooguit 6%. Buiten Amsterdam kan het niveau afwijken, bijvoorbeeld door grotere huishoudens.
 - Utiliteit: vaste kentallen per m². Kantoor/zorg 65 en industrie 50 kWh/m² volgen [CBS 83374NED](https://www.cbs.nl/nl-nl/cijfers/detail/83374NED) (2012): kantoren 51–91 en groothandel zonder koeling 46–70, afhankelijk van de grootte. Productiebedrijven liggen vaak veel hoger.
 - Warmtevraag: geschaald op het gasverbruik per gaswoning (8,8 kWh per m³, 95% rendement, 37 m³ voor koken), alleen als 20% of meer op gas zit.
 - Zonnepanelen en auto's per woning.
