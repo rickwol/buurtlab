@@ -496,12 +496,12 @@ let pick_=null,sugT;
 $('#imp-q').addEventListener('input',e=>{const q=e.target.value.trim();pick_=null;$('#imp-go').disabled=true;clearTimeout(sugT);
  const m=q.toUpperCase().match(/^BU[0-9A-Z]{8}$/);if(m){$('#imp-sug').innerHTML='';choose({code:m[0],naam:m[0],gemeente:''},true);return}
  if(q.length<3){$('#imp-sug').innerHTML='';return}
- sugT=setTimeout(async()=>{try{const j=await getJSON(`${LS}?q=${encodeURIComponent(q)}&fq=type:buurt&fl=weergavenaam,buurtcode,buurtnaam,gemeentenaam&rows=8`);
+ sugT=setTimeout(async()=>{try{const j=await getJSON(`${LS}?q=${encodeURIComponent(q)}&fq=type:buurt${GEBIED?'&fq=gemeentecode:'+GEBIED.gm:''}&fl=weergavenaam,buurtcode,buurtnaam,gemeentenaam&rows=8`);
   const docs=(j.response&&j.response.docs)||[];
-  $('#imp-sug').innerHTML=docs.map((d,k)=>`<button type="button" role="option" aria-selected="false" data-k="${k}">${esc(d.buurtnaam||d.weergavenaam)}<small>${esc(d.gemeentenaam||'')} · ${esc(d.buurtcode||'')}</small></button>`).join('')||'<p class="note">Geen buurt gevonden.</p>';
+  $('#imp-sug').innerHTML=docs.map((d,k)=>`<button type="button" role="option" aria-selected="false" data-k="${k}">${esc(d.buurtnaam||d.weergavenaam)}<small>${esc(d.gemeentenaam||'')} · ${esc(d.buurtcode||'')}</small></button>`).join('')||`<p class="note">Geen buurt gevonden${GEBIED?' in '+GEBIED.naam:''}.</p>`;
   $('#imp-sug').onclick=ev=>{const b=ev.target.closest('button');if(!b)return;const d=docs[+b.dataset.k];
    $('#imp-sug').querySelectorAll('button').forEach(x=>x.setAttribute('aria-selected',x===b));choose({code:d.buurtcode,naam:d.buurtnaam||d.weergavenaam,gemeente:d.gemeentenaam||''},true)}}
-  catch(err){$('#imp-sug').innerHTML=`<p class="note">Zoeken lukt niet (${esc(err.message)}). Vul de buurtcode in, bijv. BU03440420.</p>`}},250)});
+  catch(err){$('#imp-sug').innerHTML=`<p class="note">Zoeken lukt niet (${esc(err.message)}). Vul de buurtcode in, bijv. BU0363AF02.</p>`}},250)});
 $('#imp-go').onclick=async()=>{if(!pick_)return;const b=$('#imp-go');b.disabled=true;
  try{const s=await importBuurt(pick_,{evm:$('#imp-evm').value,evp:+$('#imp-evp').value||0,pv:+$('#imp-pv').value||0,wp:$('#imp-wp').checked,geo:!!($('#imp-geo')&&$('#imp-geo').checked)});setState(s);ist(`Klaar${s.buurt.pakket?' (uit buurtpakket)':''}: ${nf.format(s.buurt.vbo)} verblijfsobjecten samengevoegd tot ${s.objs.length} blokken op een grid van ${s.n}×${s.n}, ${s.trafos.length} trafo's. `+(s.buurt.lab==null?'Energielabels konden niet worden opgehaald; alle labels zijn geschat uit het bouwjaar. ':`Geregistreerde energielabels gevonden voor ${nf.format(s.buurt.lab)} panden. `)+
   (s.buurt.ev.mode==='pct'?`Elektrische auto's: scenario ${s.buurt.ev.pct}% van ${nf1.format(s.buurt.ev.apa)} auto per adres.`:s.buurt.ev.msr?`Elektrische auto's: ${nf1.format(s.buurt.ev.share*100)}% van de auto's, uit ${s.buurt.ev.msr} MSR's in SlimLaden.`:`Geen EV-data van SlimLaden voor deze buurt: landelijk gemiddelde gebruikt (7,8% van 0,95 auto per adres).`)+(s.buurt.geo?` Kaartlagen: ${nf.format(s.buurt.geo.n)} gebouwvormen uit 3DBAG`+(s.buurt.geo.bgt?', wegen en water uit de BGT':'')+(s.buurt.geo.plan?', bouwvlakken uit de bestemmingsplannen':'')+'.'+(s.buurt.geo.msg?' Let op: '+s.buurt.geo.msg+'.':''):''));showTab('lab')}
@@ -633,15 +633,25 @@ document.querySelector('.tabs').addEventListener('keydown',e=>{if(e.key==='Arrow
 $('#start-leeg').onclick=()=>{setState({v:2,n:10,trafo:400,strat:state.strat,nbkw:state.nbkw,objs:[]});showTab('lab')};
 $('#start-vb').onclick=()=>{setState(SAMPLE());showTab('lab')};$('#start-door').onclick=()=>showTab('lab');
 $('#imp-evm').onchange=e=>{$('#imp-evp-w').hidden=e.target.value!=='pct'};
+/* De kaart en het zoeken blijven binnen dit gebied, omdat alleen hiervoor buurtpakketten klaarstaan. null = heel Nederland. */
+const GEBIED={naam:'Amsterdam',gm:'0363',box:[[52.278,4.7287],[52.4311,5.1077]]};
 let map=null,bLayer=null,selLayer=null,mapT,lastBB='';
 function initMap(){
  if(map||!window.L){if(!window.L)$('#map-hint').textContent='De kaart kon niet laden. Zoeken op naam of buurtcode werkt wel.';else map.invalidateSize();return}
- map=L.map('map',{zoomSnap:.5}).setView([52.15,5.3],8);
+ map=L.map('map',{zoomSnap:.5});
+ if(GEBIED){const b=L.latLngBounds(GEBIED.box);map.fitBounds(b);map.setMaxBounds(b.pad(.25));map.options.maxBoundsViscosity=1;
+  const zm=()=>map.setMinZoom(map.getBoundsZoom(b)-.5);zm();map.on('resize',()=>{const v=map.getBoundsZoom(b);zm();if(map.getZoom()<v)map.fitBounds(b)})}
+ else map.setView([52.15,5.3],8);
  L.tileLayer('https://service.pdok.nl/brt/achtergrondkaart/wmts/v2_0/grijs/EPSG:3857/{z}/{x}/{y}.png',{maxZoom:19,minZoom:6,attribution:'Kaart: <a href="https://www.pdok.nl">Kadaster / PDOK</a> · Buurten: CBS'}).addTo(map);
  bLayer=L.geoJSON(null,{style:f=>({color:TRAFO[f.properties.buurtcode]?'#1f5eff':'#596372',weight:TRAFO[f.properties.buurtcode]?2:1.2,fillColor:'#f5b700',fillOpacity:.04}),
   onEachFeature:(f,l)=>{l.on('click',()=>{const p=f.properties;choose({code:p.buurtcode,naam:p.buurtnaam,gemeente:p.gemeentenaam,props:p},false,f)});
    l.on('mouseover',()=>l.setStyle({fillOpacity:.18}));l.on('mouseout',()=>l.setStyle({fillOpacity:.04}));l.bindTooltip(()=>esc(f.properties.buurtnaam),{sticky:true})}}).addTo(map);
- map.on('moveend',()=>{clearTimeout(mapT);mapT=setTimeout(loadBuurten,250)});setTimeout(()=>map.invalidateSize(),50)}
+ if(GEBIED)loadGebied();else map.on('moveend',()=>{clearTimeout(mapT);mapT=setTimeout(loadBuurten,250)});setTimeout(()=>map.invalidateSize(),50)}
+async function loadGebied(){
+ $('#map-hint').textContent='Buurtgrenzen laden…';
+ try{const j=await getJSON(`${CBS(2025)}?f=json&limit=1000&gemeentecode=GM${GEBIED.gm}`);bLayer.clearLayers();bLayer.addData(j.features||[]);
+  $('#map-hint').textContent=`${(j.features||[]).length} buurten in ${GEBIED.naam}. Klik op een buurt. Blauw omlijnd: met trafodata van Liander.`}
+ catch(e){$('#map-hint').innerHTML=`Buurtgrenzen laden lukt niet (${esc(e.message)}). <button type="button" class="btn">Opnieuw</button>`;$('#map-hint button').onclick=loadGebied}}
 async function loadBuurten(){
  if(map.getZoom()<13){bLayer.clearLayers();lastBB='';$('#map-hint').textContent='Zoom in tot de buurtgrenzen verschijnen en klik op een buurt. Blauw omlijnde buurten hebben trafodata van Liander.';return}
  const b=map.getBounds(),bb=[b.getWest(),b.getSouth(),b.getEast(),b.getNorth()].map(v=>v.toFixed(4)).join(',');if(bb===lastBB)return;lastBB=bb;
