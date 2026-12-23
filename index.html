@@ -99,6 +99,7 @@ table.tt{width:100%;border-collapse:collapse;font-size:15px;margin:8px 0}.tt th{
 @media(max-width:900px){.app{grid-template-columns:minmax(0,1fr)}.side{border-left:0;max-height:none}.stage{height:62vh}.charts,.who,.imp-in{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:600px){.tool{min-width:60px;font-size:12px}.cb{grid-template-columns:minmax(0,8em) minmax(0,1fr) 4.8em}.hint{font-size:13px}}
 @media(prefers-reduced-motion:reduce){.meter i{transition:none}}
+.bron{border-collapse:collapse;margin:8px 0;font-size:13px;width:100%;max-width:760px}.bron th,.bron td{text-align:left;padding:4px 10px 4px 0;border-bottom:1px solid var(--line,#d9dde3);vertical-align:top}
 </style>
 </head>
 <body>
@@ -209,7 +210,15 @@ table.tt{width:100%;border-collapse:collapse;font-size:15px;margin:8px 0}.tt th{
     <li>Rekenjaar 2024 per kwartier (35.040 kwartieren, 1 januari t/m 30 december), met dezelfde genormaliseerde profielen als SlimLaden (LIEV WP4): wonen, winkel, kantoor/zorg, onderwijs, logies, industrie, sport/bijeenkomst, zon en ElaadNL-laadprofielen. Het winkelprofiel is opnieuw genormaliseerd: het telde in de bron op tot 2,0.</li>
     <li>Temperatuur: KNMI De Bilt 2024, uurwaarden omgerekend naar lokale wintertijd en lineair geïnterpoleerd naar kwartieren.</li>
     <li>Startsituatie per buurt: CBS Kerncijfers wijken en buurten 2024 (via PDOK) voor elektriciteit, gas, stadsverwarming, aardgasvrije woningen, zonnestroom en auto's. Het verbruik per woning en de warmtevraag worden daarop geschaald. Gas naar warmte: 8,8 kWh per m³, 95% rendement, 37 m³ voor koken. Ontbreekt een cijfer, dan gelden de kentallen hieronder.</li>
-    <li>Basisverbruik per woning naar oppervlakte, type en bouwjaar, bijvoorbeeld 1.780 kWh voor een appartement van 75 m² en 2.320 kWh voor een rijwoning van 100 m². Dit is afgeleid uit het CBS-verbruik per postcode in Amsterdam (2023) en daarna geschaald op het gemiddelde van de buurt (CBS 2024); utiliteit per m²: winkel 180, kantoor/zorg 65, onderwijs 45, logies 110, sport 70, industrie 50 kWh. Kantoor en industrie volgen de gemeten kentallen van het CBS (2012). Voor industrie is dat groothandel zonder koeling, omdat het in de stad meestal om opslag en werkplaatsen gaat. Een productiebedrijf gebruikt per m² vaak veel meer.</li>
+    <li>Basisverbruik per woning naar oppervlakte, type en bouwjaar, bijvoorbeeld 1.780 kWh voor een appartement van 75 m² en 2.320 kWh voor een rijwoning van 100 m². Dit is afgeleid uit het CBS-verbruik per postcode in Amsterdam (2023) en daarna geschaald op het gemiddelde van de buurt (CBS 2024); zie de tabel voor andere gebouwen.
+      <table class="bron"><thead><tr><th>Gebouwfunctie</th><th>kWh/m² per jaar</th><th>Herkomst</th></tr></thead><tbody>
+      <tr><td>Kantoor en zorg</td><td>65</td><td>CBS 83374NED, gemeten in 2012</td></tr>
+      <tr><td>Industrie</td><td>50</td><td>CBS 83374NED, groothandel zonder koeling. Productiebedrijven gebruiken vaak veel meer</td></tr>
+      <tr><td>Horeca, bijeenkomst en sport</td><td>200 tot 75 m², 110 bij 300 m², 50 vanaf 1.000 m²</td><td>Afgeleid uit CBS-leveringen per postcode, 2022</td></tr>
+      <tr><td>Winkel</td><td>180</td><td>Aanname. De CBS-leveringen per postcode wijzen op ongeveer 130</td></tr>
+      <tr><td>Logies</td><td>110</td><td>Aanname. CBS 2012: 65 tot 114, oplopend met de grootte</td></tr>
+      <tr><td>Onderwijs</td><td>45</td><td>Aanname. CBS 2012: 21 tot 54, afhankelijk van het type school</td></tr>
+      </tbody></table></li>
     <li>Ruimteverwarming naar label: A+ 30, A 45, B 65, C 90, D 115, E/F/G 155 kWh warmte/m²/jaar (utiliteit ×0,75), verdeeld op graadkwartieren onder 15,5 °C met aanwezigheid. COP lucht/water ≈ 3,1 + 0,09·T, gecorrigeerd voor afgiftetemperatuur via het label; bodem-WP ≈ 4,3. Hybride: warmtepomp tot 60% van het ontwerpvermogen.</li>
     <li>Laden met losse sessies per laadpunt (thuis, werk, publiek) met vaste seed, zodat de gelijktijdigheid bij kleine aantallen klopt. De ElaadNL-opties schalen in plaats daarvan het gemiddelde landelijke profiel, net als SlimLaden. Bij grote aantallen komen beide uit op hetzelfde, bij kleine aantallen geeft het gemiddelde profiel een te lage piek.</li>
     <li>Dynamisch slim laden verdeelt de energie van elke sessie over de kwartieren met de laagste buurtbelasting binnen de verblijfsduur (valley filling). Netbewust laden begrenst het vermogen tussen 16 en 21 uur. Alle auto's hervatten daarna tegelijk op vol vermogen; de piek na 21 uur is een bewust getoond gevolg van dit beleid.</li>
