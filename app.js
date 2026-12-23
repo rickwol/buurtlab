@@ -153,7 +153,7 @@ const GEO=()=>state&&state.geo&&window.BuurtGeo?BuurtGeo:null,NMAX=()=>state&&st
 const byId=id=>state.objs.find(o=>o.id===id);
 const occ=(i,j)=>state.objs.find(o=>o.i===i&&o.j===j);
 let N=clamp(+state.n||8,4,state.geo?160:28);const TILE=12,pos=k=>(k-(N-1)/2)*TILE;
-function setState(s,push=true){state=s;N=clamp(+state.n||8,4,NMAX());sel=null;if(GEO())BuurtGeo.setN(N);syncControls();buildGround();rebuildAll();renderName();renderEditor();if(push)commit();recompute()}
+function setState(s,push=true){state=s;N=clamp(+state.n||8,4,NMAX());sel=null;selT=null;if(GEO())BuurtGeo.setN(N);syncControls();buildGround();rebuildAll();renderName();renderEditor();if(push)commit();recompute()}
 function renderName(){$('#bmap').hidden=!GEO();renderScen();const b=state.buurt;$('#bchip').textContent=b?b.naam+', '+b.gemeente:state.objs.length?'Eigen ontwerp':'';$('#bname').textContent=b?`${b.naam}, ${b.gemeente} (${b.code}). ${nf.format(b.vbo)} verblijfsobjecten uit de BAG, samengevoegd tot ${state.objs.length} blokken.`:'Ontwerp een buurt of importeer een bestaande, en zie de piekvraag op het net per kwartier.';
  const g=state.grid,gi=$('#grid-info');gi.hidden=!g;if(g)gi.textContent=`Liander: ${g[0]} trafo's binnen de buurtgrens · capaciteit ${nf.format(g[1])} kW · NBL-limiet ${nf.format(g[2])} kW · som gemeten pieken ${nf.format(g[3])} kW.`+(trafos().length?` In het model: ${trafos().length} trafo's die gebouwen in deze buurt voeden; sommige staan net buiten de grens.`:'')}
 function syncControls(){$('#trafo').value=state.trafo;$('#strat').value=state.strat||'ongestuurd';$('#nbkw').value=state.nbkw??4;$('#nb-wrap').hidden=state.strat!=='netbewust';$('#strat-note').textContent=SNOTE[state.strat||'ongestuurd']}
@@ -387,13 +387,21 @@ function buildKiosks(){if(!scene)return;teken();weg(kioskG);kioskG=new THREE.Gro
  for(const t of trafos()){const k=t.i+','+t.j,n=cnt[k]=(cnt[k]||0)+1,g=new THREE.Group(),m=new THREE.MeshStandardMaterial({color:tCol(t),roughness:.7,flatShading:true});
   box(g,2.6,3,2.1,m,0,1.5,0);box(g,2.9,.3,2.4,mats.dark,0,3.15,0);box(g,.8,1.9,.05,mats.dark,-.5,1.2,1.08);box(g,.14,5,.14,mats.dark,0,5.6,0);
   const dk=new THREE.Mesh(new THREE.CylinderGeometry(1.3,1.3,.35,24),m);dk.position.set(0,8.3,0);g.add(dk);const bolt=new THREE.Mesh(new THREE.ConeGeometry(.55,1.1,4),mats.acc);bolt.position.set(0,9.1,0);bolt.rotation.x=Math.PI;g.add(bolt);
-  g.position.set(pos(t.i)+4.1-(n-1)*2.9,0,pos(t.j)+4.1);g.userData.trafo=t.id;kioskG.add(g)}
+  g.position.set(pos(t.i)+4.1-(n-1)*2.9,0,pos(t.j)+4.1);g.userData.trafo=t.id;g.userData.mat=m;kioskG.add(g)}
  scene.add(kioskG)}
 function rebuildAll(){if(!world)return;for(const k in groups)weg(groups[k]);groups={};state.objs.forEach(build);if(GEO()){BuurtGeo.orphans(state,world);BuurtGeo.refreshOcc(state);BuurtGeo.drawOverlay()}buildKiosks();placeRing();tint();if(state.buurt)renderScen()}
-function tint(){if(!world||!window.THREE)return;teken(false);const hot=new THREE.Color('#de5129'),heatOn=cmode==='piek',tr=cmode==='trafo';let mx=1;if(heatOn&&R)for(const o of state.objs){const p=R.per[o.id];if(p&&!p.klant)mx=Math.max(mx,p.atPk)}
- for(const o of state.objs){const g=groups[o.id];if(!g)continue;const t=tr&&!(R&&R.per[o.id]&&R.per[o.id].klant)&&tById(o.msr);if(g.userData.plate){g.userData.plate.visible=tr;g.userData.plate.material.color.set(t?tCol(t):'#b0b6bf')}
-  if(!g.userData.wall)continue;const c=new THREE.Color(g.userData.base);
-  if(heatOn&&R&&R.per[o.id]&&!R.per[o.id].klant)c.lerp(hot,clamp(R.per[o.id].atPk/mx,0,1));if(t)c.lerp(new THREE.Color(tCol(t)),.55);g.userData.wall.color.copy(c)}}
+const GRIJS='#e6e7ea';
+function tint(){if(!world||!window.THREE)return;teken(false);const hot=new THREE.Color('#de5129'),foc=selT&&tById(selT),heatOn=!foc&&cmode==='piek',tr=!foc&&cmode==='trafo';let mx=1;
+ const eigen=o=>!!(R&&R.per[o.id]&&R.per[o.id].klant);
+ if(heatOn&&R)for(const o of state.objs){const p=R.per[o.id];if(p&&!p.klant)mx=Math.max(mx,p.atPk)}
+ for(const o of state.objs){const g=groups[o.id];if(!g)continue;const t=tr&&!eigen(o)&&tById(o.msr),in_=foc&&o.msr===foc.id&&!eigen(o);
+  if(g.userData.plate){g.userData.plate.visible=tr||in_;g.userData.plate.material.color.set(in_?tCol(foc):t?tCol(t):'#b0b6bf')}
+  if(!g.userData.wall)continue;
+  if(foc){g.userData.wall.color.set(in_?tCol(foc):GRIJS);continue} // één trafo gekozen: zijn gebouwen in kleur, de rest grijs
+  const c=new THREE.Color(g.userData.base);
+  if(heatOn&&R&&R.per[o.id]&&!R.per[o.id].klant)c.lerp(hot,clamp(R.per[o.id].atPk/mx,0,1));if(t)c.lerp(new THREE.Color(tCol(t)),.55);g.userData.wall.color.copy(c)}
+ if(kioskG)for(const k of kioskG.children){const t=tById(k.userData.trafo);if(t&&k.userData.mat)k.userData.mat.color.set(foc&&t!==foc?'#b9bdc4':tCol(t))}
+ document.querySelectorAll('#trafo-rows tr[data-t]').forEach(x=>x.classList.toggle('gekozen',!!foc&&x.dataset.t===foc.id))}
 function placeRing(){if(!ring)return;teken(false);const o=sel&&byId(sel);ring.visible=!!o;if(o)ring.position.set(pos(o.i),.35,pos(o.j))}
 
 /* ---------- UI ---------- */
@@ -406,8 +414,8 @@ function add(type,i,j){const id=nextId(),cnt=state.objs.filter(o=>o.type===type)
  const o=Object.assign({id,type,i,j,name:TYPES[type].l+' '+cnt},TYPES[type].d);if(GEO())o.plan=cellOK(i,j);const nt=nearestT(i,j);if(nt)o.msr=nt.id;state.objs.push(o);build(o);tint();commit();select(id);recompute()}
 function nearestT(i,j){let b=null,bd=1e9;for(const t of trafos()){const d=(t.i-i)**2+(t.j-j)**2;if(d<bd){bd=d;b=t}}return b}
 const toEditor=()=>{const sd=$('.side');if(innerWidth<=900)sd.scrollIntoView({block:'start'});else sd.scrollTo({top:Math.max(0,$('#editor').offsetTop-sd.offsetTop-12),behavior:'smooth'})};
-function selectT(id){sel=null;selT=id;placeRing();renderEditor();toEditor()}
-function select(id){sel=id;selT=null;placeRing();renderEditor();if(id)toEditor()}
+function selectT(id){sel=null;selT=id;placeRing();tint();renderEditor();toEditor()}
+function select(id){const had=selT;sel=id;selT=null;if(had)tint();placeRing();renderEditor();if(id)toEditor()}
 const FIELDS={
  name:{l:'Naam',t:'text'},aantal:{l:'Aantal woningen',t:'num',min:1,max:2000},ekwh:{l:'Basisverbruik per woning (kWh/jaar, zonder laden en warmte)',t:'num',min:100,max:20000},m2:{l:o=>TYPES[o.type].cat==='w'?'m² per woning':'Vloeroppervlak (m²)',t:'num',min:20,max:200000},
  func:{l:'Functie (profiel)',t:'sel',o:o=>FUNCS[o.type]},label:{l:'Energielabel / isolatie',t:'sel',o:LABELS},verw:{l:'Verwarming',t:'sel',o:VERW},pv:{l:'Zonnepanelen (kWp totaal)',t:'num',min:0,max:20000},
@@ -428,11 +436,12 @@ function renderEditor(onlyStats){
    <label class="fld"><span>Capaciteit (kW)</span><input id="tf-cap" type="number" min="0" max="5000" value="${c}"></label>
    <dl class="mini"><dt>Aangesloten objecten</dt><dd>${r?r.no:0}</dd><dt>Woningen</dt><dd>${r?nf.format(r.nw):0}</dd><dt>Piek model</dt><dd>${r?nf.format(r.pk)+' kW':'–'}</dd>${r&&r.pk?`<dt>Moment</dt><dd>${when(r.pki)}</dd>`:''}${r&&r.ex?`<dt>Piek teruglevering</dt><dd>${nf.format(r.ex)} kW</dd>`:''}${c?`<dt>Belasting</dt><dd>${r?nf.format(r.mx/c*100)+'%'+(r.ex>r.pk?' (teruglevering)':''):'0%'}</dd>`:''}${tt.nbl?`<dt>NBL-limiet</dt><dd>${nf.format(tt.nbl)} kW</dd>`:''}${tt.pk?`<dt>Gemeten piek (Liander)</dt><dd>${nf.format(tt.pk)} kW</dd>`:''}</dl>
    ${r?`<p class="lab" style="margin-top:14px">Belasting per week</p><div class="acts" style="align-items:center;gap:6px;margin:4px 0"><button class="btn" id="tw-prev" aria-label="Vorige week">◀</button><span id="tw-lab" style="flex:1;text-align:center;font-size:14px"></span><button class="btn" id="tw-next" aria-label="Volgende week">▶</button><button class="btn" id="tw-pk">Piekweek</button></div><div class="fig" id="f-tweek" style="min-height:230px"><svg role="img" aria-label="Belasting van deze trafo over een week"></svg></div><p class="note">Gestapeld: basis, warmte, laden en batterij; onder de nul zon-PV. Zwarte lijn: netto belasting van deze trafo.</p>`:''}
-   <p class="note">Klik op een gebouw en kies bij "Trafo" een andere trafo om de toewijzing te wijzigen.</p><div class="acts"><button class="btn warn" id="tf-del">Trafo verwijderen</button></div>`;
+   <p class="note">Klik op een gebouw en kies bij "Trafo" een andere trafo om de toewijzing te wijzigen.</p><div class="acts"><button class="btn" id="tf-los">Selectie opheffen</button><button class="btn warn" id="tf-del">Trafo verwijderen</button></div>`;
   if(r){const mv=d=>{tWeek[tt.id]=clamp((tWeek[tt.id]||0)+d*7*QD,0,Q-7*QD);drawTWeek(tt,r)};$('#tw-prev').onclick=()=>mv(-1);$('#tw-next').onclick=()=>mv(1);$('#tw-pk').onclick=()=>{tWeek[tt.id]=null;drawTWeek(tt,r)};requestAnimationFrame(()=>drawTWeek(tt,r))}
   $('#tf-name').onchange=e=>{tt.name=e.target.value.slice(0,60);commit();renderTrafos()};
   $('#tf-cap').onchange=e=>{const v=parseFloat(e.target.value);if(v>=0){tt.cap=v;commit();recompute()}};
-  $('#tf-del').onclick=()=>{state.trafos=trafos().filter(t=>t!==tt);for(const x of state.objs)if(x.msr===tt.id)x.msr=(nearestT(x.i,x.j)||{}).id;selT=null;buildKiosks();commit();renderEditor();recompute()};return}
+  $('#tf-los').onclick=()=>select(null);
+  $('#tf-del').onclick=()=>{state.trafos=trafos().filter(t=>t!==tt);for(const x of state.objs)if(x.msr===tt.id)x.msr=(nearestT(x.i,x.j)||{}).id;selT=null;buildKiosks();tint();commit();renderEditor();recompute()};return}
  if(!o){ed.innerHTML=`<h2>Ontwerpen</h2><p>Kies een type in de bouwbalk en klik op een leeg kavel. Klik op een gebouw om omvang, functie, isolatie, verwarming, zonnepanelen en laadpunten aan te passen.</p><p class="note">Of importeer een bestaande buurt uit de BAG en ontwerp daarop verder: vervang de cv-ketels, voeg laadpleinen toe of zet er een batterij bij.</p>`;return}
  const p=R&&objStat(o),stats=p?`<dl class="mini" id="ostats"><dt>Jaarafname</dt><dd>${nf1.format(p.yr/1000)} MWh</dd><dt>Eigen piek</dt><dd>${nf.format(p.pk)} kW</dd><dt>Op buurtpiek</dt><dd>${nf.format(p.atPk)} kW</dd><dt>${o.type==='batterij'?'Ontladen':'Teruglevering'}</dt><dd>${nf1.format(p.ex/1000)} MWh</dd></dl>`:'';
  if(onlyStats&&$('#ostats')){$('#ostats').outerHTML=stats;return}
@@ -457,7 +466,7 @@ function del(){if(!sel)return;const dd=byId(sel);if(GEO()&&dd&&dd.pids&&dd.pids.
 $('#bar').addEventListener('click',e=>{const b=e.target.closest('.tool');if(b)setTool(b.dataset.t)});
 $('#contrib').addEventListener('click',e=>{const r=e.target.closest('.cb');if(r){select(+r.dataset.id);window.scrollTo({top:0,behavior:'smooth'})}});
 $('#contrib').addEventListener('keydown',e=>{if(e.key==='Enter'){const r=e.target.closest('.cb');if(r)select(+r.dataset.id)}});
-function setCmode(m){cmode=cmode===m?'normaal':m;$('#heatmap').setAttribute('aria-pressed',cmode==='piek');$('#tmap').setAttribute('aria-pressed',cmode==='trafo');tint()}
+function setCmode(m){cmode=cmode===m&&!selT?'normaal':m;if(selT){selT=null;renderEditor()}$('#heatmap').setAttribute('aria-pressed',cmode==='piek');$('#tmap').setAttribute('aria-pressed',cmode==='trafo');tint()}
 $('#heatmap').onclick=()=>setCmode('piek');
 /* ---------- buurtscenario: EV-aandeel, verwarming en zon-PV voor de hele buurt ---------- */
 const KWP_M2=.2,LORD=['A+','A','B','C','D','EFG'];
@@ -506,9 +515,9 @@ function renderTrafos(){const sec=$('#trafos'),T=trafos();$('#tmap').hidden=!T.l
  const rows=[...R.TR].sort((a,b)=>(b.t.cap?b.mx/b.t.cap:0)-(a.t.cap?a.mx/a.t.cap:0));
  $('#trafo-rows').innerHTML=rows.map(r=>{const c=+r.t.cap||0,l=c?r.mx/c*100:0,col=r.t.id?tCol(r.t):'#b0b6bf';return`<tr data-t="${esc(r.t.id)}"><td><span class="sw" style="background:${col}"></span>${esc(r.t.name)}</td><td>${r.no} / ${nf.format(r.nw)}</td><td>${nf.format(r.pk)}</td><td>${nf.format(r.ex)}</td><td>${c?nf.format(c):'–'}</td><td>${r.t.pk?nf.format(r.t.pk):'–'}</td><td><span class="lb"><i style="width:${Math.min(100,l)}%;background:${l>100?'var(--bad)':l>80?'var(--accent)':'var(--blue)'}"></i></span>${c?nf.format(l)+'%':''}</td></tr>`}).join('');
  if(R.klanten.n)$('#trafo-rows').insertAdjacentHTML('beforeend',`<tr style="cursor:default"><td><span class="sw" style="background:#b0b6bf"></span>Eigen klanttrafo's (tellen niet mee)</td><td>${nf.format(R.klanten.n)} / 0</td><td>${nf.format(R.klanten.pk)}</td><td>–</td><td>–</td><td>–</td><td></td></tr>`);
- $('#kgrens').value=KGRENS();
+ $('#kgrens').value=KGRENS();if(selT)$('#trafo-rows').querySelectorAll('tr[data-t]').forEach(x=>x.classList.toggle('gekozen',x.dataset.t===selT));
  const ov=rows.filter(r=>r.t.cap&&r.mx>r.t.cap),over=ov.length,oa=ov.filter(r=>r.pk>r.t.cap).length,ot=ov.filter(r=>r.ex>r.t.cap).length;$('#trafo-sub').textContent=over?`${over} van de ${T.length} trafo's worden in het model overbelast: ${oa} door afname, ${ot} door teruglevering.`:`Alle ${T.length} trafo's blijven in het model binnen hun capaciteit.`}
-$('#trafo-rows').addEventListener('click',e=>{const r=e.target.closest('tr');if(r&&r.dataset.t){selectT(r.dataset.t);window.scrollTo({top:0,behavior:'smooth'})}});
+$('#trafo-rows').addEventListener('click',e=>{const r=e.target.closest('tr');if(r&&r.dataset.t){if(selT===r.dataset.t){select(null);return}selectT(r.dataset.t);window.scrollTo({top:0,behavior:'smooth'})}});
 $('#kgrens').addEventListener('change',e=>{const v=parseFloat(e.target.value);if(v>=0){state.kgrens=v;commit();recompute()}});
 $('#trafo').addEventListener('input',e=>{const v=parseFloat(e.target.value);if(v>0){state.trafo=v;schedule()}});$('#trafo').addEventListener('change',commit);
 $('#strat').addEventListener('change',e=>{state.strat=e.target.value;syncControls();commit();recompute()});
@@ -518,7 +527,7 @@ $('#undo').onclick=undo;
 $('#reset').onclick=()=>setState(SAMPLE());
 $('#clear').onclick=()=>setState({v:2,n:8,trafo:400,strat:state.strat,nbkw:state.nbkw,objs:[]});
 document.addEventListener('keydown',e=>{const inField=/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName);
- if(e.key==='Escape'){moving=false;setTool(null)}
+ if(e.key==='Escape'){moving=false;setTool(null);if(selT)select(null)}
  else if((e.ctrlKey||e.metaKey)&&e.key==='z'&&!inField){e.preventDefault();undo()}
  else if((e.key==='Delete'||e.key==='Backspace')&&!inField&&sel){e.preventDefault();del()}});
 $('#jdet').addEventListener('toggle',()=>{if($('#jdet').open)$('#json').value=JSON.stringify(state)});

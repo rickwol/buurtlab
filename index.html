@@ -94,7 +94,7 @@ textarea{width:100%;min-height:140px;font:13px/1.4 ui-monospace,monospace;paddin
 @media(max-width:900px){.kies{grid-template-columns:minmax(0,1fr)}.mapwrap{height:56vh}.kpanel{border-left:0;max-height:none}}
 .trf{padding-bottom:0}.trf h2{font-size:clamp(22px,2.4vw,28px);margin-bottom:6px}.scroll{overflow-x:auto}
 table.tt{width:100%;border-collapse:collapse;font-size:15px;margin:8px 0}.tt th{text-align:left;font-size:13px;color:var(--mute);font-weight:500;padding:8px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
-.tt td{padding:8px 10px;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums;white-space:nowrap}.tt td:not(:first-child),.tt th:not(:first-child){text-align:right}.tt tbody tr{cursor:pointer}.tt tbody tr:hover{background:var(--soft)}
+.tt td{padding:8px 10px;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums;white-space:nowrap}.tt td:not(:first-child),.tt th:not(:first-child){text-align:right}.tt tbody tr{cursor:pointer}.tt tbody tr:hover,.tt tbody tr.gekozen{background:var(--soft)}.tt tr.gekozen td:first-child{font-weight:600}
 .sw{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:8px;vertical-align:-1px}.lb{display:inline-block;width:80px;height:10px;background:var(--soft);border-radius:5px;overflow:hidden;margin-right:8px;vertical-align:0}.lb i{display:block;height:100%}
 @media(max-width:900px){.app{grid-template-columns:minmax(0,1fr)}.side{border-left:0;max-height:none}.stage{height:62vh}.charts,.who,.imp-in{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:600px){.tool{min-width:60px;font-size:12px}.cb{grid-template-columns:minmax(0,8em) minmax(0,1fr) 4.8em}.hint{font-size:13px}}
@@ -198,7 +198,7 @@ table.tt{width:100%;border-collapse:collapse;font-size:15px;margin:8px 0}.tt th{
   <h2>Belasting per trafo</h2><p class="note" id="trafo-sub"></p>
   <label class="fld" style="max-width:420px"><span>Grote gebouwen krijgen een eigen klanttrafo vanaf (kW, 0 = nooit)</span><input id="kgrens" type="number" min="0" max="10000" step="10"></label>
   <div class="scroll"><table class="tt"><thead><tr><th>Trafo</th><th>Objecten / woningen</th><th>Afname (kW)</th><th>Terug (kW)</th><th>Capaciteit (kW)</th><th>Gemeten (kW)</th><th>Belasting</th></tr></thead><tbody id="trafo-rows"></tbody></table></div>
-  <p class="note">Toewijzing van gebouwen aan trafo's volgens de adrespunten per MSR uit SlimLaden; capaciteit, NBL en gemeten piek van het dichtstbijzijnde Liander-station (binnen 200 m). Klik op een trafo om hem aan te passen.</p>
+  <p class="note">Toewijzing van gebouwen aan trafo's volgens de adrespunten per MSR uit SlimLaden; capaciteit, NBL en gemeten piek van het dichtstbijzijnde Liander-station (binnen 200 m). Klik op een trafo om zijn gebouwen in 3D te kleuren en hem aan te passen. Nog een keer klikken of Esc heft de selectie op.</p>
 </section>
 <section class="band who">
   <div><h2>Wie bepaalt de piek?</h2><p class="note" id="who-sub"></p><div id="contrib"></div></div>
