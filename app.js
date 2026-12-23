@@ -72,18 +72,22 @@ const SNOTE={ongestuurd:'Elke sessie laadt direct op vol vermogen vanaf aankomst
 const ECOL={e_normaal:'ev_normaal',e_netbewust:'ev_netbewust',e_pooling:'ev_pooling',e_v2g:'ev_v2g'};
 
 /* ---------- simulation ---------- */
-function nonEV(o){
- const ty=TYPES[o.type],base=new Float32Array(Q),heat=new Float32Array(Q),pv=new Float32Array(Q);
- if(ty.cat==='l'||ty.cat==='b')return{base,heat,pv};
- let shA=0,dhwA=0,hs=S.heat,hmax=SHMAX.woon,prof,ann;
- if(ty.cat==='w'){ann=(+o.ekwh||ty.kwh)*o.aantal;prof=P.woon;shA=SPEC[o.label]*(o.wf||1)*o.m2*o.aantal;dhwA=ty.dhw*o.aantal}
- else{const f=o.func||ty.d.func;ann=KWHM2[f]*o.m2;prof=P[f];shA=SPEC[o.label]*.75*o.m2;hs=S['h_'+f];hmax=SHMAX[f]}
- const k=ann/8760;for(let q=0;q<Q;q++)base[q]=k*prof[q];
- if(shA+dhwA>0){const lf=LF[o.label],v=o.verw,cap=.6*shA*hmax,T=P.temp;
-  for(let q=0;q<Q;q++){const qh=shA*hs[q],w=dhwA*S.dhw[q],ca=clamp((3.1+.09*T[q])*lf,1.5,5.2);
-   const e=v==='elektrisch'?qh+w:v==='wp_lucht'?qh/ca+w/2.6:v==='wp_bodem'?qh/(4.3*lf)+w/3:v==='hybride'?Math.min(qh,cap)/ca:0;heat[q]=e/DT}}
- if(o.pv>0){const k2=o.pv*900/8760;for(let q=0;q<Q;q++)pv[q]=k2*P.zon[q]}
- return{base,heat,pv}}
+/* Rekenkern: elk gebouw is een som van coëfficiënt × eenheidsreeks. De eenheidsreeksen (profiel, of verwarming × label × rooster)
+   worden één keer berekend; per trafo tellen we alleen coëfficiënten op. Pieken per gebouw volgen later (objStat). */
+const UNIT={};
+function unit(k){if(UNIT[k])return UNIT[k];const[t,a,l,f]=k.split('|');if(t==='b')return UNIT[k]=P[a];if(t==='p')return UNIT[k]=P.zon;
+ const u=new Float32Array(Q),T=P.temp,lf=LF[l];
+ if(t==='h'){const hs=f==='woon'?S.heat:S['h_'+f],cap=.6*SHMAX[f];
+  for(let q=0;q<Q;q++){const qh=hs[q],ca=clamp((3.1+.09*T[q])*lf,1.5,5.2);u[q]=(a==='elektrisch'?qh:a==='wp_lucht'?qh/ca:a==='wp_bodem'?qh/(4.3*lf):a==='hybride'?Math.min(qh,cap)/ca:0)/DT}}
+ else{const d=a==='elektrisch'?1:a==='wp_lucht'?1/2.6:a==='wp_bodem'?1/(3):0;for(let q=0;q<Q;q++)u[q]=S.dhw[q]*d/DT}
+ return UNIT[k]=u}
+// termen van één gebouw: [soort b|h|p, eenheidsreeks, coëfficiënt]
+function termen(o){const ty=TYPES[o.type],t=[];if(ty.cat==='l'||ty.cat==='b')return t;let f='woon',ann,shA,dhwA=0;
+ if(ty.cat==='w'){ann=(+o.ekwh||ty.kwh)*o.aantal;shA=SPEC[o.label]*(o.wf||1)*o.m2*o.aantal;dhwA=ty.dhw*o.aantal}
+ else{f=o.func||ty.d.func;ann=KWHM2[f]*o.m2;shA=SPEC[o.label]*.75*o.m2}
+ t.push(['b','b|'+f,ann/8760]);
+ if(o.verw!=='gas'&&o.verw!=='warmtenet'){if(shA>0)t.push(['h','h|'+o.verw+'|'+o.label+'|'+f,shA]);if(dhwA>0&&o.verw!=='hybride')t.push(['h','d|'+o.verw+'|',dhwA])}
+ if(o.pv>0)t.push(['p','p',o.pv*900/8760]);return t}
 const pattern=o=>{const c=TYPES[o.type].cat;return c==='w'?'thuis':o.type==='winkel'?'publiek':c==='u'?'werk':o.gebruik};
 function sessions(o,idx){
  const out=[],n=o.lp|0,kw=+o.lpkw,kwhY=+o.evkwh,pat=pattern(o);if(!n||!kwhY||!kw)return out;
@@ -95,9 +99,17 @@ function sessions(o,idx){
    for(const [a,dp,e0] of s){let aq=Math.max(d*QD+Math.round(a*4),busy);const dq=Math.min(Q,d*QD+Math.round(dp*4));if(aq>=dq)continue;
     const e=Math.min(e0*(.5+r()),kw*(dq-aq)*DT);out.push([aq,dq,e,kw,idx]);busy=dq}}}
  return out}
+// sessies per gebouw onthouden zolang de laadgegevens gelijk blijven
+let SES=new Map(),SES2=null;
+const sesKey=o=>[o.id,o.type,o.lp,o.lpkw,o.evkwh,o.gebruik].join('|');
+function sessies(o){const k=sesKey(o);let v=SES.get(k);if(!v){v=sessions(o,0);SES.set(k,v)}if(SES2)SES2.set(k,v);return v}
 function chargeDirect(s,arr,capFn){let[aq,dq,e,kw]=s;for(let q=aq;q<dq&&e>1e-9;q++){const p=capFn?capFn(q,kw):kw,add=Math.min(e,p*DT);arr[q]+=add/DT;e-=add}}
-function chargeValley(s,arr,L){const[aq,dq,e0,kw]=s;let e=e0;const sl=[];for(let q=aq;q<dq;q++)sl.push(q);sl.sort((a,b)=>L[a]-L[b]);
- for(const q of sl){if(e<=1e-9)break;const add=Math.min(e,kw*DT);arr[q]+=add/DT;L[q]+=add/DT;e-=add}}
+// valley filling: neem steeds het kwartier met de laagste buurtbelasting (bij gelijke stand het vroegste). Een sessie heeft
+// maar enkele kwartieren nodig, dus telkens het minimum zoeken is sneller dan alles sorteren
+const gebruikt=new Uint8Array(400);
+function chargeValley(s,put,L){const[aq,dq,e0,kw]=s,n=dq-aq;let e=e0;gebruikt.fill(0,0,n);
+ for(let k=0;k<n&&e>1e-9;k++){let b=-1,m=Infinity;for(let i=0;i<n;i++)if(!gebruikt[i]&&L[aq+i]<m){m=L[aq+i];b=i}if(b<0)break;
+  gebruikt[b]=1;const add=Math.min(e,kw*DT);put(aq+b,add/DT);L[aq+b]+=add/DT;e-=add}}
 function battery(b,L){
  const kwh=Math.max(1,+b.kwh),pmax=Math.max(0,+b.kw),smin=kwh*.1,smax=kwh*.9,E=.96,out=new Float32Array(Q);
  const doel=+b.doel>0?+b.doel:(state.trafo||400)*.9,chg=doel*.8;let soc=kwh*.5;
@@ -140,37 +152,58 @@ function renderName(){$('#bmap').hidden=!GEO();renderScen();const b=state.buurt;
 function syncControls(){$('#trafo').value=state.trafo;$('#strat').value=state.strat||'ongestuurd';$('#nbkw').value=state.nbkw??4;$('#nb-wrap').hidden=state.strat!=='netbewust';$('#strat-note').textContent=SNOTE[state.strat||'ongestuurd']}
 
 /* ---------- results ---------- */
+const nbCap=()=>{const nb=+state.nbkw||0;return(q,kw)=>{const h=(q%QD)>>2;return h>=16&&h<21?Math.min(kw,nb):kw}};
+let somT;
 function recompute(){
- if(!P)return;
- const T={base:new Float32Array(Q),heat:new Float32Array(Q),ev:new Float32Array(Q),pv:new Float32Array(Q),bat:new Float32Array(Q)};
- // geheugenzuinig: per object geen jaarreeksen bewaren (bij 400+ objecten scheelde dat honderden MB's)
- const objs=state.objs,L0=new Float32Array(Q);
- for(const o of objs){const p=nonEV(o);for(let q=0;q<Q;q++){T.base[q]+=p.base[q];T.heat[q]+=p.heat[q];T.pv[q]+=p.pv[q]}}
- for(let q=0;q<Q;q++)L0[q]=T.base[q]+T.heat[q]-T.pv[q];
- const ss=[];objs.forEach((o,k)=>{if(o.lp>0)for(const s of sessions(o,k))ss.push(s)});ss.sort((a,b)=>a[0]-b[0]);
- const evRef=new Float32Array(Q);for(const s of ss)chargeDirect(s,evRef);
- const st=state.strat||'ongestuurd',prof=ECOL[st]?P[ECOL[st]]:null,evObj=objs.map(o=>o.lp>0&&!prof?new Float32Array(Q):null);
- if(prof){objs.forEach(o=>{if(!(o.lp>0))return;const kk=o.lp*o.evkwh/8760;for(let q=0;q<Q;q++)T.ev[q]+=kk*prof[q]})}
- else{if(st==='dynamisch'){const L=L0.slice();for(const s of ss)chargeValley(s,evObj[s[4]],L)}
-  else{const nb=+state.nbkw||0,cap=st==='netbewust'?(q,kw)=>{const h=(q%QD)>>2;return h>=16&&h<21?Math.min(kw,nb):kw}:null;for(const s of ss)chargeDirect(s,evObj[s[4]],cap)}
-  for(const a of evObj)if(a)for(let q=0;q<Q;q++)T.ev[q]+=a[q]}
- const L=new Float32Array(Q);for(let q=0;q<Q;q++)L[q]=L0[q]+T.ev[q];
- const batObj=objs.map(o=>o.type==='batterij'?battery(o,L):null);
- for(const a of batObj)if(a)for(let q=0;q<Q;q++)T.bat[q]+=a[q];
- let pk=0,pki=0,mn=0,yr=0,refPk=0;const ref=new Float32Array(Q);
+ if(!P)return;clearTimeout(somT);
+ const F=()=>new Float32Array(Q),T={base:F(),heat:F(),ev:F(),pv:F(),bat:F()},objs=state.objs,hasT=trafos().length>0;
+ const mkG=t=>({t,b:F(),h:F(),p:F(),e:F(),bt:F(),c:new Map(),no:0,nw:0}),G={},un=mkG({id:'',name:'Niet toegewezen',cap:0});if(hasT)for(const t of trafos())G[t.id]=mkG(t);
+ const grp=o=>G[o.msr]||un,all=[...Object.values(G),un],st=state.strat||'ongestuurd',prof=ECOL[st]?P[ECOL[st]]:null,capFn=st==='netbewust'?nbCap():null;
+ // 1. basis, warmte en zon: coëfficiënten per trafo optellen, dan pas de reeksen
+ for(const o of objs){const g=grp(o);g.no++;if(TYPES[o.type].cat==='w')g.nw+=o.aantal;for(const[k,u,c]of termen(o)){const x=g.c.get(u);if(x)x[1]+=c;else g.c.set(u,[k,c])}}
+ for(const g of all)for(const[u,[k,c]]of g.c){const a=g[k],v=unit(u);for(let q=0;q<Q;q++)a[q]+=c*v[q]}
+ for(const g of all){if(!g.no)continue;const{b,h,p}=g;for(let q=0;q<Q;q++){T.base[q]+=b[q];T.heat[q]+=h[q];T.pv[q]+=p[q]}}
+ const L0=F();for(let q=0;q<Q;q++)L0[q]=T.base[q]+T.heat[q]-T.pv[q];
+ // 2. laden
+ SES2=new Map();const evo=objs.filter(o=>o.lp>0),evRef=F(),dyn=st==='dynamisch'?new Map():null;for(const o of evo)for(const s of sessies(o))chargeDirect(s,evRef);SES=SES2;SES2=null;
+ if(prof){for(const g of all)g.k=0;for(const o of evo)grp(o).k+=o.lp*o.evkwh/8760;for(const g of all)if(g.k)for(let q=0;q<Q;q++)g.e[q]=g.k*prof[q]}
+ else if(dyn){const ss=[];for(const o of evo){dyn.set(o.id,[]);for(const s of sessies(o))ss.push([s,o])}ss.sort((a,b)=>a[0][0]-b[0][0]);const L=L0.slice();
+  for(const[s,o]of ss){const e=grp(o).e,d=dyn.get(o.id);chargeValley(s,(q,p)=>{e[q]+=p;d.push(q,p)},L)}}
+ else for(const o of evo){const e=grp(o).e;for(const s of sessies(o))chargeDirect(s,e,capFn)}
+ for(const g of all)if(g.no)for(let q=0;q<Q;q++)T.ev[q]+=g.e[q];
+ const L=F();for(let q=0;q<Q;q++)L[q]=L0[q]+T.ev[q];
+ // 3. batterijen
+ const bat=new Map();for(const o of objs)if(o.type==='batterij'){const a=battery(o,L),g=grp(o);bat.set(o.id,a);for(let q=0;q<Q;q++){g.bt[q]+=a[q];T.bat[q]+=a[q]}}
+ // 4. kengetallen
+ let pk=0,pki=0,mn=0,yr=0,refPk=0;const ref=F();
  for(let q=0;q<Q;q++){const v=L[q];if(v>pk){pk=v;pki=q}if(v<mn)mn=v;if(v>0)yr+=v*DT;ref[q]=L0[q]+evRef[q];if(ref[q]>refPk)refPk=ref[q]}
- const sorted=L.slice().sort().reverse(),sref=ref.slice().sort().reverse(),tr=state.trafo||400;let above=0;let aboveT=0;for(const v of L){if(v>tr)above++;else if(-v>tr)aboveT++}
- const pd=Math.floor(pki/QD),TR=[],per={};let sumPk=0;
- const mkG=t=>({t,s:new Float32Array(Q),b:new Float32Array(Q),h:new Float32Array(Q),e:new Float32Array(Q),p:new Float32Array(Q),bt:new Float32Array(Q),no:0,nw:0}),groups_={},un=mkG({id:'',name:'Niet toegewezen',cap:0}),hasT=trafos().length>0;if(hasT)for(const t of trafos())groups_[t.id]=mkG(t);
- objs.forEach((o,k)=>{const p=nonEV(o),e=evObj[k],b=batObj[k],kk=prof&&o.lp>0?o.lp*o.evkwh/8760:0,g=hasT?(groups_[o.msr]||un):null;let opk=0,oyr=0,oex=0;
-  if(g){g.no++;if(TYPES[o.type].cat==='w')g.nw+=o.aantal}
-  for(let q=0;q<Q;q++){const ev=e?e[q]:kk?kk*prof[q]:0,bv=b?b[q]:0,v=p.base[q]+p.heat[q]-p.pv[q]+ev+bv;if(v>opk)opk=v;if(v>0)oyr+=v*DT;else oex-=v*DT;
-   if(g){g.s[q]+=v;g.b[q]+=p.base[q];g.h[q]+=p.heat[q];g.e[q]+=ev;g.p[q]+=p.pv[q];g.bt[q]+=bv}}
-  const v=p.base[pki]+p.heat[pki]-p.pv[pki]+(e?e[pki]:kk?kk*prof[pki]:0)+(b?b[pki]:0);per[o.id]={pk:opk,yr:oyr,ex:oex,atPk:v};sumPk+=opk});
- if(hasT){
-  for(const g of [...Object.values(groups_),un]){if(!g.no&&g!==un&&false)continue;if(g===un&&!g.no)continue;let p=0,pi=0,ab=0,ex=0;const c=+g.t.cap||0;for(let q=0;q<Q;q++){const v=g.s[q];if(v>p){p=v;pi=q}if(-v>ex)ex=-v;if(c&&Math.abs(v)>c)ab++}TR.push({t:g.t,pk:p,ex,mx:Math.max(p,ex),pki:pi,above:ab,no:g.no,nw:g.nw,D:{base:g.b,heat:g.h,ev:g.e,pv:g.p,bat:g.bt,net:g.s}})}}
- R={...T,TR,net:L,ref,pk,pki,exp:-mn,yr,sorted,sref,per,sumPk,above,aboveT,trafo:tr,refPk,wStart:clamp((pd-3)*QD,0,Q-7*QD)};
- renderKpi();drawWeek();drawLdc();renderWho();renderTrafos();tint();if(sel)renderEditor(true);else if(selT)renderEditor()}
+ const sorted=L.slice().sort().reverse(),sref=ref.slice().sort().reverse(),tr=state.trafo||400;let above=0,aboveT=0;for(const v of L){if(v>tr)above++;else if(-v>tr)aboveT++}
+ const pd=Math.floor(pki/QD),TR=[],per={},ctx={st,prof,capFn,dyn,bat,nb:+state.nbkw||0};
+ for(const o of objs)per[o.id]={atPk:objAt(o,pki,ctx)};
+ if(hasT)for(const g of all){if(g===un&&!g.no)continue;const n=F(),{b,h,e,p,bt}=g;let m=0,pi=0,ab=0,ex=0;const c=+g.t.cap||0;
+  for(let q=0;q<Q;q++){const v=b[q]+h[q]-p[q]+e[q]+bt[q];n[q]=v;if(v>m){m=v;pi=q}if(-v>ex)ex=-v;if(c&&Math.abs(v)>c)ab++}
+  TR.push({t:g.t,pk:m,ex,mx:Math.max(m,ex),pki:pi,above:ab,no:g.no,nw:g.nw,D:{base:b,heat:h,ev:e,pv:p,bat:bt,net:n}})}
+ R={...T,TR,net:L,ref,pk,pki,exp:-mn,yr,sorted,sref,per,ctx,sumPk:null,above,aboveT,trafo:tr,refPk,wStart:clamp((pd-3)*QD,0,Q-7*QD)};
+ renderKpi();drawWeek();drawLdc();renderWho();renderTrafos();tint();if(sel)renderEditor(true);else if(selT)renderEditor();
+ somT=setTimeout(()=>vulSom(R,0,0),60)}
+// netto vermogen van één gebouw op kwartier i
+function objAt(o,i,c){let v=0;for(const[k,u,f]of termen(o))v+=(k==='p'?-f:f)*unit(u)[i];
+ if(o.lp>0){if(c.prof)v+=o.lp*o.evkwh/8760*c.prof[i];else if(c.dyn){const d=c.dyn.get(o.id);for(let k=0;k<d.length;k+=2)if(d[k]===i)v+=d[k+1]}
+  else for(const[aq,dq,e0,kw]of sessies(o)){if(i<aq||i>=dq)continue;let e=e0;for(let q=aq;q<=i&&e>1e-9;q++){const a=Math.min(e,(c.capFn?c.capFn(q,kw):kw)*DT);if(q===i)v+=a/DT;e-=a}}}
+ const b=c.bat.get(o.id);return b?v+b[i]:v}
+// eigen piek, afname en teruglevering van één gebouw; pas berekend als ze nodig zijn en onthouden tot het gebouw verandert
+let OST=new Map();const obuf=new Float32Array(35040);
+function objStat(o,res=R){const p=res.per[o.id],c=res.ctx;if(!p||p.pk!==undefined)return p;
+ const vast=!(o.type==='batterij'||o.lp>0&&c.dyn),key=vast?JSON.stringify([termen(o),o.lp>0?[sesKey(o),c.st,c.nb]:0]):null,h=key&&OST.get(key);if(h)return Object.assign(p,h);
+ const a=obuf.fill(0);for(const[k,u,f]of termen(o)){const w=unit(u),g=k==='p'?-f:f;for(let q=0;q<Q;q++)a[q]+=g*w[q]}
+ if(o.lp>0){if(c.prof){const k=o.lp*o.evkwh/8760;for(let q=0;q<Q;q++)a[q]+=k*c.prof[q]}else if(c.dyn){const d=c.dyn.get(o.id);for(let k=0;k<d.length;k+=2)a[d[k]]+=d[k+1]}else for(const s of sessies(o))chargeDirect(s,a,c.capFn)}
+ const b=c.bat.get(o.id);if(b)for(let q=0;q<Q;q++)a[q]+=b[q];
+ let pk=0,yr=0,ex=0;for(let q=0;q<Q;q++){const v=a[q];if(v>pk)pk=v;if(v>0)yr+=v*DT;else ex-=v*DT}
+ const w={pk,yr,ex};if(key){if(OST.size>4000)OST=new Map();OST.set(key,w)}return Object.assign(p,w)}
+// som van de objectpieken (gelijktijdigheid) op de achtergrond, in stukjes van ~10 ms
+function vulSom(res,k,s){if(res!==R)return;const t0=performance.now(),O=state.objs;while(k<O.length&&performance.now()-t0<10){const p=objStat(O[k],res);if(p)s+=p.pk;k++}
+ if(k<O.length){somT=setTimeout(()=>vulSom(res,k,s),0);return}res.sumPk=s;toonSom()}
+function toonSom(){$('#k-gf').textContent=R.sumPk==null?'…':R.sumPk?nf1.format(R.pk/R.sumPk*100)+'%':'–';const e=$('#som-pk');if(e)e.textContent=R.sumPk==null?'…':nf.format(R.sumPk)}
 let rt;const schedule=()=>{clearTimeout(rt);rt=setTimeout(recompute,150)};
 
 function renderKpi(){
@@ -183,7 +216,7 @@ function renderKpi(){
  $('#k-yr').textContent=nf.format(R.yr/1000)+' MWh';
  $('#k-exp').textContent=nf.format(R.exp)+' kW';
  $('#k-hrs').textContent=nf.format(R.above+R.aboveT)+' ('+nf1.format((R.above+R.aboveT)/4)+' uur'+(R.aboveT?', waarvan '+nf1.format(R.aboveT/4)+' door teruglevering':'')+')';
- $('#k-gf').textContent=R.sumPk?nf1.format(R.pk/R.sumPk*100)+'%':'–';
+ toonSom();
  let w=0,l=0;for(const o of state.objs){if(TYPES[o.type].cat==='w')w+=o.aantal;l+=o.lp||0}
  $('#k-cnt').textContent=nf.format(w)+' / '+nf.format(l);
  $('#t-week').textContent=R.pk>0?'Piekweek: '+nf.format(R.pk)+' kW op '+when(R.pki):'Piekweek';
@@ -237,18 +270,24 @@ function renderWho(){
  $('#who-sub').textContent=R.pk>0?'Netto bijdrage per object op '+when(R.pki)+'. Klik om aan te passen.':'';
  $('#contrib').innerHTML=rows.slice(0,10).map(r=>`<div class="cb" data-id="${r.o.id}" role="button" tabindex="0"><b>${esc(r.o.name)}</b><span class="tr"><i style="width:${Math.max(0,r.v/mx*100)}%"></i></span><em>${nf.format(r.v)} kW</em></div>`).join('')||'<p class="note">Nog geen gebouwen.</p>';
  const c=[['Basisverbruik',R.base[i],'var(--base)'],['Warmte',R.heat[i],'var(--heat)'],['Laden',R.ev[i],'var(--blue)'],['Batterij',R.bat[i],'var(--bat)'],['Zon',-R.pv[i],'var(--pv)']],cm=Math.max(1,...c.map(a=>Math.abs(a[1])));
- $('#comp').innerHTML=c.map(a=>`<div class="cb"><b>${a[0]}</b><span class="tr"><i style="width:${Math.abs(a[1])/cm*100}%;background:${a[2]}"></i></span><em>${nf.format(a[1])} kW</em></div>`).join('')+
-  `<p class="note">Som van de afzonderlijke objectpieken: ${nf.format(R.sumPk)} kW. Buurtpiek: ${nf.format(R.pk)} kW. Niet alles piekt tegelijk.</p>`}
+ $('#comp').innerHTML=c.map(a=>`<div class="cb"><b>${a[0]}</b><span class="tr"><i style="width:${Math.abs(a[1])/cm*100}%;background:${a[2]}"></i></span><em>${nf.format(Math.round(a[1])||0)} kW</em></div>`).join('')+
+  `<p class="note">Som van de afzonderlijke objectpieken: <span id="som-pk">${R.sumPk==null?'…':nf.format(R.sumPk)}</span> kW. Buurtpiek: ${nf.format(R.pk)} kW. Niet alles piekt tegelijk.</p>`}
 
 /* ---------- 3D ---------- */
 const view=$('#view');let renderer,scene,camera,controls,ray,mouse,plots=[],groups={},ring,ghost,world,mats={},sunL,groundG,plotGeo;
+// alleen tekenen als er iets verandert; schaduwen alleen opnieuw als de scène verandert
+let vuil=0;const teken=scenes=>{vuil=2;if(scenes!==false&&renderer)renderer.shadowMap.needsUpdate=true};
+for(const e of['click','input','change','keyup'])document.addEventListener(e,()=>setTimeout(teken,0),true);
+// GPU-geheugen vrijgeven van wat uit beeld gaat (gedeelde materialen en plotGeo blijven)
+function weg(g){if(!g)return;if(g.parent)g.parent.remove(g);const deel=new Set(Object.values(mats));
+ g.traverse(o=>{if(o.geometry&&o.geometry!==plotGeo)o.geometry.dispose();if(o.isInstancedMesh)o.dispose();if(o.material&&!deel.has(o.material))o.material.dispose()})}
 const isDark=()=>{const t=document.documentElement.dataset.theme;return t?t==='dark':matchMedia('(prefers-color-scheme: dark)').matches};
 function initThree(){
  if(!window.THREE)throw new Error('geen three');
- renderer=new THREE.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(2,devicePixelRatio));renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+ renderer=new THREE.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(2,devicePixelRatio));renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.shadowMap.autoUpdate=false;
  view.appendChild(renderer.domElement);
  scene=new THREE.Scene();camera=new THREE.PerspectiveCamera(38,1,1,1000);
- controls=new THREE.OrbitControls(camera,renderer.domElement);controls.enableDamping=true;controls.maxPolarAngle=1.32;controls.minDistance=30;
+ controls=new THREE.OrbitControls(camera,renderer.domElement);controls.enableDamping=true;controls.maxPolarAngle=1.32;controls.minDistance=30;controls.addEventListener('change',()=>teken(false));renderer.domElement.addEventListener('webglcontextrestored',teken);
  scene.add(new THREE.HemisphereLight(0xffffff,0x8a9a7a,.75));
  sunL=new THREE.DirectionalLight(0xfff4e0,.9);sunL.castShadow=true;sunL.shadow.mapSize.set(2048,2048);sunL.shadow.camera.near=10;scene.add(sunL);
  const M=(c,o)=>new THREE.MeshStandardMaterial(Object.assign({color:c,roughness:.85,flatShading:true},o));
@@ -257,13 +296,13 @@ function initThree(){
  ring=new THREE.Mesh(new THREE.RingGeometry(6.4,7.2,40),new THREE.MeshBasicMaterial({color:0xf5b700,side:THREE.DoubleSide}));ring.rotation.x=-Math.PI/2;ring.position.y=.35;ring.visible=false;scene.add(ring);
  ghost=new THREE.Mesh(new THREE.BoxGeometry(TILE-2.4,4,TILE-2.4),new THREE.MeshBasicMaterial({color:0xf5b700,transparent:true,opacity:.35}));ghost.visible=false;scene.add(ghost);
  ray=new THREE.Raycaster();mouse=new THREE.Vector2();buildGround();applyTheme();
- const ro=new ResizeObserver(()=>{const w=view.clientWidth,h=view.clientHeight;renderer.setSize(w,h);camera.aspect=w/h;camera.updateProjectionMatrix()});ro.observe(view);
+ const ro=new ResizeObserver(()=>{const w=view.clientWidth,h=view.clientHeight;renderer.setSize(w,h);camera.aspect=w/h;camera.updateProjectionMatrix();teken()});ro.observe(view);
  let down=null;const el=renderer.domElement;
  el.addEventListener('pointerdown',e=>{down=[e.clientX,e.clientY]});
  el.addEventListener('pointerup',e=>{if(down&&Math.hypot(e.clientX-down[0],e.clientY-down[1])<6)click(e);down=null});
- el.addEventListener('pointermove',hover);el.addEventListener('pointerleave',()=>{ghost.visible=false});
- const loop=()=>{controls.update();renderer.render(scene,camera);requestAnimationFrame(loop)};loop()}
-function buildGround(){if(!scene)return;if(groundG)scene.remove(groundG);groundG=new THREE.Group();plots=[];
+ el.addEventListener('pointermove',hover);el.addEventListener('pointerleave',()=>{ghost.visible=false;teken(false)});
+ const loop=()=>{requestAnimationFrame(loop);controls.update();if(vuil>0){vuil--;renderer.render(scene,camera)}};loop()}
+function buildGround(){if(!scene)return;teken();weg(groundG);groundG=new THREE.Group();plots=[];
  const g=new THREE.Mesh(new THREE.BoxGeometry(N*TILE+8,1,N*TILE+8),mats.asph);g.position.y=-.5;g.receiveShadow=true;groundG.add(g);
  plotGeo=plotGeo||new THREE.BoxGeometry(TILE-2,.3,TILE-2);
  if(GEO()){g.material=mats.geoBase;const pl=new THREE.Mesh(new THREE.PlaneGeometry(N*TILE+8,N*TILE+8).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({visible:false}));pl.position.y=.3;groundG.add(pl);plots.push(pl);BuurtGeo.drawGround(scene,groundG,isDark())}
@@ -271,11 +310,11 @@ function buildGround(){if(!scene)return;if(groundG)scene.remove(groundG);groundG
  scene.add(groundG);const f=N/8,h=N*TILE/2+14;
  Object.assign(sunL.shadow.camera,{left:-h,right:h,top:h,bottom:-h,far:300+N*14});sunL.position.set(-50*f,90*Math.max(1,f*.8),45*f);sunL.shadow.camera.updateProjectionMatrix();
  controls.maxDistance=240*Math.max(1,f);camera.far=1200*Math.max(1,f);camera.position.set(72*f,78*f,96*f);controls.target.set(0,0,4*f);camera.updateProjectionMatrix()}
-function applyTheme(){if(!scene)return;const d=isDark();scene.background=new THREE.Color(d?'#0f1621':'#dbe6ee');mats.plot.color.set(d?'#4c7440':'#9cc67a');mats.asph.color.set(d?'#2c333e':'#626a76');mats.geoBase.color.set(d?'#39413a':'#b7bcae');if(GEO()&&groundG)BuurtGeo.drawGround(scene,groundG,d)}
+function applyTheme(){if(!scene)return;teken();const d=isDark();scene.background=new THREE.Color(d?'#0f1621':'#dbe6ee');mats.plot.color.set(d?'#4c7440':'#9cc67a');mats.asph.color.set(d?'#2c333e':'#626a76');mats.geoBase.color.set(d?'#39413a':'#b7bcae');if(GEO()&&groundG)BuurtGeo.drawGround(scene,groundG,d)}
 function pick(e){const r=renderer.domElement.getBoundingClientRect();mouse.set((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1);ray.setFromCamera(mouse,camera)}
 const tileOf=h=>h.object.userData.tile||{i:clamp(Math.round(h.point.x/TILE+(N-1)/2),0,N-1),j:clamp(Math.round(h.point.z/TILE+(N-1)/2),0,N-1)};
 const cellOK=(i,j)=>!GEO()?2:BuurtGeo.cell(i,j);
-function hover(e){if(!tool&&!moving){ghost.visible=false;return}pick(e);const h=ray.intersectObjects(plots)[0];
+function hover(e){if(!tool&&!moving){if(ghost.visible){ghost.visible=false;teken(false)}return}teken(false);pick(e);const h=ray.intersectObjects(plots)[0];
  if(h){const t=tileOf(h),c=occ(t.i,t.j)?0:cellOK(t.i,t.j);ghost.visible=true;ghost.position.set(pos(t.i),2.3,pos(t.j));ghost.material.color.set(c===2?(GEO()?0x2a9d4b:0xf5b700):c===1?0xf5b700:c===3?0xe0602a:0xc62828)}else ghost.visible=false}
 function click(e){pick(e);
  if(kioskG&&!tool&&!moving){const hk=ray.intersectObjects(kioskG.children,true)[0];if(hk){let g=hk.object;while(g&&!g.userData.trafo)g=g.parent;if(g){selectT(g.userData.trafo);return}}}
@@ -293,12 +332,14 @@ function gable(g,w,len,hh,m,x,y,z){const s=new THREE.Shape();s.moveTo(-w/2,0);s.
 function posts(g,n,x0,z0,dx,max){for(let k=0;k<Math.min(n,max);k++){box(g,.45,1.5,.45,mats.post,x0+k*dx,1.05,z0);box(g,.6,.25,.6,mats.acc,x0+k*dx,1.9,z0)}}
 function roofPv(g,n,w,y,z0,rows){for(let k=0;k<n;k++){const c=k%5,r=Math.floor(k/5);const p=box(g,1.4,.1,1,mats.pv,-w/2+1.2+c*(w-2.4)/4,y,z0+r*2.2);p.rotation.x=-.5}}
 function build(o){
- if(!world)return;if(groups[o.id])world.remove(groups[o.id]);
+ if(!world)return;teken();const oud=groups[o.id],vorm=GEO()&&o.pids&&o.pids.length?o.pids.join()+'|'+o.i+','+o.j:null;
+ if(oud&&vorm&&oud.userData.vorm===vorm)return; // echte gebouwvorm hangt niet af van label, verwarming, zon of laden
+ weg(oud);
  const g=new THREE.Group(),wall=new THREE.MeshStandardMaterial({color:'#f1ede4',roughness:.9,flatShading:true});
  g.userData={id:o.id,wall,base:'#f1ede4'};
  if(GEO()&&Array.isArray(o.pids)&&!o.pids.length){const d=new THREE.Mesh(new THREE.CylinderGeometry(2.2,2.2,.5,20),wall);d.position.set(pos(o.i),.6,pos(o.j));g.add(d);g.userData.base='#f5b700';wall.color.set('#f5b700');world.add(g);groups[o.id]=g;return}
  if(GEO()&&o.pids&&o.pids.length){const rm=new THREE.MeshStandardMaterial({color:'#f1ede4',roughness:.9,vertexColors:true});
-  if(BuurtGeo.link(o,g,rm)){g.userData.wall=rm;const pm=new THREE.MeshBasicMaterial({color:'#ffffff'}),pl=new THREE.Mesh(new THREE.BoxGeometry(TILE-2.2,.08,TILE-2.2),pm);pl.position.set(pos(o.i),.34,pos(o.j));pl.visible=false;g.add(pl);g.userData.plate=pl;world.add(g);groups[o.id]=g;return}}const wp=o.verw==='wp_lucht'||o.verw==='hybride';
+  if(BuurtGeo.link(o,g,rm)){g.userData.wall=rm;const pm=new THREE.MeshBasicMaterial({color:'#ffffff'}),pl=new THREE.Mesh(new THREE.BoxGeometry(TILE-2.2,.08,TILE-2.2),pm);pl.position.set(pos(o.i),.34,pos(o.j));pl.visible=false;g.add(pl);g.userData.plate=pl;g.userData.vorm=vorm;world.add(g);groups[o.id]=g;return}rm.dispose()}const wp=o.verw==='wp_lucht'||o.verw==='hybride';
  if(o.type==='rij'){const n=clamp(o.aantal,1,14),uw=Math.min(2.6,10/n),W=uw*n,x0=-W/2+uw/2,hh=clamp(2.6+o.m2/80,3.5,6.5);
   box(g,W,hh,6.5,wall,0,hh/2+.3,0);for(let k=1;k<n;k++)box(g,.12,hh,6.6,mats.dark,-W/2+k*uw,hh/2+.3,0);
   gable(g,7,W+.2,2.8,mats.roof,0,hh+.3,0);
@@ -333,18 +374,18 @@ function build(o){
  const pm=new THREE.MeshBasicMaterial({color:'#ffffff'}),pl=new THREE.Mesh(new THREE.BoxGeometry(TILE-2.2,.08,TILE-2.2),pm);pl.position.y=.34;pl.visible=false;g.add(pl);g.userData.plate=pl;
  g.position.set(pos(o.i),0,pos(o.j));world.add(g);groups[o.id]=g}
 let kioskG=null;
-function buildKiosks(){if(!scene)return;if(kioskG)scene.remove(kioskG);kioskG=new THREE.Group();const cnt={};
+function buildKiosks(){if(!scene)return;teken();weg(kioskG);kioskG=new THREE.Group();const cnt={};
  for(const t of trafos()){const k=t.i+','+t.j,n=cnt[k]=(cnt[k]||0)+1,g=new THREE.Group(),m=new THREE.MeshStandardMaterial({color:tCol(t),roughness:.7,flatShading:true});
   box(g,2.6,3,2.1,m,0,1.5,0);box(g,2.9,.3,2.4,mats.dark,0,3.15,0);box(g,.8,1.9,.05,mats.dark,-.5,1.2,1.08);box(g,.14,5,.14,mats.dark,0,5.6,0);
   const dk=new THREE.Mesh(new THREE.CylinderGeometry(1.3,1.3,.35,24),m);dk.position.set(0,8.3,0);g.add(dk);const bolt=new THREE.Mesh(new THREE.ConeGeometry(.55,1.1,4),mats.acc);bolt.position.set(0,9.1,0);bolt.rotation.x=Math.PI;g.add(bolt);
   g.position.set(pos(t.i)+4.1-(n-1)*2.9,0,pos(t.j)+4.1);g.userData.trafo=t.id;kioskG.add(g)}
  scene.add(kioskG)}
-function rebuildAll(){if(!world)return;for(const k in groups)world.remove(groups[k]);groups={};state.objs.forEach(build);if(GEO()){BuurtGeo.orphans(state,world);BuurtGeo.refreshOcc(state);BuurtGeo.drawOverlay()}buildKiosks();placeRing();tint();if(state.buurt)renderScen()}
-function tint(){if(!world||!window.THREE)return;const hot=new THREE.Color('#de5129'),heatOn=cmode==='piek',tr=cmode==='trafo';let mx=1;if(heatOn&&R)for(const o of state.objs){const p=R.per[o.id];if(p)mx=Math.max(mx,p.atPk)}
+function rebuildAll(){if(!world)return;for(const k in groups)weg(groups[k]);groups={};state.objs.forEach(build);if(GEO()){BuurtGeo.orphans(state,world);BuurtGeo.refreshOcc(state);BuurtGeo.drawOverlay()}buildKiosks();placeRing();tint();if(state.buurt)renderScen()}
+function tint(){if(!world||!window.THREE)return;teken(false);const hot=new THREE.Color('#de5129'),heatOn=cmode==='piek',tr=cmode==='trafo';let mx=1;if(heatOn&&R)for(const o of state.objs){const p=R.per[o.id];if(p)mx=Math.max(mx,p.atPk)}
  for(const o of state.objs){const g=groups[o.id];if(!g)continue;const t=tr&&tById(o.msr);if(g.userData.plate){g.userData.plate.visible=tr;g.userData.plate.material.color.set(t?tCol(t):'#b0b6bf')}
   if(!g.userData.wall)continue;const c=new THREE.Color(g.userData.base);
   if(heatOn&&R&&R.per[o.id])c.lerp(hot,clamp(R.per[o.id].atPk/mx,0,1));if(t)c.lerp(new THREE.Color(tCol(t)),.55);g.userData.wall.color.copy(c)}}
-function placeRing(){if(!ring)return;const o=sel&&byId(sel);ring.visible=!!o;if(o)ring.position.set(pos(o.i),.35,pos(o.j))}
+function placeRing(){if(!ring)return;teken(false);const o=sel&&byId(sel);ring.visible=!!o;if(o)ring.position.set(pos(o.i),.35,pos(o.j))}
 
 /* ---------- UI ---------- */
 $('#bar').innerHTML=Object.entries(TYPES).map(([k,t])=>`<button class="tool" data-t="${k}" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true">${ICON[k]}</svg>${t.l}</button>`).join('');
@@ -384,7 +425,7 @@ function renderEditor(onlyStats){
   $('#tf-cap').onchange=e=>{const v=parseFloat(e.target.value);if(v>=0){tt.cap=v;commit();recompute()}};
   $('#tf-del').onclick=()=>{state.trafos=trafos().filter(t=>t!==tt);for(const x of state.objs)if(x.msr===tt.id)x.msr=(nearestT(x.i,x.j)||{}).id;selT=null;buildKiosks();commit();renderEditor();recompute()};return}
  if(!o){ed.innerHTML=`<h2>Ontwerpen</h2><p>Kies een type in de bouwbalk en klik op een leeg kavel. Klik op een gebouw om omvang, functie, isolatie, verwarming, zonnepanelen en laadpunten aan te passen.</p><p class="note">Of importeer een bestaande buurt uit de BAG en ontwerp daarop verder: vervang de cv-ketels, voeg laadpleinen toe of zet er een batterij bij.</p>`;return}
- const p=R&&R.per[o.id],stats=p?`<dl class="mini" id="ostats"><dt>Jaarafname</dt><dd>${nf1.format(p.yr/1000)} MWh</dd><dt>Eigen piek</dt><dd>${nf.format(p.pk)} kW</dd><dt>Op buurtpiek</dt><dd>${nf.format(p.atPk)} kW</dd><dt>${o.type==='batterij'?'Ontladen':'Teruglevering'}</dt><dd>${nf1.format(p.ex/1000)} MWh</dd></dl>`:'';
+ const p=R&&objStat(o),stats=p?`<dl class="mini" id="ostats"><dt>Jaarafname</dt><dd>${nf1.format(p.yr/1000)} MWh</dd><dt>Eigen piek</dt><dd>${nf.format(p.pk)} kW</dd><dt>Op buurtpiek</dt><dd>${nf.format(p.atPk)} kW</dd><dt>${o.type==='batterij'?'Ontladen':'Teruglevering'}</dt><dd>${nf1.format(p.ex/1000)} MWh</dd></dl>`:'';
  if(onlyStats&&$('#ostats')){$('#ostats').outerHTML=stats;return}
  const lay=LAYOUT[TYPES[o.type].cat];
  ed.innerHTML=`<p class="lab">${TYPES[o.type].l}${o.src?' · uit BAG':''}</p><h2>${esc(o.name)}</h2>`+lay.map(r=>r.includes('|')?`<div class="two">${r.split('|').map(k=>fieldHtml(o,k)).join('')}</div>`:fieldHtml(o,r)).join('')+stats+
@@ -401,7 +442,7 @@ function renderEditor(onlyStats){
  $('#f-msr').onchange=e=>{o.msr=e.target.value||undefined;commit();tint();recompute()};
  $('#newT').onclick=()=>{state.trafos=trafos();const id='n'+Date.now().toString(36),t={id,name:'Nieuwe trafo '+(state.trafos.length+1),cap:400,nbl:0,pk:0,i:o.i,j:o.j,src:'eigen ontwerp'};state.trafos.push(t);o.msr=id;buildKiosks();commit();renderEditor();recompute()}}
 function freeNear(i0,j0){for(let r=0;r<N;r++)for(let di=-r;di<=r;di++)for(let dj=-r;dj<=r;dj++){if(Math.max(Math.abs(di),Math.abs(dj))!==r)continue;const i=i0+di,j=j0+dj;if(i>=0&&j>=0&&i<N&&j<N&&!occ(i,j)&&cellOK(i,j))return[i,j]}return null}
-function del(){if(!sel)return;const dd=byId(sel);if(GEO()&&dd&&dd.pids&&dd.pids.length){state.geo.sloop=(state.geo.sloop||[]).concat(dd.pids);BuurtGeo.refreshOcc(state);BuurtGeo.drawOverlay()}state.objs=state.objs.filter(o=>o.id!==sel);if(groups[sel]){world.remove(groups[sel]);delete groups[sel]}sel=null;placeRing();commit();renderEditor();recompute()}
+function del(){if(!sel)return;const dd=byId(sel);if(GEO()&&dd&&dd.pids&&dd.pids.length){state.geo.sloop=(state.geo.sloop||[]).concat(dd.pids);BuurtGeo.refreshOcc(state);BuurtGeo.drawOverlay()}state.objs=state.objs.filter(o=>o.id!==sel);if(groups[sel]){weg(groups[sel]);delete groups[sel];teken()}sel=null;placeRing();commit();renderEditor();recompute()}
 $('#bar').addEventListener('click',e=>{const b=e.target.closest('.tool');if(b)setTool(b.dataset.t)});
 $('#contrib').addEventListener('click',e=>{const r=e.target.closest('.cb');if(r){select(+r.dataset.id);window.scrollTo({top:0,behavior:'smooth'})}});
 $('#contrib').addEventListener('keydown',e=>{if(e.key==='Enter'){const r=e.target.closest('.cb');if(r)select(+r.dataset.id)}});
@@ -443,7 +484,7 @@ function renderScen(){const show=!!state.buurt;$('#scen').hidden=!show;$('#scen-
  $('#sc-zk-note').textContent=ZON&&ZON.p?`${nf.format(zk)} van ${nf.format(zt)} panden kansrijk volgens RVO (Kansrijke daken voor zonnestroom, 2024). Belemmeringen: monument, eigendom (VvE/huur), parkeren, constructie, asbest, netcongestie, aansluiting kleinverbruik, kassen.`:'';
  $('#sc-pv').value=sc.pv;$('#sc-pv-o').textContent=`${sc.pv}% van het ${ZON&&ZON.p&&zonMax()<9?'kansrijke':'geschikte'} dak`;
  $('#sc-pv-note').textContent=`Nu ${nf.format(cur)} kWp van ${nf.format(pot)} kWp mogelijk. `+(n3?`Dakoppervlak uit 3DBAG voor ${n3} van ${nt} gebouwen (60% van platte en 50% van schuine daken, 0,2 kWp/m²)`+(n3<nt?'; de rest geschat.':'.'):'Geschat met kentallen per woning en m²; met "Echte kaart" gebruikt Buurtlab het dakoppervlak uit 3DBAG.')}
-let scT;const scenChange=(k,v)=>{if(!state.scen)state.scen=scenDefaults();state.scen[k]=v;applyScen(k);renderScen();clearTimeout(scT);scT=setTimeout(()=>{commit();rebuildAll();recompute()},120)};
+let scT;const scenChange=(k,v)=>{if(!state.scen)state.scen=scenDefaults();state.scen[k]=v;applyScen(k);renderScen();clearTimeout(scT);scT=setTimeout(()=>{commit();state.objs.forEach(build);recompute()},120)};
 $('#sc-ev').oninput=e=>scenChange('ev',+e.target.value);
 $('#sc-verw').onchange=e=>{const v=e.target.value;if(!state.scen)state.scen=scenDefaults();if(v&&!state.scen.wp)state.scen.wp=100;scenChange('verw',v)};
 $('#sc-wp').oninput=e=>scenChange('wp',+e.target.value);
