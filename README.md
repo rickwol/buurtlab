@@ -15,6 +15,7 @@ Buurtlab is de ontwerptegenhanger van [SlimLadenStreamlit](https://github.com/ri
 - Laadstrategieën: ongestuurd, netbewust (begrensd tussen 16 en 21 uur), dynamisch (valley filling op de buurtbelasting) en de vier ElaadNL-profielen.
 - Batterij: peak shaving op een doelvermogen, eigen verbruik van zonnestroom, of sturen op de day-ahead-prijs.
 - Per trafo een verwachte piek en een planningspiek (zie *Verwachte piek en planningspiek*).
+- Grafiek van de netbelasting per dag, week of maand, op een zelf gekozen datum. Klik je een trafo aan, dan toont de grafiek die trafo in plaats van de hele buurt.
 
 ## BAG-import
 

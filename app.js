@@ -5,6 +5,7 @@ const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'
 const nf=new Intl.NumberFormat('nl-NL',{maximumFractionDigits:0}),nf1=new Intl.NumberFormat('nl-NL',{maximumFractionDigits:1});
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const Q=35040,DT=.25,QD=96,DAYS=365,dow=d=>d%7; // 1 jan 2024 = maandag
+const MNL=['januari','februari','maart','april','mei','juni','juli','augustus','september','oktober','november','december'];
 const MD=[31,29,31,30,31,30,31,31,30,31,30,31],MN=['jan','feb','mrt','apr','mei','jun','jul','aug','sep','okt','nov','dec'],WD=['ma','di','wo','do','vr','za','zo'];
 const dayStr=(d,short)=>{let m=0,dd=d;while(dd>=MD[m]){dd-=MD[m];m++}return short?WD[dow(d)]+' '+(dd+1):WD[dow(d)]+' '+(dd+1)+' '+MN[m]};
 const when=q=>{const d=Math.floor(q/QD),m=(q%QD)*15;return dayStr(d)+', '+String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0')};
@@ -185,7 +186,7 @@ const GEO=()=>state&&state.geo&&window.BuurtGeo?BuurtGeo:null,NMAX=()=>state&&st
 const byId=id=>state.objs.find(o=>o.id===id);
 const occ=(i,j)=>state.objs.find(o=>o.i===i&&o.j===j);
 let N=clamp(+state.n||8,4,state.geo?160:28);const TILE=12,pos=k=>(k-(N-1)/2)*TILE;
-function setState(s,push=true){state=s;N=clamp(+state.n||8,4,NMAX());sel=null;selT=null;if(GEO())BuurtGeo.setN(N);syncControls();buildGround();rebuildAll();renderName();renderEditor();if(push)commit();recompute()}
+function setState(s,push=true){state=s;N=clamp(+state.n||8,4,NMAX());sel=null;selT=null;if(push)zicht.d=null;if(GEO())BuurtGeo.setN(N);syncControls();buildGround();rebuildAll();renderName();renderEditor();if(push)commit();recompute()}
 function renderName(){$('#bmap').hidden=!GEO();renderScen();const b=state.buurt;$('#bchip').textContent=b?b.naam+', '+b.gemeente:state.objs.length?'Eigen ontwerp':'';$('#bname').textContent=b?`${b.naam}, ${b.gemeente} (${b.code}). ${nf.format(b.vbo)} verblijfsobjecten uit de BAG, samengevoegd tot ${state.objs.length} blokken.`:'Ontwerp een buurt of importeer een bestaande, en zie de piekvraag op het net per kwartier.';
  const g=state.grid,gi=$('#grid-info'),T=trafos().filter(t=>t.id!==NIEUW),on=T.filter(t=>!t.cap&&/kabelkaart/.test(t.src)).length;gi.hidden=!g&&!on;
  gi.textContent=(g?`Liander: ${g[0]} trafo's binnen de buurtgrens · capaciteit ${nf.format(g[1])} kW · NBL-limiet ${nf.format(g[2])} kW · som van de pieken ${nf.format(g[3])} kW.`:'')+(T.length?` In het model: ${T.length} trafo's die gebouwen in deze buurt voeden; sommige staan net buiten de grens.`:'')+(on?` ${on} daarvan ${on>1?'staan':'staat'} niet in de lijst van Liander en ${on>1?'tellen':'telt'} mee met ${CAP_ONB} kW${on>1?' per stuk':''}.`:'')}
@@ -224,13 +225,13 @@ function recompute(){
  let pk=0,pki=0,mn=0,yr=0,refPk=0,V=0;const ref=F();
  for(let q=0;q<Q;q++){const v=L[q];V+=(T.base[q]+T.heat[q])*DT;if(v>pk){pk=v;pki=q}if(v<mn)mn=v;if(v>0)yr+=v*DT;ref[q]=L0[q]+evRef[q];if(ref[q]>refPk)refPk=ref[q]}
  const sorted=L.slice().sort().reverse(),sref=ref.slice().sort().reverse(),tr=state.trafo||400;let above=0,aboveT=0;for(const v of L){if(v>tr)above++;else if(-v>tr)aboveT++}
- const pd=Math.floor(pki/QD),TR=[],per={},ctx={st,prof,capFn,dyn,bat,nb:+state.nbkw||0};
+ const TR=[],per={},ctx={st,prof,capFn,dyn,bat,nb:+state.nbkw||0};
  let kpk=0;if(KL.no)for(let q=0;q<Q;q++){const v=KL.b[q]+KL.h[q]-KL.p[q]+KL.e[q];if(v>kpk)kpk=v}
  for(const o of objs)per[o.id]={atPk:objAt(o,pki,ctx),klant:kset.has(o.id)};
  if(hasT)for(const g of all){if(g===un&&!g.no)continue;const n=F(),{b,h,e,p,bt}=g;let m=0,pi=0,ex=0,V=0;
   for(let q=0;q<Q;q++){const v=b[q]+h[q]-p[q]+e[q]+bt[q];n[q]=v;V+=(b[q]+h[q])*DT;if(v>m){m=v;pi=q}if(-v>ex)ex=-v}
   const plan=planning(m,V);TR.push({t:g.t,pk:m,vpk:verwacht(m,V),plan,ex,mx:Math.max(plan,ex),pki:pi,no:g.no,nw:g.nw,D:{base:b,heat:h,ev:e,pv:p,bat:bt,net:n}})}
- R={...T,TR,klanten:{n:KL.no,pk:kpk},net:L,ref,pk,pki,V,vpk:verwacht(pk,V),vref:verwacht(refPk,V),exp:Math.max(0,-mn),yr,sorted,sref,per,ctx,sumPk:null,above,aboveT,trafo:tr,refPk,wStart:clamp((pd-3)*QD,0,Q-7*QD)};
+ R={...T,TR,klanten:{n:KL.no,pk:kpk},net:L,ref,pk,pki,V,vpk:verwacht(pk,V),vref:verwacht(refPk,V),exp:Math.max(0,-mn),yr,sorted,sref,per,ctx,sumPk:null,above,aboveT,trafo:tr,refPk};
  renderKpi();drawWeek();drawLdc();renderWho();renderTrafos();if(state.buurt)renderMix();tint();if(sel)renderEditor(true);else if(selT)renderEditor();
  somT=setTimeout(()=>vulSom(R,0,0),60)}
 // netto vermogen van één gebouw op kwartier i
@@ -268,23 +269,25 @@ function renderKpi(){
  $('#k-kl').textContent=R.klanten.n?nf.format(R.klanten.n)+(R.klanten.n>1?' gebouwen':' gebouw')+' · piek '+nf.format(R.klanten.pk)+' kW':'geen';
  let w=0,l=0;for(const o of state.objs){if(TYPES[o.type].cat==='w')w+=o.aantal;l+=o.lp||0}
  $('#k-cnt').textContent=nf.format(w)+' / '+nf.format(l);
- $('#t-week').textContent=R.pk>0?'Piekweek: '+nf.format(R.pk)+' kW op '+when(R.pki):'Piekweek';
  $('#t-ldc').textContent=R.above?nf1.format(R.above/4)+' uur afname boven de capaciteit'+(R.aboveT?' en '+nf1.format(R.aboveT/4)+' uur teruglevering erboven':''):R.aboveT?nf1.format(R.aboveT/4)+' uur teruglevering boven de capaciteit':'Jaarduurkromme: binnen de capaciteit'}
 
 /* ---------- charts ---------- */
 const nice=r=>{const p=Math.pow(10,Math.floor(Math.log10(r||1))),f=r/p;return(f<1.5?1:f<3?2:f<7?5:10)*p};
 function axisY(y,lo,hi,W,m){const st=nice((hi-lo)/4);let s='';for(let v=Math.ceil(lo/st)*st;v<=hi+1e-9;v+=st){const yy=y(v);s+=`<line x1="${m.l}" x2="${W-m.r}" y1="${yy}" y2="${yy}" stroke="var(--line)"/><text x="${m.l-6}" y="${yy+4}" text-anchor="end" font-size="12" fill="var(--mute)">${nf.format(Math.abs(v)<1e-9?0:v)}</text>`}return s}
-function hline(y,v,W,m,col,lab,dy){return`<line x1="${m.l}" x2="${W-m.r}" y1="${y(v)}" y2="${y(v)}" stroke="${col}" stroke-width="1.5" stroke-dasharray="6 4"/><text x="${W-m.r-4}" y="${y(v)+(dy||-6)}" text-anchor="end" font-size="12" fill="${col}">${lab}</text>`}
-// weekgrafiek: D = {base,heat,ev,pv,bat,net[,ref]} als kwartierreeksen; o = {cap,nbl,pk,pki,meas}
-function weekSvg(box,st,D,o){const s=box.querySelector('svg'),W=box.clientWidth,Hh=box.clientHeight;if(!W)return;
- const n=7*QD,m={l:52,r:12,t:16,b:28},cap=o.cap||0,nbl=o.nbl||0;let hi=Math.max(cap,nbl,o.meas||0,1)*1.08,lo=0;
+function hline(y,v,W,m,col,lab,dy){return`<line x1="${m.l}" x2="${W-m.r}" y1="${y(v)}" y2="${y(v)}" stroke="${col}" stroke-width="1.5" stroke-dasharray="6 4"/><text x="${W-m.r-4}" y="${y(v)+(dy||-6)}" text-anchor="end" font-size="12" fill="${col}" stroke="var(--bg)" stroke-width="3" paint-order="stroke">${lab}</text>`}
+// belastinggrafiek: D = {base,heat,ev,pv,bat,net[,ref]} als kwartierreeksen; st = eerste kwartier, nd = aantal dagen; o = {cap,nbl,meas}
+function belastingSvg(box,st,nd,D,o){const s=box.querySelector('svg'),W=box.clientWidth,Hh=box.clientHeight;if(!W)return;
+ const n=nd*QD,m={l:52,r:12,t:16,b:28},cap=o.cap||0,nbl=o.nbl||0;let hi=Math.max(cap,nbl,o.meas||0,1)*1.08,lo=0;
  for(let k=0;k<n;k++){const i=st+k;hi=Math.max(hi,D.base[i]+D.heat[i]+D.ev[i]+Math.max(0,D.bat[i]),D.ref?D.ref[i]:0,D.net[i]);lo=Math.min(lo,-D.pv[i]+Math.min(0,D.bat[i]),D.net[i])}if(cap&&lo<-cap*.7)lo=Math.min(lo,-cap*1.08);
  const x=k=>m.l+(W-m.l-m.r)*k/(n-1),y=v=>m.t+(Hh-m.t-m.b)*(hi-v)/(hi-lo);
- const stp=Math.max(1,Math.floor(n/(W-m.l-m.r)));const ks=[];for(let k=0;k<n;k+=stp)ks.push(k);
+ const ks=[];for(let k=0;k<n;k++)ks.push(k); // elk kwartier, zodat geen piek wegvalt
  const area=(a,b,c)=>{let d='M';for(const k of ks)d+=x(k).toFixed(1)+','+y(b(k)).toFixed(1)+' ';for(let j=ks.length-1;j>=0;j--)d+='L'+x(ks[j]).toFixed(1)+','+y(a(ks[j])).toFixed(1)+' ';return`<path d="${d}Z" fill="${c}" opacity=".9"/>`};
  const B=k=>D.base[st+k],BH=k=>B(k)+D.heat[st+k],BHE=k=>BH(k)+D.ev[st+k],BHEB=k=>BHE(k)+Math.max(0,D.bat[st+k]),Z=()=>0,PV=k=>-D.pv[st+k],PVB=k=>PV(k)+Math.min(0,D.bat[st+k]);
  let g=axisY(y,lo,hi,W,m);
- for(let k=0;k<n;k+=QD){g+=`<line x1="${x(k)}" x2="${x(k)}" y1="${m.t}" y2="${Hh-m.b}" stroke="var(--line)" stroke-dasharray="2 3"/><text x="${x(Math.min(k+QD/2,n-1))}" y="${Hh-8}" text-anchor="middle" font-size="12" fill="var(--mute)">${W<520?WD[dow(Math.floor((st+k)/QD))]:dayStr(Math.floor((st+k)/QD),true)}</text>`}
+ // tijdas: uren bij één dag, anders dagen
+ const as=(k,kt,t)=>{g+=`<line x1="${x(k)}" x2="${x(k)}" y1="${m.t}" y2="${Hh-m.b}" stroke="var(--line)" stroke-dasharray="2 3"/>`+(t===''?'':`<text x="${x(Math.min(kt,n-1))}" y="${Hh-8}" text-anchor="middle" font-size="12" fill="var(--mute)">${t}</text>`)},d0=Math.floor(st/QD),br=(W-m.l-m.r)/nd;
+ if(nd===1){const u=W<520?6:3;for(let h=0;h<24;h+=u)as(h*4,h*4,h+':00')}
+ else for(let d=0;d<nd;d++)as(d*QD,d*QD+QD/2,nd<=7?(W<520?WD[dow(d0+d)]:dayStr(d0+d,true)):d%Math.ceil(22/br)?'':dagVan(d0+d)[1]);
  g+=area(Z,B,'var(--base)')+area(B,BH,'var(--heat)')+area(BH,BHE,'var(--blue)')+area(BHE,BHEB,'var(--bat)')+area(PV,Z,'var(--pv)')+area(PVB,PV,'var(--bat)');
  const line=(f,c,w,da)=>{let p='';for(const k of ks)p+=x(k).toFixed(1)+','+y(f(k)).toFixed(1)+' ';return`<polyline points="${p}" fill="none" stroke="${c}" stroke-width="${w}"${da?` stroke-dasharray="${da}"`:''}/>`};
  if(D.ref&&o.showRef)g+=line(k=>D.ref[st+k],'var(--mute)',1.3,'4 3');
@@ -293,15 +296,27 @@ function weekSvg(box,st,D,o){const s=box.querySelector('svg'),W=box.clientWidth,
  if(cap&&lo<-cap*.7)g+=hline(y,-cap,W,m,'var(--bad)','capaciteit teruglevering',14);
  if(nbl&&Math.abs(nbl-cap)>cap*.03)g+=hline(y,nbl,W,m,'var(--nbl)',`NBL-limiet ${nf.format(nbl)} kW`,14);
  if(o.meas)g+=hline(y,o.meas,W,m,'var(--mute)',`piek volgens Liander ${nf.format(o.meas)} kW`,28);
- if(o.pk>0&&o.pki>=st&&o.pki<st+n){const k=o.pki-st,px=x(k),py=y(o.pk);g+=`<circle cx="${px}" cy="${py}" r="5" fill="var(--accent)" stroke="var(--ink)" stroke-width="1.5"/><text x="${px+(px>W*.7?-9:9)}" y="${Math.max(py-8,14)}" text-anchor="${px>W*.7?'end':'start'}" font-size="13" font-weight="600" fill="var(--ink)">${nf.format(o.pk)} kW</text>`}
+ if(o.pk>0){const k=o.pki-st,px=x(k),py=y(o.pk);g+=`<circle cx="${px}" cy="${py}" r="5" fill="var(--accent)" stroke="var(--ink)" stroke-width="1.5"/><text x="${px+(px>W*.7?-9:9)}" y="${Math.max(py-8,14)}" text-anchor="${px>W*.7?'end':'start'}" font-size="13" font-weight="600" fill="var(--ink)">${nf.format(o.pk)} kW</text>`}
  g+=`<text x="${m.l}" y="11" font-size="12" fill="var(--mute)">kW</text>`;s.innerHTML=g}
-function drawWeek(){if(!R)return;weekSvg($('#f-week'),R.wStart,R,{cap:R.trafo,nbl:state.grid?state.grid[2]:0,pk:R.pk,pki:R.pki,showRef:Math.abs(R.refPk-R.pk)>.5})}
-// trafo-week: per trafo een eigen week (standaard de week van de trafopiek)
-const tWeek={};
-function drawTWeek(tt,r){const box=$('#f-tweek');if(!box||!r)return;const c=+tt.cap||0;
- if(tWeek[tt.id]==null)tWeek[tt.id]=clamp((Math.floor(r.pki/QD)-3)*QD,0,Q-7*QD);const st=tWeek[tt.id];
- $('#tw-lab').textContent=`${dayStr(Math.floor(st/QD))} – ${dayStr(Math.floor(st/QD)+6)}`;
- weekSvg(box,st,r.D,{cap:c,capUnit:'kW',nbl:+tt.nbl||0,meas:+tt.pk||0,pk:r.pk,pki:r.pki})}
+/* De grafiek onder de kaart: de hele buurt, of de gekozen trafo. zicht.n = 'dag', 'week' of 'maand'; zicht.d = gekozen dag (0 = 1 januari),
+   null = volg de piek. Getoond wordt de dag zelf, de week van maandag t/m zondag of de kalendermaand waar die dag in valt. */
+const zicht={n:'week',d:null};
+const dagVan=d=>{let m=0;while(d>=MD[m]){d-=MD[m];m++}return[m,d+1]},maandStart=m=>MD.slice(0,m).reduce((a,b)=>a+b,0);
+const isoVan=d=>{const[m,g]=dagVan(d);return`2024-${String(m+1).padStart(2,'0')}-${String(g).padStart(2,'0')}`};
+const bron=()=>{const r=selT&&R.TR.find(x=>x.t.id===selT);return r?{t:r.t,D:r.D,pk:r.pk,pki:r.pki}:{D:R,pk:R.pk,pki:R.pki}};
+const ankerDag=()=>zicht.d??Math.floor(bron().pki/QD);
+function periode(){const d=ankerDag();if(zicht.n==='dag')return[d,1];if(zicht.n==='week')return[clamp(d-dow(d),0,DAYS-7),7];const[m]=dagVan(d),a=maandStart(m);return[a,Math.min(MD[m],DAYS-a)]}
+function drawWeek(){if(!R)return;const b=bron(),t=b.t,[d,nd]=periode(),st=d*QD;let pk=0,pki=st;for(let q=st;q<st+nd*QD;q++)if(b.D.net[q]>pk){pk=b.D.net[q];pki=q}
+ $('#t-week').textContent='Netbelasting '+(t?t.name:'hele buurt');$('#g-buurt').hidden=!t;$('#g-ref').hidden=!!t;
+ $('#g-lab').textContent=(nd===1?dayStr(d):nd===7?dayStr(d)+' t/m '+dayStr(d+6):MNL[dagVan(d)[0]])+' 2024'+(pk>0?`. Hoogste in deze periode: ${nf.format(pk)} kW op ${when(pki)}`:'')+(b.pk>0&&b.pki!==pki?`. Jaarpiek: ${nf.format(b.pk)} kW op ${when(b.pki)}`:pk>0?' (jaarpiek)':'')+'.';
+ $('#g-datum').value=isoVan(ankerDag());for(const e of document.querySelectorAll('[data-zoom]'))e.setAttribute('aria-pressed',e.dataset.zoom===zicht.n);$('#g-prev').disabled=d<=0;$('#g-next').disabled=d+nd>=DAYS;
+ belastingSvg($('#f-week'),st,nd,b.D,t?{cap:+t.cap||0,capUnit:'kW',nbl:+t.nbl||0,meas:+t.pk||0,pk,pki}:{cap:R.trafo,nbl:state.grid?state.grid[2]:0,pk,pki,showRef:Math.abs(R.refPk-R.pk)>.5})}
+function blader(r){const[d,nd]=periode();zicht.d=clamp(r>0?d+nd:zicht.n==='maand'?d-1:d-nd,0,DAYS-1);drawWeek()}
+$('#g-prev').onclick=()=>blader(-1);$('#g-next').onclick=()=>blader(1);$('#g-piek').onclick=()=>{zicht.d=null;drawWeek()};$('#g-buurt').onclick=()=>select(null);
+$('#g-datum').onchange=e=>{const v=e.target.value.match(/^2024-(\d\d)-(\d\d)$/);if(v)zicht.d=clamp(maandStart(v[1]-1)+ +v[2]-1,0,DAYS-1);drawWeek()};
+for(const e of document.querySelectorAll('[data-zoom]'))e.onclick=()=>{zicht.n=e.dataset.zoom;drawWeek()};
+// klik op een dag in de week of maand: zoom in op die dag
+$('#f-week').onclick=e=>{if(!R||zicht.n==='dag')return;const r=$('#f-week').getBoundingClientRect(),[d,nd]=periode(),f=(e.clientX-r.left-52)/(r.width-64);if(f<0||f>1)return;zicht.d=clamp(d+Math.floor(f*nd),0,DAYS-1);zicht.n='dag';drawWeek()};
 function drawLdc(){
  const box=$('#f-ldc'),s=box.querySelector('svg'),W=box.clientWidth,Hh=box.clientHeight;if(!R||!W)return;
  const m={l:52,r:12,t:16,b:28},hi=Math.max(R.sorted[0],R.sref[0],R.trafo*1.08,1),lo=Math.min(0,R.sorted[Q-1]);
@@ -456,8 +471,8 @@ function add(type,i,j){const id=nextId(),cnt=state.objs.filter(o=>o.type===type)
  const o=Object.assign({id,type,i,j,name:TYPES[type].l+' '+cnt},TYPES[type].d);if(GEO())o.plan=cellOK(i,j);const nt=nearestT(i,j);if(nt)o.msr=nt.id;state.objs.push(o);build(o);tint();commit();select(id);recompute()}
 function nearestT(i,j){let b=null,bd=1e9;for(const t of trafos()){if(t.id===NIEUW)continue;const d=(t.i-i)**2+(t.j-j)**2;if(d<bd){bd=d;b=t}}return b}
 const toEditor=()=>{const sd=$('.side');if(innerWidth<=900)sd.scrollIntoView({block:'start'});else sd.scrollTo({top:Math.max(0,$('#editor').offsetTop-sd.offsetTop-12),behavior:'smooth'})};
-function selectT(id){sel=null;selT=id;placeRing();tint();renderEditor();toEditor()}
-function select(id){const had=selT;sel=id;selT=null;if(had)tint();placeRing();renderEditor();if(id)toEditor()}
+function selectT(id){sel=null;selT=id;drawWeek();placeRing();tint();renderEditor();toEditor()}
+function select(id){const had=selT;sel=id;selT=null;if(had){tint();drawWeek()}placeRing();renderEditor();if(id)toEditor()}
 const FIELDS={
  name:{l:'Naam',t:'text'},aantal:{l:'Aantal woningen',t:'num',min:1,max:2000},ekwh:{l:'Basisverbruik per woning (kWh/jaar, zonder laden en warmte)',t:'num',min:100,max:20000},m2:{l:o=>TYPES[o.type].cat==='w'?'m² per woning':'Vloeroppervlak (m²)',t:'num',min:20,max:200000},
  func:{l:'Functie (profiel)',t:'sel',o:o=>FUNCS[o.type]},label:{l:'Energielabel / isolatie',t:'sel',o:LABELS},verw:{l:'Verwarming',t:'sel',o:VERW},pv:{l:'Zonnepanelen (kWp totaal)',t:'num',min:0,max:20000},
@@ -477,10 +492,9 @@ function renderEditor(onlyStats){
    <label class="fld"><span>Naam</span><input id="tf-name" type="text" maxlength="60" value="${esc(tt.name)}"></label>
    <label class="fld"><span>Capaciteit (kW)</span><input id="tf-cap" type="number" min="0" max="5000" value="${c}"></label>
    <dl class="mini"><dt>Aangesloten objecten</dt><dd>${r?r.no:0}</dd><dt>Woningen</dt><dd>${r?nf.format(r.nw):0}</dd><dt>Verwachte piek</dt><dd>${r?nf.format(r.vpk)+' kW':'–'}</dd>${r&&r.pk?`<dt>Moment</dt><dd>${when(r.pki)}</dd>`:''}<dt>Planningspiek</dt><dd>${r?nf.format(r.plan)+' kW':'–'}</dd>${tt.pk?`<dt>Piek volgens Liander</dt><dd>${nf.format(tt.pk)} kW</dd>`:''}${r&&r.ex?`<dt>Piek teruglevering</dt><dd>${nf.format(r.ex)} kW</dd>`:''}${c?`<dt>Belasting (planning)</dt><dd>${r?nf.format(r.mx/c*100)+'%'+(r.ex>r.plan?' (teruglevering)':''):'0%'}</dd>`:''}${tt.nbl?`<dt>NBL-limiet</dt><dd>${nf.format(tt.nbl)} kW</dd>`:''}</dl>
-   ${r?`<p class="lab" style="margin-top:14px">Belasting per week</p><div class="acts" style="align-items:center;gap:6px;margin:4px 0"><button class="btn" id="tw-prev" aria-label="Vorige week">◀</button><span id="tw-lab" style="flex:1;text-align:center;font-size:14px"></span><button class="btn" id="tw-next" aria-label="Volgende week">▶</button><button class="btn" id="tw-pk">Piekweek</button></div><div class="fig" id="f-tweek" style="min-height:230px"><svg role="img" aria-label="Belasting van deze trafo over een week"></svg></div><p class="note">Gestapeld: basis, warmte, laden en batterij; onder de nul zon-PV. Zwarte lijn: netto belasting van deze trafo, zonder toeslag en netverlies.</p>`:''}
+   <p class="note" style="margin-top:14px">De netbelasting van deze trafo staat in de grafiek onder de kaart.</p>
    <p class="note">Klik op een gebouw en kies bij "Trafo" een andere trafo om de toewijzing te wijzigen.</p><div class="acts"><button class="btn" id="tf-los">Selectie opheffen</button><button class="btn warn" id="tf-del">Trafo verwijderen</button></div>`;
-  if(r){const mv=d=>{tWeek[tt.id]=clamp((tWeek[tt.id]||0)+d*7*QD,0,Q-7*QD);drawTWeek(tt,r)};$('#tw-prev').onclick=()=>mv(-1);$('#tw-next').onclick=()=>mv(1);$('#tw-pk').onclick=()=>{tWeek[tt.id]=null;drawTWeek(tt,r)};requestAnimationFrame(()=>drawTWeek(tt,r))}
-  $('#tf-name').onchange=e=>{tt.name=e.target.value.slice(0,60);commit();renderTrafos()};
+  $('#tf-name').onchange=e=>{tt.name=e.target.value.slice(0,60);commit();renderTrafos();drawWeek()};
   $('#tf-cap').onchange=e=>{const v=parseFloat(e.target.value);if(v>=0){tt.cap=v;commit();recompute()}};
   $('#tf-los').onclick=()=>select(null);
   $('#tf-del').onclick=()=>{state.trafos=trafos().filter(t=>t!==tt);for(const x of state.objs)if(x.msr===tt.id)x.msr=(nearestT(x.i,x.j)||{}).id;selT=null;buildKiosks();tint();commit();renderEditor();recompute()};return}
@@ -511,7 +525,7 @@ function del(){if(!sel)return;const dd=byId(sel);if(GEO()&&dd&&dd.pids&&dd.pids.
 $('#bar').addEventListener('click',e=>{const b=e.target.closest('.tool');if(b)setTool(b.dataset.t)});
 $('#contrib').addEventListener('click',e=>{const r=e.target.closest('.cb');if(r){select(+r.dataset.id);window.scrollTo({top:0,behavior:'smooth'})}});
 $('#contrib').addEventListener('keydown',e=>{if(e.key==='Enter'){const r=e.target.closest('.cb');if(r)select(+r.dataset.id)}});
-function setCmode(m){cmode=cmode===m&&!selT?'normaal':m;if(selT){selT=null;renderEditor()}$('#heatmap').setAttribute('aria-pressed',cmode==='piek');$('#tmap').setAttribute('aria-pressed',cmode==='trafo');tint()}
+function setCmode(m){cmode=cmode===m&&!selT?'normaal':m;if(selT){selT=null;renderEditor();drawWeek()}$('#heatmap').setAttribute('aria-pressed',cmode==='piek');$('#tmap').setAttribute('aria-pressed',cmode==='trafo');tint()}
 $('#heatmap').onclick=()=>setCmode('piek');
 /* ---------- buurtscenario: EV-aandeel, verwarming en zon-PV voor de hele buurt ---------- */
 const KWP_M2=.2,LORD=['A+','A','B','C','D','EFG'];
