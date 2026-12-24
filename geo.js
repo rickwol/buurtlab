@@ -167,6 +167,7 @@ function drawOverlay(parent){ovParent=parent||ovParent;weg(overlay);overlay=null
  const m=new THREE.InstancedMesh(new THREE.PlaneGeometry(TILE-1.6,TILE-1.6).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({transparent:true,opacity:.45,depthWrite:false}),Math.max(1,list.length));
  const o=new THREE.Object3D();list.forEach(([i,j,v],k)=>{const[cx,cy]=cellXY(i,j);o.position.set(sx(cx),.32,sz(cy));o.updateMatrix();m.setMatrixAt(k,o.matrix);m.setColorAt(k,cols[v])});
  m.count=list.length;m.instanceColor&&(m.instanceColor.needsUpdate=true);overlay=m;ovParent.add(m)}
+function wis(){weg(orphanG);orphanG=null;weg(overlay);overlay=null} // panden en bouwruimte van de vorige buurt weghalen
 function orphans(state,parent){weg(orphanG);orphanG=null;if(!G||!ST)return;
  const claimed=new Set();for(const o of state.objs)for(const p of o.pids||[])claimed.add(p);const gone=new Set(state.geo.sloop||[]);
  const ids=Object.keys(P).filter(p=>!claimed.has(p)&&!gone.has(p)),g=geomFor(ids);if(!g)return;
@@ -212,7 +213,7 @@ async function load(state,st){ST={N:state.n};G=state.geo;status=st||status;ready
  return{n:Object.keys(P).length,bgt:bgtOK,plan:planOK,msg:err}}
 function setN(n){if(ST)ST.N=n;if(G&&stat&&stat.length!==n*n)buildStatic(BGTD)}
 function link(o,g,mat){if(!G||!ST)return false;const geo=geomFor(o.pids||[]);if(!geo)return false;const m=new THREE.Mesh(geo,mat);m.castShadow=m.receiveShadow=true;g.add(m);return true}
-return{load,loadPack,voegSamen,dump,setN,link,cell,refreshOcc,orphans,drawGround,drawOverlay,setOverlay:(v,state)=>{ovOn=v;if(state)refreshOcc(state);drawOverlay()},overlayOn:()=>ovOn,
+return{wis,load,loadPack,voegSamen,dump,setN,link,cell,refreshOcc,orphans,drawGround,drawOverlay,setOverlay:(v,state)=>{ovOn=v;if(state)refreshOcc(state);drawOverlay()},overlayOn:()=>ovOn,
  isReady:()=>ready,has:pid=>!!P[pid],pvm2:pid=>P[pid]&&P[pid].pvm2!=null?P[pid].pvm2:null,info:()=>({bgt:bgtOK,plan:planOK,bag3d:bag3dOK,msg:err,n:Object.keys(P).length}),
  bestemming:(i,j)=>{const[x,y]=cellXY(i,j);return bestemming(...LL(x,y))},cellLL:(i,j)=>LL(...cellXY(i,j)),rd2wgs,wgs2rd}
 })();
