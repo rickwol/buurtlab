@@ -28,7 +28,25 @@ Blokken in dezelfde rastercel en met hetzelfde label worden samengevoegd, en het
 
 ## Per buurt of per MSR
 
-Op het eerste scherm kies je een CBS-buurt of een MSR. Bij een MSR krijg je alle gebouwen die het model aan dat station hangt, ook over buurtgrenzen heen. De app bouwt elke betrokken buurt op en houdt de gebouwen van het station over; de uitkomst is dus gelijk aan die van dezelfde trafo in de buurt. De vlakken op de kaart staan in `profielen/msr_gebieden.json` en zijn getekend rond de panden (`tools/msr_gebieden.py`, draaien na `koppel_trafos.py`). Ze zijn geschat, het is geen kaart van Liander.
+Op het eerste scherm kies je een CBS-buurt of een MSR. Bij een MSR krijg je alle gebouwen die het model aan dat station hangt, ook over buurtgrenzen heen. De app bouwt elke betrokken buurt op en houdt de gebouwen van het station over; de uitkomst is dus gelijk aan die van dezelfde trafo in de buurt. De vlakken op de kaart staan in `profielen/msr_gebieden/<gemeentecode>.json` en zijn getekend rond de panden (`tools/msr_gebieden.py`, draaien na `koppel_trafos.py`). Ze zijn geschat, het is geen kaart van Liander.
+
+## Gemeenten
+
+Beschikbaar: Amsterdam en, als proef, Almere, Nijmegen en Opsterland. De keuzelijst komt uit `profielen/gebieden.json`. Een gemeente toevoegen:
+1. Bouw de buurtpakketten in `buurtlab-data` (Actions, *Buurtpakketten bouwen*).
+2. Draai per gemeente, met de bestanden van Liander: `tools/koppel_trafos.py --gemeente GM0268 …`, `tools/registerverbruik.py --gemeente GM0268 …` en `tools/msr_gebieden.py --gemeente GM0268 …`.
+3. Draai `tools/gebieden.py`.
+
+Vergelijking van de planningspiek met Liander (alleen trafo's in de lijst; percentages vanaf 20 kW):
+
+| Gemeente | Trafo's | Gemiddelde afwijking | Binnen 25% | Som, Liander = 1 | Laadpalen op de juiste trafo |
+|---|---|---|---|---|---|
+| Amsterdam | 2.178 | 85 kW | 46% | 0,95 | 88% |
+| Almere | 737 | 56 kW | 56% | 1,12 | 94% |
+| Nijmegen | 688 | 62 kW | 48% | 1,03 | 91% |
+| Opsterland | 212 | 46 kW | 37% | 1,28 | 97% |
+
+De factor 0,07 in de planningspiek is op Amsterdam gekozen en is voor Almere en Opsterland te hoog. Over de vier gemeenten samen past ongeveer 0,05 beter. Het verbruik per laadpaal (15.950 kWh) past in alle vier. Het laden op het werk (9,3 kWh per m²) is buiten Amsterdam te laag: daar komt dezelfde berekening op 14 tot 16. Het raster is hooguit 700 vakken van 12 m; oudere pakketten met 160 vakken houden hun raster.
 
 ## Startsituatie volgens het CBS
 
