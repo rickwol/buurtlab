@@ -62,6 +62,10 @@ hr{border:0;border-top:1px solid var(--line);margin:18px 0}
 .fld input,.fld select{min-height:44px;padding:0 10px;border:1px solid var(--line);border-radius:9px;background:var(--soft);width:100%}
 .gbar{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center}.gnav{display:flex;gap:4px}.gnav .btn{padding:0 12px}.gnav input{min-height:44px;padding:0 10px;border:1px solid var(--line);border-radius:10px;background:var(--panel)}
 .seg{display:flex;border:1px solid var(--line);border-radius:10px;background:var(--panel);overflow:hidden}.seg button{min-height:42px;padding:0 14px;border:0;background:none;cursor:pointer}.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}.seg button:focus-visible,.gnav input:focus-visible{outline:3px solid var(--blue);outline-offset:-3px}
+.ib{display:inline-grid;place-items:center;width:20px;height:20px;padding:0;border:1px solid var(--mute);border-radius:50%;background:none;color:var(--mute);font:italic 600 13px/1 Georgia,serif;cursor:pointer;position:relative;vertical-align:middle;flex:none}
+.ib::after{content:"";position:absolute;inset:-12px}.ib:hover,.ib[aria-expanded=true]{background:var(--ink);border-color:var(--ink);color:var(--bg)}.ib:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+.uitleg:not(.open){display:none!important}.uitleg{margin:4px 0 12px;padding:8px 10px;background:var(--soft);border-radius:8px}
+.met-i{position:relative}.met-i>.ib{position:absolute;right:0;top:0}.met-i>.fld>span{padding-right:32px}.kop-i{display:flex;align-items:center;gap:10px;margin-bottom:10px}.steer .kop-i h2,.kop-i h2{margin:0}
 .mxb{display:flex;gap:2px;height:8px;margin-bottom:12px}.mxb i{display:block;border-radius:2px}.mxb i:first-child{border-radius:4px 2px 2px 4px}.mxb i:last-child{border-radius:2px 4px 4px 2px}.mxb i:only-child{border-radius:4px}
 .mx{display:grid;grid-template-columns:minmax(0,1fr) auto 3em;gap:0 8px;align-items:baseline;font-size:15px;cursor:pointer}.mx small{color:var(--mute);font-size:13px}.mx b{text-align:right;font-variant-numeric:tabular-nums}
 .mxs{grid-column:1/-1;position:relative;height:34px}.mxs input{width:100%;height:24px;margin:0;accent-color:var(--c);cursor:pointer}
@@ -151,14 +155,14 @@ table.tt{width:100%;border-collapse:collapse;font-size:15px;margin:8px 0}.tt th{
     <div class="load" id="loading">Kwartierprofielen 2024 laden…</div>
   </section>
   <aside class="side">
-    <p class="lab">Verwachte piek laagspanningsnet (kwartiergemiddelde)</p>
+    <p class="lab">Verwachte piek laagspanningsnet <button type="button" class="ib" data-i="k-opb" aria-expanded="false" aria-label="Uitleg over de verwachte piek">i</button></p>
     <p class="big"><span id="k-peak">0</span> <small>kW</small></p>
     <p class="delta" id="k-delta"></p>
     <p class="lab" id="k-when"></p>
-    <p class="note" id="k-opb" style="margin:0 0 10px"></p>
+    <p class="note uitleg" id="k-opb"></p>
     <div class="meter" id="meter"><i id="k-bar" style="width:0"></i></div>
-    <div class="row"><span id="k-load"></span><label class="trafo">Netcapaciteit <input id="trafo" type="number" min="50" max="50000" step="10" inputmode="numeric"> kVA</label></div>
-    <p class="grid-info" id="grid-info" hidden></p>
+    <div class="row"><span id="k-load"></span><label class="trafo">Netcapaciteit <input id="trafo" type="number" min="50" max="50000" step="10" inputmode="numeric"> kVA <button type="button" class="ib" data-i="grid-info" aria-expanded="false" aria-label="Uitleg over de netcapaciteit" id="i-grid">i</button></label></div>
+    <p class="note uitleg" id="grid-info" hidden></p>
     <dl class="mini">
       <dt>Jaarafname</dt><dd id="k-yr"></dd>
       <dt>Piek teruglevering</dt><dd id="k-exp"></dd>
@@ -168,30 +172,35 @@ table.tt{width:100%;border-collapse:collapse;font-size:15px;margin:8px 0}.tt th{
       <dt>Woningen / laadpunten</dt><dd id="k-cnt"></dd>
     </dl>
     <hr>
-    <div class="steer" id="scen" hidden>
-      <h2>Buurtscenario</h2>
-      <p class="note">Past alle gebouwen in de buurt tegelijk aan. Losse aanpassingen per gebouw worden hierbij overschreven.</p>
-      <label class="fld"><span>Elektrische auto's: <b id="sc-ev-o"></b></span><input id="sc-ev" type="range" min="0" max="100" step="1"></label>
-      <p class="note" id="sc-ev-note"></p>
+    <div class="steer" id="scen">
+      <div class="kop-i"><h2 id="scen-kop">Buurtscenario</h2><button type="button" class="ib" data-i="scen-uit" aria-expanded="false" aria-label="Uitleg buurtscenario" data-buurt>i</button></div>
+      <p class="note uitleg" id="scen-uit" data-buurt>Past alle gebouwen in de buurt tegelijk aan. Losse aanpassingen per gebouw worden hierbij overschreven.</p>
+      <div data-buurt><div class="met-i"><label class="fld"><span>Elektrische auto's: <b id="sc-ev-o"></b></span><input id="sc-ev" type="range" min="0" max="100" step="1"></label><button type="button" class="ib" data-i="sc-ev-note" aria-expanded="false" aria-label="Uitleg elektrische auto's">i</button></div>
+      <p class="note uitleg" id="sc-ev-note"></p></div>
+      <div class="met-i"><label class="fld"><span>Laadstrategie</span><select id="strat"></select></label><button type="button" class="ib" data-i="strat-note" aria-expanded="false" aria-label="Uitleg laadstrategie">i</button></div>
+      <p class="note uitleg" id="strat-note"></p>
+      <label class="fld" id="nb-wrap"><span>Maximaal laadvermogen tussen 16 en 21 uur (kW)</span><input id="nbkw" type="number" min="0" max="22" step="0.1"></label>
+      <div data-buurt>
       <div id="sc-mix" role="group" aria-labelledby="mx-kop">
-        <p class="note" id="mx-kop" style="margin:0 0 6px">Verwarming van de woningen</p>
+        <div class="met-i"><p class="note" id="mx-kop" style="margin:0 0 6px">Verwarming van de woningen</p><button type="button" class="ib" data-i="mx-note" aria-expanded="false" aria-label="Uitleg verwarming">i</button></div>
+        <p class="note uitleg" id="mx-note"></p>
         <div class="mxb" id="mx-bar" role="img"></div>
         <div id="mx-rijen"></div>
         <button class="btn" id="mx-0" style="margin-top:8px" hidden>Terug naar de huidige verdeling</button>
-        <p class="note" id="mx-note" style="margin-top:8px"></p>
+        <p class="note" id="mx-af" style="margin-top:8px"></p>
       </div>
-      <label class="fld" id="sc-zk-wrap" hidden><span>Welke daken tellen als kansrijk?</span><select id="sc-zk"><option value="0">Geen belemmeringen (RVO-definitie)</option><option value="1">Hooguit één belemmering</option><option value="9">Alle geschikte daken</option></select></label>
-      <p class="note" id="sc-zk-note"></p>
-      <label class="fld"><span>Zonnepanelen: <b id="sc-pv-o"></b></span><input id="sc-pv" type="range" min="0" max="100" step="5"></label>
-      <p class="note" id="sc-pv-note"></p>
-    </div>
-    <hr id="scen-hr" hidden>
-    <div class="steer">
-      <h2>Sturing</h2>
-      <label class="fld"><span>Laadstrategie</span><select id="strat"></select></label>
-      <label class="fld" id="nb-wrap"><span>Netbewust: maximaal laadvermogen tussen 16 en 21 uur (kW)</span><input id="nbkw" type="number" min="0" max="22" step="0.1"></label>
-      <p class="note" id="strat-note"></p>
-      <p class="note">Batterijen plaats je via de bouwbalk.</p>
+      <div id="sc-zk-wrap" hidden><div class="met-i"><label class="fld"><span>Welke daken tellen als kansrijk?</span><select id="sc-zk"><option value="0">Geen belemmeringen (RVO-definitie)</option><option value="1">Hooguit één belemmering</option><option value="9">Alle geschikte daken</option></select></label><button type="button" class="ib" data-i="sc-zk-note" aria-expanded="false" aria-label="Uitleg kansrijke daken">i</button></div>
+      <p class="note uitleg" id="sc-zk-note"></p></div>
+      <div class="met-i"><label class="fld"><span>Zonnepanelen: <b id="sc-pv-o"></b></span><input id="sc-pv" type="range" min="0" max="100" step="5"></label><button type="button" class="ib" data-i="sc-pv-note" aria-expanded="false" aria-label="Uitleg zonnepanelen">i</button></div>
+      <p class="note uitleg" id="sc-pv-note"></p></div>
+      <div class="met-i"><label class="fld"><span>Buurtbatterij: <b id="bb-o">geen</b></span><input id="bb-kwh" type="range" min="0" max="5000" step="50" value="0"></label><button type="button" class="ib" data-i="bb-note" aria-expanded="false" aria-label="Uitleg buurtbatterij">i</button></div>
+      <p class="note uitleg" id="bb-note">Schuif omhoog en de batterij staat er meteen, naast de zwaarst belaste trafo. Terug naar 0 haalt hem weer weg. Hij stuurt op de belasting van de hele buurt, ook al hangt hij aan één trafo. Bij peak shaving zoekt Buurtlab zelf het laagste vermogen waaronder de batterij de buurtpiek het hele jaar kan houden; vul een doel in om dat zelf te bepalen. De app kent daarbij het hele jaar vooraf, dus in de praktijk haal je iets minder. Meer batterijen plaats je met de bouwbalk in de kaart.</p>
+      <div id="bb-meer" hidden>
+        <div class="two"><label class="fld"><span>Vermogen (kW)</span><input id="bb-kw" type="number" min="1" max="10000"></label><label class="fld"><span>Doel (kW)</span><input id="bb-doel" type="number" min="0" max="50000" placeholder="automatisch"></label></div>
+        <label class="fld"><span>Strategie</span><select id="bb-strat"></select></label>
+        <label class="fld" id="bb-trafo-w"><span>Aan trafo</span><select id="bb-trafo"></select></label>
+        <p class="note" id="bb-uit"></p>
+      </div>
     </div>
     <hr>
     <div class="ed" id="editor"></div>
@@ -206,25 +215,26 @@ table.tt{width:100%;border-collapse:collapse;font-size:15px;margin:8px 0}.tt th{
       <button class="btn" id="g-piek">Naar de piek</button><button class="btn" id="g-buurt" hidden>Toon hele buurt</button>
     </div>
     <p class="note" id="g-lab" style="margin:8px 0 0"></p>
-    <div class="leg"><span><i style="background:var(--base)"></i>Basisverbruik</span><span><i style="background:var(--heat)"></i>Warmte</span><span><i style="background:var(--blue)"></i>Laden</span><span><i style="background:var(--bat)"></i>Batterij</span><span><i style="background:var(--pv)"></i>Zon</span><span><i class="ln" style="background:var(--ink)"></i>Netto</span><span id="g-ref"><i class="ln" style="background:var(--mute)"></i>Zonder sturing</span><span>Reeksen zonder toeslag en netverlies</span></div>
+    <div class="leg"><span><i style="background:var(--base)"></i>Basisverbruik</span><span><i style="background:var(--heat)"></i>Warmte</span><span><i style="background:var(--blue)"></i>Laden</span><span><i style="background:var(--bat)"></i>Batterij</span><span><i style="background:var(--pv)"></i>Zon</span><span><i class="ln" style="background:var(--ink)"></i>Netto</span><span id="g-ref"><i class="ln" style="background:var(--mute)"></i>Zonder sturing</span><button type="button" class="ib" data-i="week-uit" aria-expanded="false" aria-label="Uitleg over de grafiek">i</button></div>
+    <p class="note uitleg" id="week-uit">Kwartierwaarden zonder toeslag voor toeval en zonder netverlies. Klik op een dag om erop in te zoomen.</p>
     <div class="fig" id="f-week"><svg role="img" aria-label="Netbelasting in de gekozen periode"></svg></div>
   </div>
   <div>
     <h2 id="t-ldc">Jaarduurkromme</h2>
-    <div class="leg"><span>Netto belasting van de hele buurt per kwartier, gesorteerd van hoog naar laag</span></div>
+    <div class="leg"><span>Hele buurt</span><button type="button" class="ib" data-i="ldc-uit" aria-expanded="false" aria-label="Uitleg jaarduurkromme">i</button></div>
+    <p class="note uitleg" id="ldc-uit">Netto belasting per kwartier over het hele jaar, gesorteerd van hoog naar laag.</p>
     <div class="fig" id="f-ldc"><svg role="img" aria-label="Jaarduurkromme"></svg></div>
   </div>
 </section>
 <section class="band trf" id="trafos" hidden>
-  <h2>Belasting per trafo</h2><p class="note" id="trafo-sub"></p>
-  <label class="fld" style="max-width:420px"><span>Grote gebouwen krijgen een eigen klanttrafo vanaf (kW, 0 = nooit; de helft als er een middenspanningskabel bij het pand eindigt)</span><input id="kgrens" type="number" min="0" max="10000" step="10"></label>
+  <div class="kop-i"><h2>Belasting per trafo</h2><button type="button" class="ib" data-i="trafo-uit" aria-expanded="false" aria-label="Uitleg belasting per trafo">i</button></div><div class="note uitleg" id="trafo-uit"><p><b>Verwacht:</b> schatting van de piek die je op deze trafo zou meten, inclusief 2% netverlies. <b>Planning:</b> dezelfde piek met een ruimere toeslag voor toeval. Vergelijk die met de piek van Liander, want dat is ook een berekende waarde. De belasting is de planningspiek (of de teruglevering) ten opzichte van de capaciteit.</p>
+  <p>De trafo per gebouw is geschat met de kabelkaart van Liander, en overgenomen van laadpalen op dezelfde kabel waar dat kan. Bij laadpalen die niet waren meegenomen klopt de trafo in 88% van de gevallen. Capaciteit, NBL-limiet en piek komen uit de open data van Liander. Klik op een trafo om zijn gebouwen in 3D te kleuren en hem aan te passen. Nog een keer klikken of Esc heft de selectie op.</p><p><b>Eigen klanttrafo:</b> grote gebouwen vanaf deze grens krijgen een eigen trafo (0 = nooit). Eindigt er een middenspanningskabel bij het pand, dan geldt de helft.</p></div><p class="note" id="trafo-sub"></p>
+  <label class="fld" style="max-width:420px"><span>Eigen klanttrafo voor grote gebouwen vanaf (kW)</span><input id="kgrens" type="number" min="0" max="10000" step="10"></label>
   <div class="scroll"><table class="tt"><thead><tr><th>Trafo</th><th>Objecten / woningen</th><th>Verwacht (kW)</th><th>Planning (kW)</th><th>Liander (kW)</th><th>Capaciteit (kW)</th><th>Terug (kW)</th><th>Belasting</th></tr></thead><tbody id="trafo-rows"></tbody></table></div>
-  <p class="note"><b>Verwacht:</b> schatting van de piek die je op deze trafo zou meten, inclusief 2% netverlies. <b>Planning:</b> dezelfde piek met een ruimere toeslag voor toeval. Vergelijk die met de piek van Liander, want dat is ook een berekende waarde. De belasting is de planningspiek (of de teruglevering) ten opzichte van de capaciteit.</p>
-  <p class="note">De trafo per gebouw is geschat met de kabelkaart van Liander, en overgenomen van laadpalen op dezelfde kabel waar dat kan. Bij laadpalen die niet waren meegenomen klopt de trafo in 88% van de gevallen. Capaciteit, NBL-limiet en piek komen uit de open data van Liander. Klik op een trafo om zijn gebouwen in 3D te kleuren en hem aan te passen. Nog een keer klikken of Esc heft de selectie op.</p>
 </section>
 <section class="band who">
-  <div><h2>Wie bepaalt de piek?</h2><p class="note" id="who-sub"></p><div id="contrib"></div></div>
-  <div class="cmp"><h2>Opbouw op het piekkwartier</h2><p class="note">Bijdrage per verbruikssoort op het moment van de buurtpiek.</p><div id="comp"></div></div>
+  <div><div class="kop-i"><h2>Wie bepaalt de piek?</h2><button type="button" class="ib" data-i="who-sub" aria-expanded="false" aria-label="Uitleg wie de piek bepaalt">i</button></div><p class="note uitleg" id="who-sub"></p><div id="contrib"></div></div>
+  <div class="cmp"><div class="kop-i"><h2>Opbouw op het piekkwartier</h2><button type="button" class="ib" data-i="cmp-uit" aria-expanded="false" aria-label="Uitleg opbouw">i</button></div><p class="note uitleg" id="cmp-uit">Bijdrage per verbruikssoort op het moment van de buurtpiek. De som van de losse gebouwpieken is hoger, omdat niet alles tegelijk piekt.</p><div id="comp"></div></div>
 </section>
 <section class="band" style="padding-top:0">
   <details><summary>Bronnen en rekenaannames</summary><ul>
