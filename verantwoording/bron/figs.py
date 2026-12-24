@@ -62,11 +62,12 @@ for a,(k,kwh,tt) in zip(ax,[('straat',7975,'Openbaar (7.975 kWh per laadpunt)'),
   for n,v in zip(Ns,y):a.annotate(f'{v:.1f}'.replace('.',','),(n,v),textcoords='offset points',xytext=(4,5),fontsize=7,color=PUR)
 ax[0].set_ylim(0,12.5);ax[0].set_ylabel('jaarpiek per laadpunt (kW)');ax[1].legend(fontsize=8)
 fig.tight_layout();fig.savefig('fig/f5_gelijktijdigheid.png');plt.close()
-fig,ax=plt.subplots(1,2,figsize=(7.2,2.6),sharey=True)
-for j,(a,tt) in enumerate(zip(ax,['Werkdag','Weekend'])):
-  for k,l,c in [('straat','Openbaar',PUR),('thuis','Thuis',PINK),('werk','Werk',TEAL),('bezoek','Bezoek (winkels)',ORA)]: a.plot(t,D['dag'][k][j],color=c,lw=1.6,label=l)
-  a.set_title(tt,loc='left');a.set_xticks([0,6,12,18,24]);a.set_xlabel('uur van de dag')
-ax[0].set_ylabel('vermogen / jaargemiddelde (–)');ax[1].legend(fontsize=8)
+W=json.load(open('liev_week.json')) # LIEV-profielen, typische week in lokale tijd (tools/laadpatroon.py)
+fig,ax=plt.subplots(1,3,figsize=(7.2,2.5))
+for a,(k,l,c) in zip(ax,[('straat','Openbaar',PUR),('thuis','Thuis',PINK),('werk','Werk',TEAL)]):
+  v=np.array(W[k]).reshape(7,96)[:5].mean(0);a.plot(t,D['dag'][k][0],color=c,lw=1.8,label='Buurtlab');a.plot(t,v,color=DARK,lw=1,ls='--',label='LIEV')
+  a.set_title(l,loc='left');a.set_xticks([0,6,12,18,24]);a.set_xlabel('uur van de dag');a.legend(fontsize=7.5)
+ax[0].set_ylabel('vermogen / jaargemiddelde (–)');fig.tight_layout()
 fig.savefig('fig/f7_laadpatronen.png');plt.close()
 # F6 verbruik per woning naar oppervlakte
 fig,ax=plt.subplots(figsize=(7.2,2.4));mm=[25,50,75,100,150,250];kk=np.array([1150,1280,1780,2130,2920,3970])

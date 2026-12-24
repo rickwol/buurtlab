@@ -78,7 +78,7 @@ python3 tools/registerverbruik.py --kv verbruiksdata-kv-2026.csv --laadpaal laad
 
 ## Openbare laadpalen
 
-De ligging en de trafo komen uit de laadpuntenlijst van Liander: 3.456 laadpalen in Amsterdam, elk met twee laadpunten van 7.975 kWh per jaar. Voor 476 palen staat er geen ligging in de lijst; die staan bij hun trafo. Per trafo is er één object met alle palen. Het sessiepatroon is geijkt op de dagvorm van het ElaadNL-profiel (`ev_normaal`). De huidige e-auto's krijgen dan geen eigen laadpunt meer bij de woning: wie thuis laadt, zit al in het registerverbruik. Extra auto's uit een scenario krijgen een laadplek naar type gebouw.
+De ligging en de trafo komen uit de laadpuntenlijst van Liander: 3.456 laadpalen in Amsterdam, elk met twee laadpunten van 7.975 kWh per jaar. Voor 476 palen staat er geen ligging in de lijst; die staan bij hun trafo. Per trafo is er één object met alle palen. Het tijdstip van laden volgt het LIEV-profiel voor publiek laden (zie *Tijdstip van laden*). De huidige e-auto's krijgen dan geen eigen laadpunt meer bij de woning: wie thuis laadt, zit al in het registerverbruik. Extra auto's uit een scenario krijgen een laadplek naar type gebouw.
 
 ### Laadplek naar type gebouw
 
@@ -96,6 +96,10 @@ De ligging en de trafo komen uit de laadpuntenlijst van Liander: 3.456 laadpalen
 
 SlimLaden gebruikt voor alle auto's bij een MSR één gemiddeld profiel.
 
+### Tijdstip van laden
+
+De losse sessies volgen de LIEV WP4-profielen (ElaadNL) voor thuis, publiek en werk. `tools/laadpatroon.py` zet die om naar lokale tijd en berekent per kwartier van een typische week de aankomstkans waarbij ongestuurd laden het profiel oplevert (`profielen/laadpatroon.json`). Bezoek bij winkels volgt het publieke profiel. Aantal sessies, energie, vermogen en verblijfsduur zijn aannames.
+
 ## Verwachte piek en planningspiek
 
 De profielen zijn gemiddelden van veel aansluitingen. Bij weinig aansluitingen valt de echte piek hoger uit. V is het jaarverbruik van een trafo in kWh, zonder laden.
@@ -106,10 +110,10 @@ De piek in de open data van Liander is geen meting, maar een waarde die Liander 
 
 | | Vorige versie | Nu |
 |---|---|---|
-| Gemiddelde afwijking per trafo | 104 kW | 84 kW |
+| Gemiddelde afwijking per trafo | 104 kW | 85 kW |
 | Binnen 25% van Liander | 38% | 46% |
 | Binnen een factor 2 | 71% | 80% |
-| Som van alle trafo's, Liander = 1 | 0,83 | 0,94 |
+| Som van alle trafo's, Liander = 1 | 0,83 | 0,95 |
 | Correlatie per buurt | 0,85 | 0,94 |
 
 De percentages gelden voor de 2.105 trafo's met een piek vanaf 20 kW. Per trafo blijft de onzekerheid dus groot. De grootste restfouten zijn grote klanten en stations waar het net anders openstaat dan geschat.
@@ -155,7 +159,7 @@ Coördinaten: RD naar WGS84 met de benaderingsformules (ongeveer 0,3 m nauwkeuri
 - `index.html`: opmaak
 - `app.js`: model, 3D (Three.js via CDN), editor en import
 - `geo.js`: kaartlagen (3DBAG, BGT, bouwvlakken) en het bouwraster
-- `profielen/profielen_2024.csv`: kwartierprofielen (gemiddelde = 1), temperatuur en day-ahead-prijs, in lokale tijd met zomertijd. De bronreeksen stonden op verschillende klokken; `profielen/naar_lokaal.py` beschrijft per reeks de omzetting. De kolommen `thuis_*`, `publiek_*` en `werk_*` gebruikt de app niet en zijn niet omgezet
+- `profielen/profielen_2024.csv`: kwartierprofielen (gemiddelde = 1), temperatuur en day-ahead-prijs, in lokale tijd met zomertijd. De bronreeksen stonden op verschillende klokken; `profielen/naar_lokaal.py` beschrijft per reeks de omzetting. De kolommen `thuis_*`, `publiek_*` en `werk_*` gebruikt de app niet en zijn niet omgezet; `tools/laadpatroon.py` leest ze en corrigeert kalender en tijd
 - `profielen/ev_msr.json`: per MSR uit SlimLaden `[lon, lat, adrespunten (max 100), EV's, personenauto's]`
 - `profielen/koppeling/<buurtcode>.json`: `t` = trafo's `[stationsnummer, lon·1e5, lat·1e5, capaciteit kW, NBL kW, jaarpiek kW, naam, aantal transformatoren]`, `p` = per pand het volgnummer in `t`; negatief (−1 = nummer 0) als de trafo uit laadpaaldata volgt, `k` = panden waar een middenspanningskabel eindigt, `n` = nieuwbouw zonder bekende trafo, `l` = openbare laadpalen `[volgnummer in t, lon·1e5, lat·1e5]`. Stations buiten de lijst hebben capaciteit, piek en aantal 0
 - `profielen/verbruik/<buurtcode>.json`: `w` = kWh per woning per pand, `u` = per pand en functie `[kWh kleine aansluitingen, kWh grote aansluitingen, m² grote aansluitingen]`
