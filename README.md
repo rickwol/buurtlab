@@ -91,7 +91,7 @@ De percentages gelden voor de 2.105 trafo's met een piek vanaf 20 kW. Per trafo 
 - **Kabelmodel:** de goedkoopste route langs de laagspanningskabels, met 100 m toeslag per kast en een voorkeur voor grotere trafo's. Bekende laadpalen tellen mee als extra vertrekpunt.
 - **Correctie met laadpalen:** hebben alle laadpalen op een kabelstuk (tussen kasten en stations) dezelfde trafo, en ligt de dichtstbijzijnde binnen 100 m, dan geldt die trafo.
 - **Geen kabelroute** (ongeveer 6% van de adrespunten): het dichtstbijzijnde station.
-- **Stations buiten de lijst:** de knelpuntenlijst van Liander is niet compleet. Een station op de kabelkaart zonder station uit de lijst binnen 15 m en met minstens 5 laagspanningskabels doet ook mee: 246 in Amsterdam. Hun nummer volgt waar dat kan uit de laadpuntenlijst. Capaciteit en piek zijn niet bekend; in de netcapaciteit van een buurt tellen ze mee met 500 kW.
+- **Stations buiten de lijst:** de knelpuntenlijst van Liander is niet compleet. Een station op de kabelkaart zonder station uit de lijst binnen 15 m en met minstens 5 laagspanningskabels doet ook mee. In Amsterdam voeden 234 van die stations samen ongeveer 61.000 woningen. Hun nummer volgt waar dat kan uit de laadpuntenlijst. Capaciteit en piek zijn niet bekend; in de netcapaciteit van een buurt tellen ze mee met 500 kW.
 
 Score op 2.952 laadpalen in Amsterdam die niet waren meegenomen: 88% juist; bij stations die niet in de lijst staan 83%. Voor gebouwen zelf is er geen controle. De grootste foutbron zijn de open punten in het net; die staan niet op de kaart. Voor een buurt zonder bestand in `profielen/koppeling/` geldt het dichtstbijzijnde adrespunt uit SlimLaden.
 
