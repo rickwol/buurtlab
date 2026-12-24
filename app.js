@@ -27,8 +27,8 @@ const SCHED={
 const wDhw=[.1,.05,.05,.05,.1,.4,1.4,1.8,1.2,.7,.5,.5,.5,.4,.4,.5,.7,1,1.3,1.4,1.2,.9,.5,.25];
 async function loadData(){
  // compacte binaire profielen (uint16 per kolom, zie profielen/maak_bin.py); bron: profielen_2024.csv
- const [meta,buf]=await Promise.all([fetch('profielen/profielen_2024.json?v=2').then(r=>r.json()),fetch('profielen/profielen_2024.bin?v=2').then(r=>{if(!r.ok)throw new Error('HTTP '+r.status);return r.arrayBuffer()})]);
- const U=new Uint16Array(buf);P={};
+ const [meta,buf,lp]=await Promise.all([fetch('profielen/profielen_2024.json?v=2').then(r=>r.json()),fetch('profielen/profielen_2024.bin?v=2').then(r=>{if(!r.ok)throw new Error('HTTP '+r.status);return r.arrayBuffer()}),fetch('profielen/laadpatroon.json').then(r=>{if(!r.ok)throw new Error('HTTP '+r.status);return r.json()})]);
+ const U=new Uint16Array(buf);P={};zetLaad(lp);
  meta.cols.forEach((c,k)=>{const a=new Float32Array(Q),o=k*meta.q,sc=(c.hi-c.lo)/65535;for(let q=0;q<Q;q++)a[q]=c.lo+U[o+q]*sc;P[c.n]=a});
  try{TRAFO=await (await fetch('profielen/trafos_liander.json')).json()}catch(e){TRAFO={}}
  const T=P.temp;S.heat=new Float32Array(Q);S.dhw=new Float32Array(Q);
@@ -107,9 +107,15 @@ function termen(o){const ty=TYPES[o.type],t=[];if(ty.cat==='l'||ty.cat==='b')ret
 const JAAR={},jaar=u=>JAAR[u]??(JAAR[u]=unit(u).reduce((s,v)=>s+v,0)*DT);
 const warmteKwh=o=>P?termen(o).reduce((s,[k,u,c])=>k==='h'?s+c*jaar(u):s,0):0;
 const pattern=o=>{const c=TYPES[o.type].cat;return c==='w'?(o.lpo==='straat'?'straat':'thuis'):o.type==='winkel'?'publiek':c==='u'?'werk':o.gebruik};
-/* Patroon 'straat' is de openbare laadpaal: overdag losse bezoeken, 's avonds bewoners die tot de ochtend blijven staan. Sessies van
-   gemiddeld 19 kWh met een lange staart; 20% laadt op 3,7 kW, 10% op 7,4 en de rest op 11 kW. Geijkt op de dagvorm van het
-   ElaadNL-profiel (ev_normaal). Daarna worden de sessies geschaald tot het jaartotaal per laadpunt klopt. */
+/* Wanneer auto's laden komt uit de LIEV WP4-profielen (ElaadNL) voor thuis, publiek en werk. profielen/laadpatroon.json geeft per kwartier van
+   een typische week de aankomstkans waarbij ongestuurd laden dat profiel oplevert, plus een seizoensfactor (tools/laadpatroon.py).
+   Bezoek bij winkels volgt het publieke profiel. Aannames, want ze staan niet in LIEV: aantal sessies, energie, vermogen en verblijfsduur.
+   Openbaar: gemiddeld 19 kWh met een lange staart; 20% laadt op 3,7 kW, 10% op 7,4 en de rest op 11 kW. */
+let LAAD=null; // {thuis|straat|werk: {c: cumulatief per dag, w: gewicht per weekdag, s: seizoen}}
+function zetLaad(j){LAAD={};for(const k of['thuis','straat','werk']){const a=j[k].a,c=[],w=[];for(let d=0;d<7;d++){let t=0;const x=new Float32Array(97);for(let q=0;q<96;q++)x[q+1]=t+=a[d*96+q];c.push(x);w.push(t/10000)}
+ let n=0;const av=[0,0];for(let d=0;d<7;d++)av[d>4?1:0]+=(c[d][96]-c[d][64])/(d>4?2:5)/1e4;LAAD[k]={c,w,s:j[k].s,av}}}
+function komt(L,d,r){const c=L.c[dow(d)],x=r()*c[96];let a=0,b=96;while(b-a>1){const m=(a+b)>>1;if(c[m]<=x)a=m;else b=m}return(a+(x-c[a])/Math.max(1e-6,c[b]-c[a]))/4}
+const MND=(()=>{const m=new Uint8Array(DAYS);let d=0;MD.forEach((n,k)=>{for(let i=0;i<n&&d<DAYS;i++)m[d++]=k});return m})();
 const PAAL_KWH=7975; // per laadpunt per jaar, twee per laadpaal: meerverbruik van Amsterdamse postcodes met laadpalen (tools/registerverbruik.py)
 /* Waar laden de extra elektrische auto's? Dat hangt af van het gebouw. Verdeling van de kilometers: Nationaal Laadonderzoek 2025 (RVO).
    Vrijstaande en twee-onder-een-kapwoningen hebben een eigen laadpunt (81% thuis, 5% openbaar, 6% werk, 7% snellader), flats en rijwoningen
@@ -125,16 +131,16 @@ function verdeelLaden(objs,ex,apa){let t=0,s=0,w=0; // ex = extra aandeel elektr
    else{s+=a*.63*AUTO_KWH/PAAL_KWH;o.lp=Math.floor(s);s-=o.lp;o.evkwh=PAAL_KWH;o.lpo='straat'}}
   else if(c==='u'&&o.src&&WERK_F.includes(o.func)){w+=o.m2*WERK_M2*ex/WERK_KWH;o.lp=Math.floor(w);w-=o.lp;o.evkwh=WERK_KWH}}}
 function sessions(o,idx){
- const out=[],n=o.lp|0,kw=+o.lpkw,kwhY=+o.evkwh,pat=pattern(o);if(!n||!kwhY||!kw)return out;
- const straat=pat==='straat',sd=Math.min(1.9,kwhY/(365*19)); // sessies per laadpunt per dag
+ const out=[],n=o.lp|0,kw=+o.lpkw,kwhY=+o.evkwh,pat=pattern(o);if(!n||!kwhY||!kw||!LAAD)return out;
+ const straat=pat==='straat',L=LAAD[pat]||LAAD.straat,sd=Math.min(1.9,kwhY/(365*19)); // sessies per laadpunt per dag
+ const nacht=r=>clamp(7.3+gauss(r)*.8,5,10); // vertrek in de ochtend
  for(let p=0;p<n;p++){const r=rngF(o.id*7919+p*104729+13),i0=out.length;let busy=0;
-  for(let d=0;d<DAYS;d++){const s=[];
-   if(pat==='thuis'){if(r()<.42){const a=clamp(18.2+gauss(r)*2.2,11,23.8);s.push([a,24+clamp(7.3+gauss(r)*.8,5,10),kwhY/(365*.42)])}}
-   else if(pat==='werk'){if(dow(d)<5&&r()<.6){const a=clamp(8.2+gauss(r)*.9,5.5,12);s.push([a,a+clamp(8.5+gauss(r)*.8,4,11),kwhY/(261*.6)])}}
-   else if(straat){const av=dow(d)<5?.35:.1,zet=(a,b)=>{const x=r();s.push([a,b,kwhY/(365*sd)*Math.min(4,.2-.8*Math.log(1-r())),Math.min(kw,x<.2?3.7:x<.3?7.4:11)])};
-    for(let j=0;j<2;j++)if(r()<sd*(1-av)/2){const a=7+r()*16;zet(a,a+2.8+r()*4.3)}
-    if(r()<sd*av)zet(Math.min(23.8,16.25-3.7*Math.log(1-r()*.98)),24+clamp(7.3+gauss(r)*.8,5,10));s.sort((x,y)=>x[0]-y[0])}
-   else{const k=Math.floor(r()*3.2);for(let j=0;j<k;j++){const a=8+r()*14;s.push([a,a+1.5+r()*3.5,kwhY/(365*1.125)])}s.sort((x,y)=>x[0]-y[0])}
+  for(let d=0;d<DAYS;d++){const s=[],w=L.w[dow(d)],m=L.s[MND[d]];
+   if(pat==='thuis'){if(r()<.42*w){const a=komt(L,d,r),v=nacht(r);s.push([a,a>=15?24+v:a<4?v:a+3+r()*5,m*kwhY/(365*.42)])}}
+   else if(pat==='werk'){if(r()<.43*w){const a=komt(L,d,r);s.push([a,a<10?a+clamp(8.5+gauss(r)*.8,4,11):Math.max(a+3,17.5+gauss(r)*.8),m*kwhY/(365*.43)])}}
+   else if(straat){const pb=(dow(d)<5?.35:.1)/Math.max(.05,L.av[dow(d)<5?0:1]); // deel van de aankomsten vanaf 16 uur dat tot de ochtend blijft (bewoners)
+    for(let j=0;j<2;j++)if(r()<sd*w/2){const a=komt(L,d,r),x=r(),e=m*kwhY/(365*sd)*Math.min(4,.2-.8*Math.log(1-r()));s.push([a,a>=16&&r()<pb?24+nacht(r):a+2.8+r()*4.3,e,Math.min(kw,x<.2?3.7:x<.3?7.4:11)])}s.sort((x,y)=>x[0]-y[0])}
+   else{for(let j=0;j<2;j++)if(r()<.5625*w){const a=komt(L,d,r);s.push([a,a+1.5+r()*3.5,m*kwhY/(365*1.125)])}s.sort((x,y)=>x[0]-y[0])}
    for(const [a,dp,e0,ks] of s){let aq=Math.max(d*QD+Math.round(a*4),busy);const dq=Math.min(Q,d*QD+Math.round(dp*4));if(aq>=dq)continue;
     const vd=d*QD+Math.round(dp*4); // sessies die over de jaargrens lopen: alleen het deel binnen het rekenjaar
     const k=ks||kw,e=Math.min((ks?e0:e0*(.5+r()))*(vd>Q?(Q-aq)/(vd-aq):1),k*(dq-aq)*DT);out.push([aq,dq,e,k,idx]);busy=dq}}
