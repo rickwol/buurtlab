@@ -3,7 +3,7 @@ mpl.use('Agg');import matplotlib.pyplot as plt
 from matplotlib import font_manager as fm
 fm.fontManager.addfont('/usr/share/fonts/truetype/google-fonts/ofl/opensans/OpenSans[wdth,wght].ttf')
 plt.rcParams.update({'font.family':'Open Sans','font.size':9,'axes.spines.top':False,'axes.spines.right':False,'axes.edgecolor':'#8a8798','axes.labelcolor':'#1e145c','xtick.color':'#55556a','ytick.color':'#55556a','axes.titlesize':10,'axes.titleweight':'bold','axes.titlecolor':'#25167A','legend.frameon':False,'figure.dpi':200,'savefig.bbox':'tight'})
-DARK,PUR,PINK,GREY,TEAL,ORA='#25167A','#351FB7','#F35279','#8a8798','#1b9aaa','#EF741D'
+DARK,PUR,PINK,GREY,TEAL,ORA='#000000','#25167A','#F35279','#7b7889','#0f8494','#D9600F'
 from matplotlib.ticker import FuncFormatter
 CF=FuncFormatter(lambda v,p:('%g'%round(v,2)).replace('.',','))
 _sf=plt.Figure.savefig
@@ -30,7 +30,7 @@ fig.savefig('fig/f1_functies.png');plt.close()
 # F2 temperatuur + COP
 T=d.temp.values
 fig,ax=plt.subplots(1,2,figsize=(7.2,2.5),gridspec_kw={'width_ratios':[1.5,1]})
-dm=T.reshape(-1,96).mean(1);ax[0].plot(np.arange(365),dm,color=PUR,lw=1);ax[0].axhline(15.5,color=PINK,lw=1,ls='--');ax[0].text(5,17.6,'stookgrens 15,5 °C',color=PINK,fontsize=8)
+dm=T.reshape(-1,96).mean(1);ax[0].plot(np.arange(365),dm,color=PUR,lw=1);ax[0].axhline(15.5,color=PINK,lw=1,ls='--');ax[0].text(5,17.6,'stookgrens 15,5 °C',color=DARK,fontsize=8)
 ax[0].set_title('Daggemiddelde temperatuur De Bilt, 2024',loc='left');ax[0].set_ylabel('°C');ax[0].set_xticks([0,91,182,274,364]);ax[0].set_xticklabels(['jan','apr','jul','okt','dec'])
 tt=np.linspace(-10,20,100)
 for lab,lf,col in [('A+',1.15,PUR),('C',1.0,TEAL),('E–G',.85,PINK)]:
