@@ -756,14 +756,16 @@ $('#imp-go').onclick=async()=>{if(!pick_)return;const b=$('#imp-go');b.disabled=
 const PACKS=window.BUURTLAB_PACKS||'https://rickwol.github.io/buurtlab-data/pakketten/';
 // alle bestanden per buurt, MSR en gemeente staan in de repo buurtlab-data, naast de pakketten
 const DATA=PACKS.replace(/pakketten\/$/,'');
+// GitHub Pages laat ongeveer 1 GB per site toe: de gemeenten zijn verdeeld over buurtlab-data en -2, -3 en -4 (rep in profielen/liander.json)
+const dataVan=code=>{const k=LI&&LI.rep&&LI.rep[code.slice(2,6)];return k?DATA.replace('/buurtlab-data/',`/buurtlab-data-${k}/`):DATA};
 // RVO 'Kansrijke daken': per pand het aantal belemmeringen (zon/<buurtcode>.json in buurtlab-data)
 let ZON=null,ZONcode=null;
 const zonCode=b=>b.codes?b.codes.join():b.code; // één of meer buurtcodes met komma's
 async function loadZon(code){if(!code||ZONcode===code)return ZON;ZONcode=code;ZON=null;
- const L=(await Promise.all(code.split(',').map(async c=>{try{const r=await fetch(DATA+'zon/'+encodeURIComponent(c)+'.json');if(r.ok){const j=await r.json();if(j&&j.v===1)return j}}catch(e){}return null}))).filter(Boolean);
+ const L=(await Promise.all(code.split(',').map(async c=>{try{const r=await fetch(dataVan(c)+'zon/'+encodeURIComponent(c)+'.json');if(r.ok){const j=await r.json();if(j&&j.v===1)return j}}catch(e){}return null}))).filter(Boolean);
  if(ZONcode!==code)return ZON;if(L.length)ZON={...L[0],p:Object.assign({},...L.map(j=>j.p))};if(state&&state.buurt&&zonCode(state.buurt)===code)renderScen();return ZON}
 // pakketten staan gecomprimeerd (.json.gz); GitHub Pages stuurt ze als binair bestand, dus zelf uitpakken
-async function getPack(code){if(window.BUURTLAB_NOPACK)return null;try{const r=await fetch(PACKS+encodeURIComponent(code)+'.json.gz');if(!r.ok)return null;
+async function getPack(code){if(window.BUURTLAB_NOPACK)return null;try{const r=await fetch(dataVan(code)+'pakketten/'+encodeURIComponent(code)+'.json.gz');if(!r.ok)return null;
  const buf=new Uint8Array(await r.arrayBuffer());let txt;
  if(buf[0]===0x1f&&buf[1]===0x8b)txt=await new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'))).text();else txt=new TextDecoder().decode(buf);
  const j=JSON.parse(txt);return j&&j.v===1?j:null}catch(e){return null}}
@@ -812,7 +814,7 @@ async function localExtras(polys,x0,y0,x1,y1){await evData();const evl=evLocal(p
 /* MSR-niveau: alle gebouwen aan één station, uit een of meer buurtpakketten. Elke buurt wordt gewoon opgebouwd (dus met zijn eigen CBS-cijfers)
    en daarna op het station gefilterd. De uitkomst is daardoor gelijk aan die van dezelfde trafo in de buurt. m = regel uit msr_gebieden.json */
 const MSRD={}; // gemeentecode -> lijst MSR's; een gemeente wordt geladen zodra zij in beeld komt of gekozen is
-function msrGem(gm){return MSRD[gm]||(MSRD[gm]=(async()=>{const r_=await fetch(`${DATA}msr_gebieden/GM${gm}.json`);if(!r_.ok)throw new Error('HTTP '+r_.status);const j=await r_.json();return j.m.map(r=>({id:r[0],naam:r[1],lon:r[2]/1e5,lat:r[3]/1e5,cap:r[4],nbl:r[5],pk:r[6],ntr:r[7],codes:r[8],won:r[9],
+function msrGem(gm){return MSRD[gm]||(MSRD[gm]=(async()=>{const r_=await fetch(`${dataVan('GM'+gm)}msr_gebieden/GM${gm}.json`);if(!r_.ok)throw new Error('HTTP '+r_.status);const j=await r_.json();return j.m.map(r=>({id:r[0],naam:r[1],lon:r[2]/1e5,lat:r[3]/1e5,cap:r[4],nbl:r[5],pk:r[6],ntr:r[7],codes:r[8],won:r[9],
   polys:r[10].map(p=>p.map(g=>{const u=[];for(let k=0;k<g.length;k+=2)u.push([(r[2]+g[k])/1e5,(r[3]+g[k+1])/1e5]);return u}))}))})().catch(e=>{delete MSRD[gm];throw e}))}
 async function msrData(){await msrGem(GEBIED.gm);const L=await Promise.all(Object.values(MSRD).map(p=>p.catch(()=>[])));return L.flat()}
 async function importMsr(m,opt){const delen=[];loadZon(m.codes.join());
@@ -866,9 +868,9 @@ function ijkCbs(objs,cb,opt,reg){if(!cb)return null;const W=objs.filter(o=>TYPES
   const f=clamp((nut-dhw)/sh,.2,1.5);for(const o of W)o.wf=Math.round(f*1000)/1000;uit.wf=Math.round(f*100)/100;uit.m3=Math.round(cb.m3/(cb.gas/100))}
  return uit}
 /* Pand -> trafo uit het kabelmodel (tools/koppel_trafos.py). Ontbreekt de buurt, dan geldt het dichtstbijzijnde SlimLaden-adrespunt. */
-async function haalKoppeling(code){try{const r=await fetch(DATA+'koppeling/'+encodeURIComponent(code)+'.json');if(r.ok){const j=await r.json();if(j&&j.v===1&&j.t.length)return j}}catch(e){}return null}
+async function haalKoppeling(code){try{const r=await fetch(dataVan(code)+'koppeling/'+encodeURIComponent(code)+'.json');if(r.ok){const j=await r.json();if(j&&j.v===1&&j.t.length)return j}}catch(e){}return null}
 /* Stroom per pand uit het aansluitingenregister van Liander (tools/registerverbruik.py). Ontbreekt de buurt, dan gelden CBS en de kentallen. */
-async function haalVerbruik(code){try{const r=await fetch(DATA+'verbruik/'+encodeURIComponent(code)+'.json');if(r.ok){const j=await r.json();if(j&&j.v===1)return j}}catch(e){}return null}
+async function haalVerbruik(code){try{const r=await fetch(dataVan(code)+'verbruik/'+encodeURIComponent(code)+'.json');if(r.ok){const j=await r.json();if(j&&j.v===1)return j}}catch(e){}return null}
 const CAP_ONB=500; // kW voor een station zonder bekende capaciteit, ongeveer het gemiddelde in Amsterdam
 function buildFromBag({polys,vbos,pands,labels,evl,msrs,kop,reg,code,naam,gemeente,opt}){
  const LB=id=>labels&&labels[id];
@@ -1030,7 +1032,7 @@ function initMap(){
    l.on('mouseover',()=>l.setStyle({fillOpacity:.18}));l.on('mouseout',()=>l.setStyle({fillOpacity:.04}));l.bindTooltip(()=>esc(f.properties.buurtnaam),{sticky:true})}}).addTo(map);
  mLayer=L.geoJSON(null,{style:f=>({renderer:RND,color:f.properties.m.cap?'#1f5eff':'#596372',weight:map.getZoom()<14?.6:1.5,fillColor:'#f35279',fillOpacity:.04}),
   onEachFeature:(f,l)=>{l.on('click',()=>kiesMsr(f.properties.m));l.on('mouseover',()=>l.setStyle({fillOpacity:.25}));l.on('mouseout',()=>l.setStyle({fillOpacity:.04}));l.bindTooltip(()=>'MSR '+esc(f.properties.m.naam),{sticky:true})}});
- fetch(PACKS+'index.json').then(r=>r.ok?r.json():null).then(j=>{if(j)PAKKET=new Set(Object.keys(j))}).catch(()=>{});
+ for(const c of new Set([DATA,...Object.keys(LI&&LI.rep||{}).map(g=>dataVan('GM'+g))]))fetch(c+'pakketten/index.json').then(r=>r.ok?r.json():null).then(j=>{if(j)PAKKET=new Set([...PAKKET||[],...Object.keys(j)])}).catch(()=>{});
  const uit=()=>{if(LI)map.setMinZoom(Math.max(6,map.getBoundsZoom(LI.box)))};uit();map.on('resize',uit); // niet verder uitzoomen dan het hele gebied
  map.fitBounds(GEBIED.box,{animate:false});map.on('zoomend',dunner);map.on('moveend',()=>{clearTimeout(beeldT);beeldT=setTimeout(laadBeeld,250)});if(niveau==='msr')setNiveau(niveau);loadGebied();setTimeout(()=>map.invalidateSize(),50)}
 function loadGebied(){return niveau==='msr'?mGem(GEBIED.gm):haalBuurten('gemeentecode=GM'+GEBIED.gm)}
@@ -1045,7 +1047,7 @@ async function choose(pk,zoom,feat){
   (cb?row('Elektriciteit per woning (CBS 2024)',cb.kwh?nf.format(cb.kwh)+' kWh':null)+row('Aardgaswoningen',cb.gas!=null?cb.gas+'%':null)+row('Stadsverwarming',cb.net!=null?cb.net+'%':null)+row("Auto's per woning",cb.autos!=null?nf1.format(cb.autos):null):'')+
   row('Oppervlakte land',p.oppervlakte_land_in_ha!=null?nf.format(p.oppervlakte_land_in_ha)+' ha':null)+
   (g?row("Trafo's (Liander)",g[0])+row('Capaciteit',nf.format(g[1])+' kW')+row('NBL-limiet',nf.format(g[2])+' kW')+row('Som van de pieken',nf.format(g[3])+' kW'):'')+
-  `</dl>${PAKKET&&!PAKKET.has(pk.code)?'<p class="note" style="margin:8px 0 0"><b>Nog niet doorgerekend.</b> Energie Buurtlab haalt de gebouwen live op; dat duurt langer. Verbruik en trafo\'s zijn hier een grovere schatting.</p>':g?'':'<p class="note" style="margin:8px 0 0">Geen trafodata voor deze buurt; de netcapaciteit wordt geschat.</p>'}`;
+  `</dl>${GEBIEDEN.length&&!GEBIEDEN.some(x=>x.gm===pk.code.slice(2,6))?'<p class="note" style="margin:8px 0 0"><b>Nog niet doorgerekend.</b> '+(PAKKET&&!PAKKET.has(pk.code)?'Energie Buurtlab haalt de gebouwen live op; dat duurt langer. ':'')+'Verbruik en trafo\'s zijn hier een grovere schatting.</p>':g?'':'<p class="note" style="margin:8px 0 0">Geen trafodata voor deze buurt; de netcapaciteit wordt geschat.</p>'}`;
  if(feat&&feat.geometry){await evData();const gm=feat.geometry,e=evLocal(gm.type==='Polygon'?[gm.coordinates]:gm.coordinates);if(pick_===pk&&!e)$('#bcard dl').insertAdjacentHTML('beforeend',row("EV-aandeel auto's",'geen SlimLaden-data'));if(e&&pick_===pk)$('#bcard dl').insertAdjacentHTML('beforeend',row("EV-aandeel auto's (SlimLaden)",nf1.format(e.share*100)+'%')+row("Auto's per adres",nf1.format(e.apa))+row("Gebaseerd op",e.n+" MSR's"))}}
 
 /* ---------- start ---------- */

@@ -185,7 +185,7 @@ Coördinaten: RD naar WGS84 met de benaderingsformules (ongeveer 0,3 m nauwkeuri
 
 ## Bestanden
 
-De app zelf staat in deze repo. Alles per buurt, MSR en gemeente staat in [buurtlab-data](https://github.com/rickwol/buurtlab-data); de app haalt het daar op. De scripts in `tools/` schrijven naar `../buurtlab-data`.
+De app zelf staat in deze repo. Alles per buurt, MSR en gemeente staat in [buurtlab-data](https://github.com/rickwol/buurtlab-data); de app haalt het daar op. Omdat GitHub Pages ongeveer 1 GB per site toelaat, staan 107 gemeenten in `buurtlab-data-2`, `-3` en `-4`; `rep` in `profielen/liander.json` wijst per gemeente de repo aan. De scripts in `tools/` schrijven naar `../buurtlab-data`.
 
 - `index.html`: opmaak
 - `app.js`: model, 3D (Three.js via CDN), editor en import
