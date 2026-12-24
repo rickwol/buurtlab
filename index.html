@@ -114,16 +114,18 @@ table.tt{width:100%;border-collapse:collapse;font-size:15px;margin:8px 0}.tt th{
 <header class="top">
   <div class="brand"><h1>Buurtlab</h1><span class="chip" id="bchip"></span></div>
   <nav class="tabs" role="tablist" aria-label="Stappen">
-    <button role="tab" id="t-kies" aria-controls="tab-kies" aria-selected="true"><b>1</b> Buurt kiezen</button>
+    <button role="tab" id="t-kies" aria-controls="tab-kies" aria-selected="true"><b>1</b> Gebied kiezen</button>
     <button role="tab" id="t-lab" aria-controls="tab-lab" aria-selected="false"><b>2</b> Ontwerpen</button>
   </nav>
 </header>
 <section id="tab-kies" role="tabpanel" aria-labelledby="t-kies" class="kies">
-  <div class="mapwrap"><div id="map" aria-label="Kaart van Amsterdam met CBS-buurten"></div><p class="hint" id="map-hint">Klik op een buurt. Blauw omlijnde buurten hebben trafodata van Liander.</p></div>
+  <div class="mapwrap"><div id="map" aria-label="Kaart van Amsterdam met buurten of MSR-gebieden"></div><p class="hint" id="map-hint">Klik op een buurt. Blauw omlijnde buurten hebben trafodata van Liander.</p></div>
   <div class="kpanel">
-    <h2>Kies een buurt</h2>
-    <p class="note">Zoek of klik op de kaart. Buurtlab haalt de CBS-buurtgrens en alle gebouwen uit de BAG op (Kadaster, via PDOK). Aaneengesloten woningen worden één rij, woongebouwen worden appartementen, winkels, kantoren, scholen en bedrijven worden utiliteit. Energielabels komen uit EP-Online (via de RIVM-kaartdienst, per pand het meest voorkomende label); waar geen label geregistreerd is, schat Buurtlab het uit het bouwjaar.</p>
-    <label class="fld"><span>Buurt in Amsterdam: naam of buurtcode (bijv. "Lastage" of BU0363AF02)</span><input id="imp-q" type="search" autocomplete="off" placeholder="Zoek een buurt"></label>
+    <div class="seg" role="group" aria-label="Niveau" style="width:max-content;margin-bottom:14px"><button data-niveau="buurt" aria-pressed="true">Buurt</button><button data-niveau="msr" aria-pressed="false">MSR</button></div>
+    <h2 id="kies-kop">Kies een buurt</h2>
+    <p class="note" id="uitleg-msr" hidden>Elk vlak is het gebied dat één middenspanningsruimte (MSR) voedt. Zoek of klik op de kaart en je krijgt alle gebouwen aan dat station, ook als ze in verschillende buurten staan. De gebieden zijn geschat met de kabelkaart van Liander. Witte plekken: water, groen, of nieuwbouw waarvan de trafo nog niet bekend is.</p>
+    <p class="note" id="uitleg-buurt">Zoek of klik op de kaart. Buurtlab haalt de CBS-buurtgrens en alle gebouwen uit de BAG op (Kadaster, via PDOK). Aaneengesloten woningen worden één rij, woongebouwen worden appartementen, winkels, kantoren, scholen en bedrijven worden utiliteit. Energielabels komen uit EP-Online (via de RIVM-kaartdienst, per pand het meest voorkomende label); waar geen label geregistreerd is, schat Buurtlab het uit het bouwjaar.</p>
+    <label class="fld"><span id="imp-q-l">Buurt in Amsterdam: naam of buurtcode (bijv. "Lastage" of BU0363AF02)</span><input id="imp-q" type="search" autocomplete="off" placeholder="Zoek een buurt"></label>
     <div id="imp-sug" class="sug" role="listbox" aria-label="Gevonden buurten"></div>
     <div class="card" id="bcard"><p class="note">Nog geen buurt gekozen.</p></div>
     <div class="two">
@@ -132,7 +134,7 @@ table.tt{width:100%;border-collapse:collapse;font-size:15px;margin:8px 0}.tt th{
     </div>
     <div class="two"><label class="fld"><span>Woningen met zonnepanelen (%)</span><input id="imp-pv" type="number" min="0" max="100" value="9"></label></div><p class="note" id="imp-pv-n"></p>
     <label class="chk"><input id="imp-wp" type="checkbox" checked> Verwarming volgens het CBS (warmtenet, aardgasvrij, gas). Zonder CBS-cijfer: warmtepomp vanaf bouwjaar 2015. Uit: alles cv-ketel</label>
-    <label class="chk"><input id="imp-geo" type="checkbox" checked> Echte kaart: gebouwvormen (3DBAG), wegen en water (BGT) en bouwvlakken (bestemmingsplannen). Nieuwbouw kan dan alleen op vrije grond.</label>
+    <label class="chk" id="imp-geo-w"><input id="imp-geo" type="checkbox" checked> Echte kaart: gebouwvormen (3DBAG), wegen en water (BGT) en bouwvlakken (bestemmingsplannen). Nieuwbouw kan dan alleen op vrije grond.</label>
     <div class="acts" style="margin-top:12px"><button class="btn prim" id="imp-go" disabled>Importeren en ontwerpen</button></div>
     <p class="note" id="imp-st" role="status"></p>
     <hr>
