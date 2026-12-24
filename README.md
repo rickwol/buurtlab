@@ -48,6 +48,13 @@ Bij het importeren zet Buurtlab de woningen op de CBS Kerncijfers wijken en buur
 
 Ontbreekt een cijfer, dan gelden de kentallen. Netbewust laden toont bewust de piek die ontstaat als alle auto's na 21 uur hervatten.
 
+## Buurtscenario
+
+Schuifjes die de hele buurt aanpassen. Bij het inladen staan ze op de huidige situatie.
+- **Elektrische auto's:** aandeel van de auto's per woning.
+- **Verwarming van de woningen:** een schuifje per optie (cv-ketel, hybride, lucht/water, bodem, warmtenet, elektrisch), samen altijd 100%. De cv-ketel vangt het verschil op; staat die op 0%, dan passen de andere opties zich naar verhouding aan. Alleen wat nodig is gaat over, per blok in zijn geheel: een warmtenet eerst in de grootste flats, warmtepompen eerst in de best geïsoleerde en nieuwste woningen. Winkels, kantoren en bedrijven pas je per gebouw aan.
+- **Zonnepanelen:** aandeel van het geschikte of kansrijke dak.
+
 ## Stroom per pand (aansluitingenregister)
 
 `tools/registerverbruik.py` verdeelt het stroomverbruik van alle kleine aansluitingen in Amsterdam (hooguit 3x80 A) over de panden. Bron: Liander, *Verbruiksdata kleine aansluitingen* 2026, per postcode-6. Per postcode:
