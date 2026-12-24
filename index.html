@@ -143,10 +143,11 @@ table.tt{width:100%;border-collapse:collapse;font-size:15px;margin:8px 0}.tt th{
     <div class="load" id="loading">Kwartierprofielen 2024 laden…</div>
   </section>
   <aside class="side">
-    <p class="lab">Piekafname laagspanningsnet (kwartiergemiddelde)</p>
+    <p class="lab">Verwachte piek laagspanningsnet (kwartiergemiddelde)</p>
     <p class="big"><span id="k-peak">0</span> <small>kW</small></p>
     <p class="delta" id="k-delta"></p>
     <p class="lab" id="k-when"></p>
+    <p class="note" id="k-opb" style="margin:0 0 10px"></p>
     <div class="meter" id="meter"><i id="k-bar" style="width:0"></i></div>
     <div class="row"><span id="k-load"></span><label class="trafo">Netcapaciteit <input id="trafo" type="number" min="50" max="50000" step="10" inputmode="numeric"> kVA</label></div>
     <p class="grid-info" id="grid-info" hidden></p>
@@ -163,6 +164,7 @@ table.tt{width:100%;border-collapse:collapse;font-size:15px;margin:8px 0}.tt th{
       <h2>Buurtscenario</h2>
       <p class="note">Past alle gebouwen in de buurt tegelijk aan. Losse aanpassingen per gebouw worden hierbij overschreven.</p>
       <label class="fld"><span>Elektrische auto's: <b id="sc-ev-o"></b></span><input id="sc-ev" type="range" min="0" max="100" step="1"></label>
+      <p class="note" id="sc-ev-note"></p>
       <label class="fld"><span>Verwarming woningen</span><select id="sc-verw"></select></label>
       <label class="fld" id="sc-wp-wrap"><span>Aandeel woningen: <b id="sc-wp-o"></b></span><input id="sc-wp" type="range" min="0" max="100" step="5"></label>
       <p class="note" id="sc-wp-note"></p>
@@ -186,7 +188,7 @@ table.tt{width:100%;border-collapse:collapse;font-size:15px;margin:8px 0}.tt th{
 <section class="band charts">
   <div>
     <h2 id="t-week">Piekweek</h2>
-    <div class="leg"><span><i style="background:var(--base)"></i>Basisverbruik</span><span><i style="background:var(--heat)"></i>Warmte</span><span><i style="background:var(--blue)"></i>Laden</span><span><i style="background:var(--bat)"></i>Batterij</span><span><i style="background:var(--pv)"></i>Zon</span><span><i class="ln" style="background:var(--ink)"></i>Netto</span><span><i class="ln" style="background:var(--mute)"></i>Zonder sturing</span></div>
+    <div class="leg"><span><i style="background:var(--base)"></i>Basisverbruik</span><span><i style="background:var(--heat)"></i>Warmte</span><span><i style="background:var(--blue)"></i>Laden</span><span><i style="background:var(--bat)"></i>Batterij</span><span><i style="background:var(--pv)"></i>Zon</span><span><i class="ln" style="background:var(--ink)"></i>Netto</span><span><i class="ln" style="background:var(--mute)"></i>Zonder sturing</span><span>Reeksen zonder toeslag en netverlies</span></div>
     <div class="fig" id="f-week"><svg role="img" aria-label="Belasting in de piekweek"></svg></div>
   </div>
   <div>
@@ -198,8 +200,9 @@ table.tt{width:100%;border-collapse:collapse;font-size:15px;margin:8px 0}.tt th{
 <section class="band trf" id="trafos" hidden>
   <h2>Belasting per trafo</h2><p class="note" id="trafo-sub"></p>
   <label class="fld" style="max-width:420px"><span>Grote gebouwen krijgen een eigen klanttrafo vanaf (kW, 0 = nooit; de helft als er een middenspanningskabel bij het pand eindigt)</span><input id="kgrens" type="number" min="0" max="10000" step="10"></label>
-  <div class="scroll"><table class="tt"><thead><tr><th>Trafo</th><th>Objecten / woningen</th><th>Afname (kW)</th><th>Terug (kW)</th><th>Capaciteit (kW)</th><th>Gemeten (kW)</th><th>Belasting</th></tr></thead><tbody id="trafo-rows"></tbody></table></div>
-  <p class="note">Trafo per gebouw geschat met de kabelkaart van Liander, en overgenomen van laadpalen op dezelfde kabel waar dat kan. Bij laadpalen die niet waren meegenomen klopt de trafo in ongeveer 9 van de 10 gevallen. Capaciteit, NBL-limiet en jaarpiek komen uit de open data van Liander. Klik op een trafo om zijn gebouwen in 3D te kleuren en hem aan te passen. Nog een keer klikken of Esc heft de selectie op.</p>
+  <div class="scroll"><table class="tt"><thead><tr><th>Trafo</th><th>Objecten / woningen</th><th>Verwacht (kW)</th><th>Planning (kW)</th><th>Liander (kW)</th><th>Capaciteit (kW)</th><th>Terug (kW)</th><th>Belasting</th></tr></thead><tbody id="trafo-rows"></tbody></table></div>
+  <p class="note"><b>Verwacht:</b> schatting van de piek die je op deze trafo zou meten, inclusief 2% netverlies. <b>Planning:</b> dezelfde piek met een ruimere toeslag voor toeval. Vergelijk die met de piek van Liander, want dat is ook een berekende waarde. De belasting is de planningspiek (of de teruglevering) ten opzichte van de capaciteit.</p>
+  <p class="note">De trafo per gebouw is geschat met de kabelkaart van Liander, en overgenomen van laadpalen op dezelfde kabel waar dat kan. Bij laadpalen die niet waren meegenomen klopt de trafo in 88% van de gevallen. Capaciteit, NBL-limiet en piek komen uit de open data van Liander. Klik op een trafo om zijn gebouwen in 3D te kleuren en hem aan te passen. Nog een keer klikken of Esc heft de selectie op.</p>
 </section>
 <section class="band who">
   <div><h2>Wie bepaalt de piek?</h2><p class="note" id="who-sub"></p><div id="contrib"></div></div>
@@ -209,26 +212,32 @@ table.tt{width:100%;border-collapse:collapse;font-size:15px;margin:8px 0}.tt th{
   <details><summary>Bronnen en rekenaannames</summary><ul>
     <li>Rekenjaar 2024 per kwartier (35.040 kwartieren, 1 januari t/m 30 december), met dezelfde genormaliseerde profielen als SlimLaden (LIEV WP4): wonen, winkel, kantoor/zorg, onderwijs, logies, industrie, sport/bijeenkomst, zon en ElaadNL-laadprofielen. Het winkelprofiel is opnieuw genormaliseerd: het telde in de bron op tot 2,0.</li>
     <li>Temperatuur: KNMI De Bilt 2024, uurwaarden omgerekend naar lokale wintertijd en lineair geïnterpoleerd naar kwartieren.</li>
-    <li>Startsituatie per buurt: CBS Kerncijfers wijken en buurten 2024 (via PDOK) voor elektriciteit, gas, stadsverwarming, aardgasvrije woningen, zonnestroom en auto's. Het verbruik per woning en de warmtevraag worden daarop geschaald. Gas naar warmte: 8,8 kWh per m³, 95% rendement, 37 m³ voor koken. Ontbreekt een cijfer, dan gelden de kentallen hieronder.</li>
-    <li>Basisverbruik per woning naar oppervlakte, type en bouwjaar, bijvoorbeeld 1.780 kWh voor een appartement van 75 m² en 2.320 kWh voor een rijwoning van 100 m². Dit is afgeleid uit het CBS-verbruik per postcode in Amsterdam (2023) en daarna geschaald op het gemiddelde van de buurt (CBS 2024); zie de tabel voor andere gebouwen.
+    <li>Startsituatie per buurt: CBS Kerncijfers wijken en buurten 2024 (via PDOK) voor gas, stadsverwarming, aardgasvrije woningen, zonnestroom en auto's. De warmtevraag wordt daarop geschaald. Gas naar warmte: 8,8 kWh per m³, 95% rendement, 37 m³ voor koken. Ontbreekt een cijfer, dan gelden de kentallen hieronder.</li>
+    <li>Stroomverbruik in Amsterdam: het aansluitingenregister van Liander (Verbruiksdata kleine aansluitingen, Liander 2026), per postcode. Daar gaan eerst de openbare laadpalen af en dan de bedrijven. De rest gaat naar de woningen, naar rato van hun geschatte verbruik. Gezamenlijk verbruik van woongebouwen (lift, verlichting, pompen) zit er dus in. Het is een verdeling van een postcodetotaal, geen meting per pand.</li>
+    <li>Grote aansluitingen (meer dan 3x80 A) staan niet in dat register. Past het geschatte verbruik van de bedrijven in een postcode er niet in, dan krijgt het grootste adres een grote aansluiting, tot de rest past. Het verbruik van een grote aansluiting is een schatting met de kentallen hieronder.</li>
+    <li>Eigen ontwerp, of een buurt zonder registerbestand: basisverbruik per woning naar oppervlakte, type en bouwjaar, bijvoorbeeld 1.780 kWh voor een appartement van 75 m² en 2.320 kWh voor een rijwoning van 100 m². Dit is afgeleid uit het CBS-verbruik per postcode in Amsterdam (2023) en wordt bij een import geschaald op het gemiddelde van de buurt (CBS 2024). Andere gebouwen krijgen een kental per m²:
       <table class="bron"><thead><tr><th>Gebouwfunctie</th><th>kWh/m² per jaar</th><th>Herkomst</th></tr></thead><tbody>
       <tr><td>Kantoor en zorg</td><td>65</td><td>CBS 83374NED, gemeten in 2012</td></tr>
       <tr><td>Industrie</td><td>50</td><td>CBS 83374NED, groothandel zonder koeling. Productiebedrijven gebruiken vaak veel meer</td></tr>
       <tr><td>Horeca, bijeenkomst en sport</td><td>200 tot 75 m², 110 bij 300 m², 50 vanaf 1.000 m²</td><td>Afgeleid uit CBS-leveringen per postcode, 2022</td></tr>
-      <tr><td>Winkel</td><td>180</td><td>Aanname. De CBS-leveringen per postcode wijzen op ongeveer 130</td></tr>
+      <tr><td>Winkel</td><td>130</td><td>Postcodes met vooral winkels: 133 in het register van Liander (2026), 127 bij het CBS (2022)</td></tr>
       <tr><td>Logies</td><td>110</td><td>Aanname. CBS 2012: 65 tot 114, oplopend met de grootte</td></tr>
       <tr><td>Onderwijs</td><td>45</td><td>Aanname. CBS 2012: 21 tot 54, afhankelijk van het type school</td></tr>
+      <tr><td>Garage, opslag en overig</td><td>20</td><td>Aanname</td></tr>
       </tbody></table></li>
     <li>Ruimteverwarming naar label: A+ 30, A 45, B 65, C 90, D 115, E/F/G 155 kWh warmte/m²/jaar (utiliteit ×0,75), verdeeld op graadkwartieren onder 15,5 °C met aanwezigheid. COP lucht/water ≈ 3,1 + 0,09·T, gecorrigeerd voor afgiftetemperatuur via het label; bodem-WP ≈ 4,3. Hybride: warmtepomp tot 60% van het ontwerpvermogen.</li>
-    <li>Laden met losse sessies per laadpunt (thuis, werk, publiek) met vaste seed, zodat de gelijktijdigheid bij kleine aantallen klopt. De ElaadNL-opties schalen in plaats daarvan het gemiddelde landelijke profiel, net als SlimLaden. Bij grote aantallen komen beide uit op hetzelfde, bij kleine aantallen geeft het gemiddelde profiel een te lage piek.</li>
+    <li>Laden met losse sessies per laadpunt (openbaar, thuis, werk, bezoek) met vaste seed, zodat de gelijktijdigheid bij kleine aantallen klopt. De ElaadNL-opties schalen in plaats daarvan het gemiddelde landelijke profiel, net als SlimLaden. Bij grote aantallen komen beide uit op hetzelfde, bij kleine aantallen geeft het gemiddelde profiel een te lage piek.</li>
+    <li>Openbare laadpalen in Amsterdam staan op hun eigen plek, bij de trafo waar ze echt op zitten (laadpuntenlijst van Liander). Verbruik: 15.950 kWh per laadpaal per jaar, met twee laadpunten per paal. Dat is het gemiddelde meerverbruik van postcodes met laadpalen en zonder bedrijven. Het laadpatroon (bewoners 's avonds en 's nachts, bezoek overdag) is geijkt op de dagvorm van het ElaadNL-profiel.</li>
     <li>Dynamisch slim laden verdeelt de energie van elke sessie over de kwartieren met de laagste buurtbelasting binnen de verblijfsduur (valley filling). Netbewust laden begrenst het vermogen tussen 16 en 21 uur. Alle auto's hervatten daarna tegelijk op vol vermogen; de piek na 21 uur is een bewust getoond gevolg van dit beleid.</li>
     <li>Batterij: rendement 96% per richting, SoC 10–90%, start op 50%. Peak shaving ontlaadt boven het doel en laadt bij voldoende ruimte eronder. Eigen verbruik laadt bij teruglevering. Prijs laadt onder het daggemiddelde van de day-ahead-prijs 2024 en ontlaadt erboven.</li>
     <li>Energielabels: RVO EP-Online via de RIVM-dienst <code>rvo_energielabels</code>, per BAG-pand het dominante label. Per blok wordt het meest voorkomende label gebruikt; het aandeel geregistreerde labels staat bij het blok. Zonder label: schatting uit bouwjaar (vóór 1946 E/F/G, 1946–1974 D, 1975–1991 C, 1992–2005 B, 2006–2014 A, vanaf 2015 A+).</li>
-    <li>Elektrische auto's: schatting per MSR uit SlimLaden (LIEV WP4). Per buurt wordt het EV-aandeel van de personenauto's genomen van de MSR's waarvan het zwaartepunt in de buurt ligt, en het aantal auto's per adres van de MSR's met een volledige adreslijst (anders 0,95); het CBS-cijfer voor auto's per woning gaat voor. Elke EV krijgt een laadpunt met thuispatroon en 3.500 kWh per jaar, zoals in SlimLaden.</li>
-    <li>Klanttrafo's: panden met een winkel, kantoor of bedrijf met een basispiek vanaf 100 kW (instelbaar) krijgen een eigen trafo. Dat geldt ook als het hele pand twee keer die grens vraagt. Eindigt er een middenspanningskabel bij het pand, dan is de helft van de grens voor het hele pand genoeg. Ze tellen niet mee in de buurtpiek en niet op de buurttrafo. Dit blijft een schatting: welke gebouwen echt een eigen trafo hebben, staat niet in de open data.</li>
+    <li>Elektrische auto's: schatting per MSR uit SlimLaden (LIEV WP4). Per buurt wordt het EV-aandeel van de personenauto's genomen van de MSR's waarvan het zwaartepunt in de buurt ligt, en het aantal auto's per adres van de MSR's met een volledige adreslijst (anders 0,95); het CBS-cijfer voor auto's per woning gaat voor. Zijn de openbare laadpalen bekend, dan krijgen de huidige auto's geen eigen laadpunt meer: ze laden aan die palen, of thuis binnen het stroomverbruik van de woning. Alleen extra auto's uit een scenario krijgen een laadpunt bij de woning: 3.500 kWh per jaar met thuispatroon, zoals in SlimLaden.</li>
+    <li>Klanttrafo's: vragen de grote aansluitingen in een pand samen een basispiek vanaf 100 kW (instelbaar), dan krijgen ze een eigen trafo. Eindigt er een middenspanningskabel bij het pand, dan is de helft genoeg. Ze tellen niet mee in de buurtpiek en niet op de buurttrafo. Kleine aansluitingen in hetzelfde pand blijven aan de buurttrafo. Dit blijft een schatting: welke gebouwen echt een eigen trafo hebben, staat niet in de open data. Zonder registerbestand telt het grootste bedrijf in het pand, of het hele pand vanaf twee keer de grens.</li>
     <li>Nieuwbouw: panden met bouwjaar 2025 of later staan apart onder "Nieuwbouw, trafo onbekend" als het om minstens 50 nieuwe woningen op één station gaat. Hun eigen station ontbreekt waarschijnlijk nog in de Liander-data. Ze tellen wel mee in de buurtpiek.</li>
     <li>Trafo per gebouw: goedkoopste route langs de laagspanningskabels, met een toeslag per verdeelkast en een voorkeur voor grotere trafo's. Bekende laadpalen tellen mee. Hebben alle laadpalen op een kabelstuk dezelfde trafo en ligt er een binnen 100 m, dan geldt die trafo. Waar het net openstaat, staat niet op de kaart; dat is de grootste foutbron. Zonder koppeling voor een buurt geldt het dichtstbijzijnde adrespunt uit SlimLaden.</li>
-    <li>Trafodata: Liander-transformatoren per buurtcode (capaciteit, NBL-limiet, jaarpiek 2025). Het voedingsgebied van een trafo valt niet precies samen met de buurtgrens, en de som van de gemeten pieken is niet gelijktijdig. Gebruik het als ordegrootte.</li>
+    <li>Ontbrekende stations: de lijst van Liander is niet compleet. Stations die wel op de kabelkaart staan en een laagspanningsnet voeden, doen ook mee. Hun capaciteit en piek zijn niet bekend; in de netcapaciteit van de buurt tellen ze mee met 500 kW, ongeveer het gemiddelde in Amsterdam.</li>
+    <li>Toeslag en verlies: de profielen zijn gemiddelden van veel aansluitingen. Bij weinig aansluitingen valt de piek hoger uit. De verwachte piek is daarom aangevuld tot de gemeten piek van groepen huishoudens (Zonnedael, Liander 2013), plus 2% verlies in kabels en trafo. De planningspiek is de kwartierreeks plus 0,07 maal de wortel uit het jaarverbruik in kWh. Die 0,07 is gekozen op 2.178 Amsterdamse trafo's met een piek van Liander.</li>
+    <li>Trafodata: Liander-transformatoren (capaciteit, NBL-limiet en piek, Liander 2025). De piek is geen meting: Liander berekent hem uit de aansluitingen. Hij ligt ongeveer 15% boven wat gemeten huishoudprofielen geven. Het voedingsgebied van een trafo valt niet precies samen met de buurtgrens, en de pieken vallen niet tegelijk. Gebruik het als ordegrootte.</li>
   </ul></details>
   <details id="jdet"><summary>Opslaan en laden (JSON)</summary>
     <p class="note">De buurt wordt in deze browser onthouden. Kopieer de JSON om hem elders te bewaren, of plak een eerder ontwerp en laad het.</p>
