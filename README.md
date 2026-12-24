@@ -172,6 +172,11 @@ Met de optie "Echte kaart" bij het importeren gebruikt Energie Buurtlab een rast
 Nieuwbouw kan alleen op vrije grond: niet op wegen, paden, water, bestaande panden of buiten de buurt. Groen = vrij en binnen een bouwvlak, geel = vrij maar buiten een bouwvlak (vraagt een planwijziging). Een echt pand verwijderen is slopen: de grond komt vrij. De knop "Bouwruimte" toont het raster; bij een geselecteerd gebouw staat de bestemming (GetFeatureInfo op `enkelbestemming`).
 Coördinaten: RD naar WGS84 met de benaderingsformules (ongeveer 0,3 m nauwkeurig).
 
+## Online zetten
+
+- GitHub Pages publiceert de hoofdmap van `main`.
+- Railway draait `bouw.sh` (zie `railway.json`). Dat zet alleen de bestanden voor de browser in `dist/`. Instellingen van de service: *Website type* = Static site, *Output directory* = `dist`. Heeft de app een nieuw bestand nodig, voeg het dan toe aan `bouw.sh`.
+
 ## Bestanden
 
 De app zelf staat in deze repo. Alles per buurt, MSR en gemeente staat in [buurtlab-data](https://github.com/rickwol/buurtlab-data); de app haalt het daar op. De scripts in `tools/` schrijven naar `../buurtlab-data`.
