@@ -468,7 +468,7 @@ function buildKiosks(){if(!scene)return;teken();weg(kioskG);kioskG=new THREE.Gro
   const dk=new THREE.Mesh(new THREE.CylinderGeometry(1.3,1.3,.35,24),m);dk.position.set(0,8.3,0);g.add(dk);const bolt=new THREE.Mesh(new THREE.ConeGeometry(.55,1.1,4),mats.acc);bolt.position.set(0,9.1,0);bolt.rotation.x=Math.PI;g.add(bolt);
   g.position.set(pos(t.i)+4.1-(n-1)*2.9,0,pos(t.j)+4.1);g.userData.trafo=t.id;g.userData.mat=m;kioskG.add(g)}
  scene.add(kioskG)}
-function rebuildAll(){if(!world)return;for(const k in groups)weg(groups[k]);groups={};state.objs.forEach(build);if(GEO()){BuurtGeo.orphans(state,world);BuurtGeo.refreshOcc(state);BuurtGeo.drawOverlay()}buildKiosks();placeRing();tint();if(state.buurt)renderScen()}
+function rebuildAll(){if(!world)return;for(const k in groups)weg(groups[k]);groups={};state.objs.forEach(build);if(GEO()){BuurtGeo.orphans(state,world);BuurtGeo.refreshOcc(state);BuurtGeo.drawOverlay()}else if(window.BuurtGeo)BuurtGeo.wis();buildKiosks();placeRing();tint();if(state.buurt)renderScen()}
 const GRIJS='#e6e7ea';
 function tint(){if(!world||!window.THREE)return;teken(false);const hot=new THREE.Color('#de5129'),foc=selT&&tById(selT),heatOn=!foc&&cmode==='piek',tr=!foc&&cmode==='trafo';let mx=1;
  const eigen=o=>!!(R&&R.per[o.id]&&R.per[o.id].klant);
