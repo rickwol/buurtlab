@@ -116,6 +116,10 @@ De ligging en de trafo komen uit de laadpuntenlijst van Liander: 3.456 laadpalen
 
 SlimLaden gebruikt voor alle auto's bij een MSR één gemiddeld profiel.
 
+### Scenario's van ElaadNL
+
+Onder de EV-schuif staat een keuze voor scenario (laag, midden, hoog) en jaar (2030 tot en met 2050) uit de ElaadNL Outlook Mobiliteit. `verdeelOutlook` in `app.js` verdeelt de groei sinds 2025 per buurt: thuis en openbaar naar aantal woningen, werk naar vloeroppervlak. Bij een MSR telt daarna alleen wat aan het station hangt; het percentage is het gemiddelde van de buurten, gewogen naar auto's. Winkels, snelladers, depots en laadpleinen tellen niet mee. De cijfers staan in `buurtlab-data/outlook/<gemeentecode>.json`, gemaakt met `tools/outlook.py`. Gebruik met toestemming van ElaadNL.
+
 ### Tijdstip van laden
 
 De losse sessies volgen de LIEV WP4-profielen (ElaadNL) voor thuis, publiek en werk. `tools/laadpatroon.py` zet die om naar lokale tijd en berekent per kwartier van een typische week de aankomstkans waarbij ongestuurd laden het profiel oplevert (`profielen/laadpatroon.json`). Bezoek bij winkels volgt het publieke profiel. Aantal sessies, energie, vermogen en verblijfsduur zijn aannames.
