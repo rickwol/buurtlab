@@ -709,7 +709,7 @@ $('#imp-q').addEventListener('input',e=>{const q=e.target.value.trim();pick_=nul
   catch(err){$('#imp-sug').innerHTML=`<p class="note">Zoeken lukt niet (${esc(err.message)}). Vul de buurtcode in, bijv. BU0363AF02.</p>`}},250)});
 // zoeken op stationsnummer of straat, zonder server
 async function zoekMsr(q){if(q.length<2){$('#imp-sug').innerHTML='';return}const L=await msrData(),k=s=>s.toLowerCase().replace(/\s/g,''),z=k(q),r=L.filter(m=>k(m.naam).includes(z)).slice(0,8);
- $('#imp-sug').innerHTML=r.map(m=>`<button type="button" role="option" aria-selected="false" data-m="${esc(m.id)}">MSR ${esc(m.naam)}<small>${nf.format(m.won)} woningen</small></button>`).join('')||'<p class="note">Geen MSR gevonden in Amsterdam.</p>';
+ $('#imp-sug').innerHTML=r.map(m=>`<button type="button" role="option" aria-selected="false" data-m="${esc(m.id)}">MSR ${esc(m.naam)}<small>${nf.format(m.won)} woningen</small></button>`).join('')||'<p class="note">Geen MSR gevonden in '+esc(GEBIED.naam)+'.</p>';
  $('#imp-sug').onclick=ev=>{const b=ev.target.closest('button');if(!b)return;$('#imp-sug').querySelectorAll('button').forEach(x=>x.setAttribute('aria-selected',x===b));kiesMsr(L.find(m=>m.id===b.dataset.m),true)}}
 $('#imp-go').onclick=async()=>{if(!pick_)return;const b=$('#imp-go');b.disabled=true;
  if(pick_.polys){try{const s=await importMsr(pick_,{evm:$('#imp-evm').value,evp:+$('#imp-evp').value||0,pv:+$('#imp-pv').value||0,wp:$('#imp-wp').checked});setState(s);ist(`Klaar: ${s.buurt.naam}, ${s.objs.length} blokken uit ${s.buurt.codes.length} buurt${s.buurt.codes.length>1?'en':''}.`);showTab('lab')}
@@ -774,9 +774,9 @@ async function localExtras(polys,x0,y0,x1,y1){await evData();const evl=evLocal(p
  return{evl,msrs}}
 /* MSR-niveau: alle gebouwen aan één station, uit een of meer buurtpakketten. Elke buurt wordt gewoon opgebouwd (dus met zijn eigen CBS-cijfers)
    en daarna op het station gefilterd. De uitkomst is daardoor gelijk aan die van dezelfde trafo in de buurt. m = regel uit msr_gebieden.json */
-let MSRS=null;
-async function msrData(){if(!MSRS){const j=await(await fetch('profielen/msr_gebieden.json')).json();MSRS=j.m.map(r=>({id:r[0],naam:r[1],lon:r[2]/1e5,lat:r[3]/1e5,cap:r[4],nbl:r[5],pk:r[6],ntr:r[7],codes:r[8],won:r[9],
-  polys:r[10].map(p=>p.map(g=>{const u=[];for(let k=0;k<g.length;k+=2)u.push([(r[2]+g[k])/1e5,(r[3]+g[k+1])/1e5]);return u}))}))}return MSRS}
+let MSRS=null,MSRgm='';
+async function msrData(){const gm=GEBIED.gm;if(!MSRS||MSRgm!==gm){const r_=await fetch(`profielen/msr_gebieden/GM${gm}.json`);if(!r_.ok)throw new Error('HTTP '+r_.status);const j=await r_.json(),M_=j.m.map(r=>({id:r[0],naam:r[1],lon:r[2]/1e5,lat:r[3]/1e5,cap:r[4],nbl:r[5],pk:r[6],ntr:r[7],codes:r[8],won:r[9],
+  polys:r[10].map(p=>p.map(g=>{const u=[];for(let k=0;k<g.length;k+=2)u.push([(r[2]+g[k])/1e5,(r[3]+g[k+1])/1e5]);return u}))}));if(gm!==GEBIED.gm)return M_;MSRS=M_;MSRgm=gm}return MSRS}
 async function importMsr(m,opt){const delen=[];loadZon(m.codes.join());
  for(const code of m.codes){ist(`Buurtpakket ${delen.length+1} van ${m.codes.length} laden…`);const[pack,cbs]=await Promise.all([getPack(code),cbsBuurt(code)]);if(!pack)throw new Error('buurtpakket '+code+' niet gevonden.');
   const s=await bouwUitPakket({code,naam:code,gemeente:''},{...opt,cbs,geo:true},pack);delen.push({s,pack,O:s.objs.filter(o=>o.msr===m.id)})}
@@ -790,7 +790,7 @@ async function importMsr(m,opt){const delen=[];loadZon(m.codes.join());
   for(const o of O){const[a,b]=f(o.i,o.j),[i,j]=vrij(kl(a),kl(b));bezet.add(i+','+j);objs.push({...o,id:o.id+k*10000,i,j,...(o.palen?{palen:o.palen.map(p=>f(...p).map(z=>Math.round(z*100)/100))}:{})})}});
  const won=d=>d.O.reduce((t,o)=>t+(o.aantal||0),0),tot=D.reduce((t,d)=>t+won(d),0),gem=k=>tot?D.reduce((t,d)=>t+won(d)*d.s.buurt.ev[k],0)/tot:D[0].s.buurt.ev[k],t0=D[0].s.trafos.find(t=>t.id===m.id),kl=v=>clamp(Math.round(v),0,n-1);
  const s={v:2,n,geo,objs,trafos:[{...t0,i:kl(((m.lon-lon0)*kx-x0)/TILE),j:kl((y1-(m.lat-lat0)*ky)/TILE)}],trafo:m.cap||CAP_ONB,strat:state.strat||'ongestuurd',nbkw:state.nbkw??4,
-  buurt:{...D[0].s.buurt,msr:m.id,codes:D.map(d=>d.s.buurt.code),naam:'MSR '+m.naam,gemeente:'Amsterdam',ev:{...D[0].s.buurt.ev,share:gem('share'),apa:gem('apa'),palen:objs.reduce((t,o)=>t+(o.gebruik==='straat'?o.lp/2:0),0)}}};
+  buurt:{...D[0].s.buurt,msr:m.id,codes:D.map(d=>d.s.buurt.code),naam:'MSR '+m.naam,gemeente:(D[0].pack.in.buurt.properties||{}).gemeentenaam||GEBIED.naam,ev:{...D[0].s.buurt.ev,share:gem('share'),apa:gem('apa'),palen:objs.reduce((t,o)=>t+(o.gebruik==='straat'?o.lp/2:0),0)}}};
  s.buurt.geo=BuurtGeo.loadPack(s,BuurtGeo.voegSamen(geo,n,geo.delen.map((g,k)=>({g,pk:D[k].pack.geo||{}}))));return s}
 // kaartlagen opnieuw laden na het openen van de pagina
 async function laadGeo(s,st){const D=s.geo.delen;
@@ -941,52 +941,47 @@ document.querySelector('.tabs').addEventListener('keydown',e=>{if(e.key==='Arrow
 $('#start-leeg').onclick=()=>{setState({v:2,n:10,trafo:400,strat:state.strat,nbkw:state.nbkw,objs:[]});showTab('lab')};
 $('#start-vb').onclick=()=>{setState(SAMPLE());showTab('lab')};$('#start-door').onclick=()=>showTab('lab');
 $('#imp-evm').onchange=e=>{$('#imp-evp-w').hidden=e.target.value!=='pct'};
-/* De kaart en het zoeken blijven binnen dit gebied, omdat alleen hiervoor buurtpakketten klaarstaan. null = heel Nederland. */
-const GEBIED={naam:'Amsterdam',gm:'0363',box:[[52.278,4.7287],[52.4311,5.1077]]};
-let map=null,bLayer=null,mLayer=null,selLayer=null,mapT,lastBB='';
-const TEKST={buurt:['Kies een buurt','Buurt in Amsterdam: naam of buurtcode (bijv. "Lastage" of BU0363AF02)','Zoek een buurt','Nog geen buurt gekozen.'],msr:['Kies een MSR','MSR in Amsterdam: straat of stationsnummer (bijv. "Zoomstraat" of 3 009 655)','Zoek een MSR','Nog geen MSR gekozen.']};
+/* De kaart en het zoeken blijven binnen de gekozen gemeente, omdat alleen voor de gemeenten in profielen/gebieden.json buurtpakketten klaarstaan. */
+let GEBIED={naam:'Amsterdam',gm:'0363',box:[[52.278,4.7287],[52.4311,5.1077]]},GEBIEDEN=[];const GKEY='buurtlab-gemeente';
+async function laadGebieden(){try{GEBIEDEN=(await(await fetch('profielen/gebieden.json')).json()).map(([gm,naam,b])=>gm==='GM0363'?GEBIED:{naam,gm:gm.slice(2),box:[[b[0],b[1]],[b[2],b[3]]]})}catch(e){GEBIEDEN=[GEBIED]}
+ let v=null;try{v=localStorage.getItem(GKEY)}catch(e){}const g=GEBIEDEN.find(x=>x.gm===v);if(g)GEBIED=g;const S=$('#imp-gm');S.innerHTML=GEBIEDEN.map(x=>`<option value="${x.gm}">${esc(x.naam)}</option>`).join('');S.value=GEBIED.gm;$('#imp-gm-w').hidden=GEBIEDEN.length<2}
+$('#imp-gm').onchange=e=>{GEBIED=GEBIEDEN.find(x=>x.gm===e.target.value)||GEBIED;try{localStorage.setItem(GKEY,GEBIED.gm)}catch(e){}if(mLayer){map.removeLayer(mLayer);mLayer=null}if(map){bLayer.clearLayers();kaartGebied()}setNiveau(niveau);if(map)loadGebied()};
+let map=null,bLayer=null,mLayer=null,selLayer=null;
+const TEKST={buurt:['Kies een buurt','Buurt: naam of buurtcode (bijv. BU0363AF02)','Zoek een buurt','Nog geen buurt gekozen.'],msr:['Kies een MSR','MSR: straat of stationsnummer (bijv. 3 009 655)','Zoek een MSR','Nog geen MSR gekozen.']};
 async function setNiveau(n){niveau=n;pick_=null;$('#imp-go').disabled=true;const t=TEKST[n];$('#kies-kop').textContent=t[0];$('#imp-q-l').textContent=t[1];$('#imp-q').placeholder=t[2];$('#imp-q').value='';$('#imp-sug').innerHTML='';$('#bcard').innerHTML=`<p class="note">${t[3]}</p>`;$('#uitleg-buurt').hidden=n!=='buurt';$('#uitleg-msr').hidden=n!=='msr';$('#imp-geo-w').hidden=n==='msr';ist('');
  for(const b of document.querySelectorAll('[data-niveau]'))b.setAttribute('aria-pressed',b.dataset.niveau===n);if(!map)return;if(selLayer){map.removeLayer(selLayer);selLayer=null}
- if(n==='buurt'){if(mLayer)map.removeLayer(mLayer);bLayer.addTo(map);$('#map-hint').textContent=`${bLayer.getLayers().length} buurten in Amsterdam. Klik op een buurt. Blauw omlijnd: met trafodata van Liander.`;return}
+ if(n==='buurt'){if(mLayer)map.removeLayer(mLayer);bLayer.addTo(map);{const nb=bLayer.getLayers().length;$('#map-hint').textContent=nb?`${nb} buurten in ${GEBIED.naam}. Klik op een buurt. Blauw omlijnd: met trafodata van Liander.`:'Buurtgrenzen laden…'}return}
  map.removeLayer(bLayer);$('#map-hint').textContent='MSR-gebieden laden…';
- try{if(!mLayer){const L_=await msrData(),r=L.canvas({padding:.3});
+ try{const gm=GEBIED.gm;if(!mLayer){const L_=await msrData();if(gm!==GEBIED.gm||mLayer)return;const r=L.canvas({padding:.3});
    mLayer=L.geoJSON({type:'FeatureCollection',features:L_.map(m=>({type:'Feature',properties:{m},geometry:{type:'MultiPolygon',coordinates:m.polys}}))},{style:f=>({renderer:r,color:f.properties.m.cap?'#1f5eff':'#596372',weight:map.getZoom()<14?.6:1.5,fillColor:'#f35279',fillOpacity:.04}),
     onEachFeature:(f,l)=>{l.on('click',()=>kiesMsr(f.properties.m));l.on('mouseover',()=>l.setStyle({fillOpacity:.25}));l.on('mouseout',()=>l.setStyle({fillOpacity:.04}));l.bindTooltip(()=>'MSR '+esc(f.properties.m.naam),{sticky:true})}})}
-  if(niveau!=='msr')return;mLayer.addTo(map).setStyle({weight:map.getZoom()<14?.6:1.5});$('#map-hint').textContent=`${nf.format(MSRS.length)} MSR's in Amsterdam. Klik op een gebied. Blauw omlijnd: met trafodata van Liander.`}
+  if(niveau!=='msr'||gm!==GEBIED.gm)return;mLayer.addTo(map).setStyle({weight:map.getZoom()<14?.6:1.5});$('#map-hint').textContent=`${nf.format(MSRS.length)} MSR's in ${GEBIED.naam}. Klik op een gebied. Blauw omlijnd: met trafodata van Liander.`}
  catch(e){$('#map-hint').textContent='MSR-gebieden laden lukt niet ('+e.message+').'}}
 for(const b of document.querySelectorAll('[data-niveau]'))b.onclick=()=>{if(b.dataset.niveau!==niveau)setNiveau(b.dataset.niveau)};
 const dunner=()=>{if(niveau==='msr'&&mLayer)mLayer.setStyle({weight:map.getZoom()<14?.6:1.5})}; // van ver weg dunne lijnen
 async function kiesMsr(m,zoom){pick_=m;$('#imp-go').disabled=false;const row=(k,v)=>`<dt>${k}</dt><dd>${v}</dd>`;
  if(map){if(selLayer)map.removeLayer(selLayer);selLayer=L.geoJSON({type:'Feature',properties:{},geometry:{type:'MultiPolygon',coordinates:m.polys}},{style:{color:'#f35279',weight:4,fillOpacity:.15,fillColor:'#f35279'},interactive:false}).addTo(map);if(zoom)map.fitBounds(selLayer.getBounds(),{maxZoom:17,padding:[60,60]})}
  $('#bcard').innerHTML=`<h3>MSR ${esc(m.naam)}</h3><p class="note">${m.codes.length>1?m.codes.length+' buurten':'1 buurt'} · ${esc(m.codes.join(', '))}</p><dl>`+row('Woningen',nf.format(m.won))+(m.cap?row('Capaciteit',nf.format(m.cap)+' kW')+row('NBL-limiet',nf.format(m.nbl)+' kW')+row('Piek volgens Liander',nf.format(m.pk)+' kW')+row('Belasting volgens Liander',nf.format(m.pk/m.cap*100)+'%'):'')+'</dl>'+(m.cap?'':'<p class="note" style="margin:8px 0 0">Dit station staat niet in de lijst van Liander. Capaciteit en piek zijn onbekend.</p>');
- const cb=await cbsBuurt(m.codes[0]);if(pick_!==m)return;$('#imp-pv').value=cb&&cb.zon!=null?cb.zon:9;$('#imp-pv-n').textContent=cb&&cb.zon!=null?'CBS 2024 voor de buurt met de meeste gebouwen.':'Geen CBS-cijfer; 9% is het Amsterdamse gemiddelde.'}
+ const cb=await cbsBuurt(m.codes[0]);if(pick_!==m)return;$('#imp-pv').value=cb&&cb.zon!=null?cb.zon:9;$('#imp-pv-n').textContent=cb&&cb.zon!=null?'CBS 2024 voor de buurt met de meeste gebouwen.':'Geen CBS-cijfer; 9% is een aanname (gemiddelde van Amsterdam).'}
+function kaartGebied(){const b=L.latLngBounds(GEBIED.box);map.setMaxBounds(null);map.setMinZoom(0);map.fitBounds(b,{animate:false});map.setMaxBounds(b.pad(.25));map.options.maxBoundsViscosity=1;map.setMinZoom(map.getBoundsZoom(b)-.5)}
 function initMap(){
  if(map||!window.L){if(!window.L)$('#map-hint').textContent='De kaart kon niet laden. Zoeken op naam of buurtcode werkt wel.';else map.invalidateSize();return}
  map=L.map('map',{zoomSnap:.5});
- if(GEBIED){const b=L.latLngBounds(GEBIED.box);map.fitBounds(b);map.setMaxBounds(b.pad(.25));map.options.maxBoundsViscosity=1;
-  const zm=()=>map.setMinZoom(map.getBoundsZoom(b)-.5);zm();map.on('resize',()=>{const v=map.getBoundsZoom(b);zm();if(map.getZoom()<v)map.fitBounds(b)})}
- else map.setView([52.15,5.3],8);
+ kaartGebied();map.on('resize',()=>{const b=L.latLngBounds(GEBIED.box),v=map.getBoundsZoom(b);map.setMinZoom(v-.5);if(map.getZoom()<v)map.fitBounds(b)});
  L.tileLayer('https://service.pdok.nl/brt/achtergrondkaart/wmts/v2_0/grijs/EPSG:3857/{z}/{x}/{y}.png',{maxZoom:19,minZoom:6,attribution:'Kaart: <a href="https://www.pdok.nl">Kadaster / PDOK</a> · Buurten: CBS'}).addTo(map);
  bLayer=L.geoJSON(null,{style:f=>({color:TRAFO[f.properties.buurtcode]?'#1f5eff':'#596372',weight:TRAFO[f.properties.buurtcode]?2:1.2,fillColor:'#f35279',fillOpacity:.04}),
   onEachFeature:(f,l)=>{l.on('click',()=>{const p=f.properties;choose({code:p.buurtcode,naam:p.buurtnaam,gemeente:p.gemeentenaam,props:p},false,f)});
    l.on('mouseover',()=>l.setStyle({fillOpacity:.18}));l.on('mouseout',()=>l.setStyle({fillOpacity:.04}));l.bindTooltip(()=>esc(f.properties.buurtnaam),{sticky:true})}}).addTo(map);
- map.on('zoomend',dunner);if(GEBIED)loadGebied();else map.on('moveend',()=>{clearTimeout(mapT);mapT=setTimeout(loadBuurten,250)});setTimeout(()=>map.invalidateSize(),50)}
+ map.on('zoomend',dunner);loadGebied();setTimeout(()=>map.invalidateSize(),50)}
 async function loadGebied(){
- $('#map-hint').textContent='Buurtgrenzen laden…';
- try{const j=await getJSON(`${CBS(2025)}?f=json&limit=1000&gemeentecode=GM${GEBIED.gm}`);bLayer.clearLayers();bLayer.addData(j.features||[]);if(niveau==='buurt')$('#map-hint').textContent=`${(j.features||[]).length} buurten in ${GEBIED.naam}. Klik op een buurt. Blauw omlijnd: met trafodata van Liander.`}
+const gm=GEBIED.gm;if(niveau==='buurt')$('#map-hint').textContent='Buurtgrenzen laden…';
+ try{const j=await getJSON(`${CBS(2025)}?f=json&limit=1000&gemeentecode=GM${gm}`);if(gm!==GEBIED.gm)return;bLayer.clearLayers();bLayer.addData(j.features||[]);if(niveau==='buurt')$('#map-hint').textContent=`${(j.features||[]).length} buurten in ${GEBIED.naam}. Klik op een buurt. Blauw omlijnd: met trafodata van Liander.`}
  catch(e){$('#map-hint').innerHTML=`Buurtgrenzen laden lukt niet (${esc(e.message)}). <button type="button" class="btn">Opnieuw</button>`;$('#map-hint button').onclick=loadGebied}}
-async function loadBuurten(){
- if(map.getZoom()<13){bLayer.clearLayers();lastBB='';$('#map-hint').textContent='Zoom in tot de buurtgrenzen verschijnen en klik op een buurt. Blauw omlijnde buurten hebben trafodata van Liander.';return}
- const b=map.getBounds(),bb=[b.getWest(),b.getSouth(),b.getEast(),b.getNorth()].map(v=>v.toFixed(4)).join(',');if(bb===lastBB)return;lastBB=bb;
- $('#map-hint').textContent='Buurtgrenzen laden…';
- try{const j=await getJSON(`${CBS(2025)}?f=json&limit=300&bbox=${bb}`);if(bb!==lastBB)return;bLayer.clearLayers();bLayer.addData(j.features||[]);
-  $('#map-hint').textContent=`${(j.features||[]).length} buurten in beeld. Klik op een buurt. Blauw omlijnd: met trafodata van Liander.`}
- catch(e){$('#map-hint').textContent='Buurtgrenzen laden lukt niet ('+e.message+').'}}
 async function choose(pk,zoom,feat){
  pick_=pk;$('#imp-go').disabled=false;
  if(!feat){try{const j=await getJSON(`${CBS(2025)}?f=json&buurtcode=${encodeURIComponent(pk.code)}`);feat=j.features&&j.features[0];if(feat){pk.props=feat.properties;pk.naam=feat.properties.buurtnaam||pk.naam;pk.gemeente=feat.properties.gemeentenaam||pk.gemeente}}catch(e){}}
  if(map&&feat){if(selLayer)map.removeLayer(selLayer);selLayer=L.geoJSON(feat,{style:{color:'#f35279',weight:4,fillOpacity:.15,fillColor:'#f35279'},interactive:false}).addTo(map);if(zoom)map.fitBounds(selLayer.getBounds(),{maxZoom:16,padding:[30,30]})}
- const cb=await cbsBuurt(pk.code);if(pick_!==pk)return;if(cb&&cb.zon!=null)$('#imp-pv').value=cb.zon;$('#imp-pv-n').textContent=cb&&cb.zon!=null?'CBS 2024 voor deze buurt.':'Geen CBS-cijfer voor deze buurt; 9% is het Amsterdamse gemiddelde.';if(!cb||cb.zon==null)$('#imp-pv').value=9;
+ const cb=await cbsBuurt(pk.code);if(pick_!==pk)return;if(cb&&cb.zon!=null)$('#imp-pv').value=cb.zon;$('#imp-pv-n').textContent=cb&&cb.zon!=null?'CBS 2024 voor deze buurt.':'Geen CBS-cijfer voor deze buurt; 9% is een aanname (gemiddelde van Amsterdam).';if(!cb||cb.zon==null)$('#imp-pv').value=9;
  const p=pk.props||{},g=TRAFO[pk.code],row=(k,v)=>v==null||v===''?'':`<dt>${k}</dt><dd>${v}</dd>`;
  $('#bcard').innerHTML=`<h3>${esc(pk.naam)}</h3><p class="note">${esc(pk.gemeente)} · ${esc(pk.code)}</p><dl>`+
   row('Inwoners',p.aantal_inwoners!=null&&p.aantal_inwoners>=0?nf.format(p.aantal_inwoners):null)+row('Huishoudens',p.aantal_huishoudens!=null&&p.aantal_huishoudens>=0?nf.format(p.aantal_huishoudens):null)+
@@ -1003,6 +998,6 @@ try{initThree()}catch(err){view.innerHTML='<p class="hint" style="position:stati
 rebuildAll();
 if(state.geo&&window.BuurtGeo){const st=t=>{const l=$('#geo-load');if(l)l.textContent=t};$('#view').insertAdjacentHTML('beforeend','<p class="hint" id="geo-load" style="top:12px;bottom:auto">Kaartlagen laden…</p>');
  laadGeo(state,st).then(()=>{BuurtGeo.setN(N);buildGround();rebuildAll();const l=$('#geo-load');if(l)l.remove()}).catch(e=>st('Kaartlagen laden lukt niet: '+e.message))}
-showTab(location.hash==='#ontwerpen'?'lab':'kies');
+laadGebieden().then(()=>showTab(location.hash==='#ontwerpen'?'lab':'kies'));
 loadData().then(()=>{$('#loading').remove();recompute()}).catch(err=>{$('#loading').textContent='De profielen konden niet worden geladen ('+err.message+'). Open Energie Buurtlab via een webserver, bijvoorbeeld rickwol.github.io/buurtlab.'});
 }

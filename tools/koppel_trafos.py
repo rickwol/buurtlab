@@ -2,7 +2,9 @@
 """Koppelt panden aan MSR's (trafostations) met de kabelkaart en de laadpaaldata van Liander.
 
   python3 tools/koppel_trafos.py --knelpunt knelpunt.csv --laadpaal laadpaal.csv \
-      --pakketten ../buurtlab-data/pakketten [--cache liander.pkl] [--toets]
+      --pakketten ../buurtlab-data/pakketten [--gemeente GM0268] [--cache liander.pkl] [--toets]
+
+Zonder --gemeente: Amsterdam. Met --gemeente: alleen de pakketten van die gemeente, met de kabels tot 2 km eromheen.
 
 Schrijft profielen/koppeling/<buurtcode>.json. Met --toets alleen de score op laadpalen, niets schrijven.
 De cache is een pickle: gebruik alleen een bestand dat dit script zelf heeft gemaakt.
@@ -32,7 +34,8 @@ from scipy.sparse.csgraph import connected_components, dijkstra
 from scipy.spatial import cKDTree
 
 BRON = 'https://services1.arcgis.com/v6W5HAVrpgSg3vts/arcgis/rest/services/Liander_Open_Data_Elektra/FeatureServer/'
-GEBIED = (108500, 474500, 136500, 496000)          # RD, Amsterdam en omgeving
+GEBIED = (108500, 474500, 136500, 496000)          # RD, Amsterdam en omgeving; met --gemeente het gebied van de pakketten
+PLAATS = 'AMSTERDAM'                               # laadpalen uit deze plaats; None = alle laadpalen in het gebied
 TOL, R_STATION, R_KAST = .02, 5, 1.5               # m: kabels verbinden, station en kast aan kabeleinde
 KAST, CAP, START_PAAL, R_CORR = 100, 25, 101., 100
 R_MS, NIEUW_VANAF, NIEUW_MIN = 10, 2025, 50
@@ -99,11 +102,15 @@ def buiten_lijst(D, ms, X, L):
 
 
 def lees_laadpalen(pad, k):
-    """regels van openbare laadpalen in Amsterdam: ean (alleen om te groeperen), stationsnummer, of dat in de lijst staat, ligging"""
-    L = pd.read_csv(pad, sep=';', dtype=str, encoding='utf-8-sig'); L = L[L.TOWNDETAIL_NAME == 'AMSTERDAM']
+    """regels van openbare laadpalen in het gebied: ean (alleen om te groeperen), stationsnummer, of dat in de lijst staat, ligging"""
+    L = pd.read_csv(pad, sep=';', dtype=str, encoding='utf-8-sig')
+    if PLAATS: L = L[L.TOWNDETAIL_NAME == PLAATS]
     s = L.CONDUCTINGEQUIPMENT_NAME.str.extract(r'^(\d+)-')[0]; M = L[~L.POSITIONPOINT_XPOSITION.str.contains('N')]
     xy = pd.Series(list(zip(*naar_rd(M.POSITIONPOINT_XPOSITION.map(getal).values, M.POSITIONPOINT_YPOSITION.map(getal).values))), M.index)
-    return pd.DataFrame(dict(ean=L.MARKETEVALUATIONPOINT_EAN, s=s, lijst=s.isin(set(k.nr)), xy=xy.reindex(L.index)))
+    R = pd.DataFrame(dict(ean=L.MARKETEVALUATIONPOINT_EAN, s=s, lijst=s.isin(set(k.nr)), xy=xy.reindex(L.index)))
+    if PLAATS: return R
+    binnen = R.xy.map(lambda p: GEBIED[0] < p[0] < GEBIED[2] and GEBIED[1] < p[1] < GEBIED[3] if isinstance(p, tuple) else False)
+    return R[binnen | R.xy.isna() & R.lijst]
 
 
 def laadpalen(L, k):
@@ -175,10 +182,22 @@ class Net:
         return uit, corr
 
 
+def gemeentegebied(map_, gm, rand=2000):
+    """RD-rechthoek om de buurten van een gemeente, plus rand m"""
+    G = [json.load(gzip.open(f))['in']['buurt']['geometry'] for f in pakketten(map_, gm)]
+    B = shapely.total_bounds(shapely.transform(shapely.from_geojson([json.dumps(g) for g in G]), lambda a: np.array(naar_rd(a[:, 0], a[:, 1])).T))
+    return B[0] - rand, B[1] - rand, B[2] + rand, B[3] + rand
+
+
+def pakketten(map_, gm): return sorted(glob.glob(os.path.join(map_, f'BU{gm[2:]}*.json.gz')))
+
+
 def main():
-    ap = argparse.ArgumentParser(); ap.add_argument('--knelpunt', required=True); ap.add_argument('--laadpaal', required=True); ap.add_argument('--pakketten')
+    global GEBIED, PLAATS
+    ap = argparse.ArgumentParser(); ap.add_argument('--knelpunt', required=True); ap.add_argument('--laadpaal', required=True); ap.add_argument('--pakketten'); ap.add_argument('--gemeente', default='GM0363')
     ap.add_argument('--cache', default='liander.pkl'); ap.add_argument('--uit', default='profielen/koppeling'); ap.add_argument('--toets', action='store_true'); A = ap.parse_args()
     if not A.toets and not A.pakketten: ap.error('--pakketten is nodig om de koppeling te schrijven')
+    if A.gemeente != 'GM0363': GEBIED, PLAATS = gemeentegebied(A.pakketten, A.gemeente), None
     D = pickle.load(open(A.cache, 'rb')) if os.path.exists(A.cache) else {}
     mist = [l for l in (642, 643, 112, 424) if l not in D]      # MS-stations, LS-kasten, LS-kabels, MS-kabels
     if mist: D.update(ophalen(mist)); pickle.dump(D, open(A.cache, 'wb'))
@@ -197,7 +216,7 @@ def main():
         return
     net.reken(np.ones(len(QX), bool)); som = collections.Counter(); P, XX, SN, grens = [], [], [], {}; pand = lambda s: (re.search(r'\d{16}', str(s)) or [str(s)])[0]
     ms = shapely.STRtree(shapely.points(ms_einden(D))); klant, bouwjaar, woningen = set(), {}, {}; weg = re.compile('ingetrokken|niet gerealiseerd|ten onrechte|gesloopt', re.I)
-    for f in sorted(glob.glob(os.path.join(A.pakketten, '*.json.gz'))):
+    for f in pakketten(A.pakketten, A.gemeente):
         code = os.path.basename(f).split('.')[0]; punten = collections.Counter(); won = collections.Counter(); inv_ = json.load(gzip.open(f))['in']; grens[code] = inv_['buurt']['geometry']; straat = {}
         for v in inv_['vbos']:
             if v.get('geometry'):

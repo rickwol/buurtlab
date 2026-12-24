@@ -2,7 +2,7 @@
 """Stroomverbruik per pand uit het aansluitingenregister van Liander.
 
   python3 tools/registerverbruik.py --kv verbruiksdata-kv-2026.csv --laadpaal laadpaal.csv \\
-      --pakketten ../buurtlab-data/pakketten [--cache pc6.pkl]
+      --pakketten ../buurtlab-data/pakketten [--gemeente GM0268] [--cache pc6.pkl]
 
 Schrijft profielen/verbruik/<buurtcode>.json. Bronnen: Liander, Verbruiksdata kleine aansluitingen (per postcode-6,
 standaardjaarverbruik op 1 januari); CBS, gemiddeld verbruik per woning per postcode-6 (2023, via PDOK); BAG.
@@ -51,9 +51,9 @@ def alles(u):
     return R
 
 
-def postcodes(cache):
+def postcodes(cache, V):
     if cache and os.path.exists(cache): return pickle.load(open(cache, 'rb'))
-    tegels = [(x, y, x + .02, y + .01) for x in np.arange(4.72, 5.12, .02) for y in np.arange(52.27, 52.44, .01)]
+    tegels = sorted({(i, j) for i, j in zip(np.floor(V.x / .02).astype(int), np.floor(V.y / .01).astype(int))}); tegels = [(i * .02, j * .01, (i + 1) * .02, (j + 1) * .01) for i, j in tegels]   # alleen waar adressen staan
     with ThreadPoolExecutor(6) as ex:
         F = {f['properties']['postcode6']: (f['properties']['gemiddeld_elektriciteitsverbruik_woning'], json.dumps(f['geometry']))
              for r in ex.map(lambda b: alles(PC6 + ','.join(f'{v:.4f}' for v in b)), tegels) for f in r}
@@ -61,10 +61,10 @@ def postcodes(cache):
     return F
 
 
-def adressen(map_):
+def adressen(map_, gm=''):
     """verblijfsobjecten binnen hun buurt, met pand en gebruiksdoel zoals de app ze telt"""
     R = []
-    for f in sorted(glob.glob(os.path.join(map_, '*.json.gz'))):
+    for f in sorted(glob.glob(os.path.join(map_, f'BU{gm[2:]}*.json.gz'))):
         I = json.load(gzip.open(f))['in']; vlak = shapely.from_geojson(json.dumps(I['buurt']['geometry'])); shapely.prepare(vlak)
         for v in I['vbos']:
             q = v['properties']
@@ -84,13 +84,13 @@ def register(pad):
 
 def main():
     ap = argparse.ArgumentParser(); ap.add_argument('--kv', required=True); ap.add_argument('--laadpaal', required=True); ap.add_argument('--pakketten', required=True)
-    ap.add_argument('--cache'); ap.add_argument('--uit', default='profielen/verbruik'); A = ap.parse_args()
+    ap.add_argument('--gemeente', default='GM0363'); ap.add_argument('--cache'); ap.add_argument('--uit', default='profielen/verbruik'); A = ap.parse_args()
     K = register(A.kv); begin, eind = K.index.tolist(), K.POSTCODE_EIND.tolist()
 
     def groep(p):
         i = bisect.bisect_right(begin, p) - 1 if isinstance(p, str) else -1
         return begin[i] if i >= 0 and p <= eind[i] else None
-    F = postcodes(A.cache); pc = list(F); V = adressen(A.pakketten); print(len(V), 'adressen,', len(pc), 'postcodes', flush=True)
+    V = adressen(A.pakketten, A.gemeente); F = postcodes(A.cache, V); pc = list(F); print(len(V), 'adressen,', len(pc), 'postcodes', flush=True)
     i, j = shapely.STRtree(shapely.from_geojson([F[p][1] for p in pc])).query(shapely.points(V.x, V.y), predicate='intersects')
     V['pc'] = None; V.loc[V.index[i], 'pc'] = np.array(pc)[j]; V['g'] = V.pc.map(groep); won = (V.f == '').values
     L = pd.read_csv(A.laadpaal, sep=';', dtype=str, encoding='utf-8-sig').drop_duplicates('MARKETEVALUATIONPOINT_EAN')
