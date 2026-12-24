@@ -78,7 +78,23 @@ python3 tools/registerverbruik.py --kv verbruiksdata-kv-2026.csv --laadpaal laad
 
 ## Openbare laadpalen
 
-De ligging en de trafo komen uit de laadpuntenlijst van Liander: 3.456 laadpalen in Amsterdam, elk met twee laadpunten van 7.975 kWh per jaar. Voor 476 palen staat er geen ligging in de lijst; die staan bij hun trafo. Per trafo is er één object met alle palen. Het sessiepatroon is geijkt op de dagvorm van het ElaadNL-profiel (`ev_normaal`). De huidige e-auto's krijgen dan geen eigen laadpunt meer bij de woning: wie thuis laadt, zit al in het registerverbruik. Extra auto's uit een scenario krijgen dat wel.
+De ligging en de trafo komen uit de laadpuntenlijst van Liander: 3.456 laadpalen in Amsterdam, elk met twee laadpunten van 7.975 kWh per jaar. Voor 476 palen staat er geen ligging in de lijst; die staan bij hun trafo. Per trafo is er één object met alle palen. Het sessiepatroon is geijkt op de dagvorm van het ElaadNL-profiel (`ev_normaal`). De huidige e-auto's krijgen dan geen eigen laadpunt meer bij de woning: wie thuis laadt, zit al in het registerverbruik. Extra auto's uit een scenario krijgen een laadplek naar type gebouw.
+
+### Laadplek naar type gebouw
+
+`verdeelLaden` in `app.js` verdeelt de extra e-auto's (3.500 kWh per jaar) met de laadmix uit het Nationaal Laadonderzoek 2025 (aandeel van de kilometers):
+
+| Woning | Thuis | Openbaar | Werk | Snellader |
+|---|---|---|---|---|
+| Vrijstaand, twee-onder-een-kap | 81% | 5% | 6% | 7% |
+| Flat, rijwoning | - | 63% | 22% | 15% |
+
+- **Aanname:** alleen vrijstaande en twee-onder-een-kapwoningen kunnen thuis laden. Het onderzoek splitst naar wel of geen eigen laadmogelijkheid, niet naar woningtype.
+- **Openbaar** laden krijgt het patroon van de openbare laadpaal en komt bij de trafo van de woning.
+- **Werk** is over de hele stad verdeeld: 9,3 kWh per m² per jaar bij 100% elektrisch, voor kantoren, zorg, onderwijs en bedrijven (207 GWh over 22,4 miljoen m²). Forenzen van buiten de stad tellen niet mee. Per laadpunt 4.000 kWh per jaar (ElaadNL Outlook Mobiliteit 2026).
+- **Snelladers** hebben een eigen netaansluiting en tellen niet mee.
+
+SlimLaden gebruikt voor alle auto's bij een MSR één gemiddeld profiel.
 
 ## Verwachte piek en planningspiek
 
@@ -152,6 +168,6 @@ De profielen worden met `fetch` geladen, dus open de app via een webserver: `pyt
 
 ## Status
 
-Dit is een prototype voor onderwijs en verkenning. Alle kentallen zijn indicatief; ze staan onder "Bronnen en rekenaannames" in de app.
+Dit is een prototype voor onderwijs en verkenning. Alle kentallen zijn indicatief; ze staan in de verantwoording (`verantwoording/verantwoording-buurtlab.pdf`), die je onderaan de app kunt downloaden. Bijwerken: pas `verantwoording/bron/` aan en draai daar `python3 figs.py && python3 render.py`.
 
 Hogeschool van Amsterdam, Centre of Expertise City Net Zero.

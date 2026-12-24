@@ -106,11 +106,24 @@ function termen(o){const ty=TYPES[o.type],t=[];if(ty.cat==='l'||ty.cat==='b')ret
 // stroom voor warmte per jaar (kWh)
 const JAAR={},jaar=u=>JAAR[u]??(JAAR[u]=unit(u).reduce((s,v)=>s+v,0)*DT);
 const warmteKwh=o=>P?termen(o).reduce((s,[k,u,c])=>k==='h'?s+c*jaar(u):s,0):0;
-const pattern=o=>{const c=TYPES[o.type].cat;return c==='w'?'thuis':o.type==='winkel'?'publiek':c==='u'?'werk':o.gebruik};
+const pattern=o=>{const c=TYPES[o.type].cat;return c==='w'?(o.lpo==='straat'?'straat':'thuis'):o.type==='winkel'?'publiek':c==='u'?'werk':o.gebruik};
 /* Patroon 'straat' is de openbare laadpaal: overdag losse bezoeken, 's avonds bewoners die tot de ochtend blijven staan. Sessies van
    gemiddeld 19 kWh met een lange staart; 20% laadt op 3,7 kW, 10% op 7,4 en de rest op 11 kW. Geijkt op de dagvorm van het
    ElaadNL-profiel (ev_normaal). Daarna worden de sessies geschaald tot het jaartotaal per laadpunt klopt. */
 const PAAL_KWH=7975; // per laadpunt per jaar, twee per laadpaal: meerverbruik van Amsterdamse postcodes met laadpalen (tools/registerverbruik.py)
+/* Waar laden de extra elektrische auto's? Dat hangt af van het gebouw. Verdeling van de kilometers: Nationaal Laadonderzoek 2025 (RVO).
+   Vrijstaande en twee-onder-een-kapwoningen hebben een eigen laadpunt (81% thuis, 5% openbaar, 6% werk, 7% snellader), flats en rijwoningen
+   niet (63% openbaar, 22% werk, 15% snellader). Dat onderscheid per woningtype is een aanname. Openbaar laden komt bij de trafo van de woning.
+   Het laden op het werk van alle Amsterdamse auto's is naar vloeroppervlak verdeeld over kantoren, zorg, onderwijs en bedrijven: samen 207 GWh
+   per jaar als alles elektrisch rijdt, over 22,4 miljoen m². Snelladers hebben een eigen netaansluiting en tellen niet mee.
+   4.000 kWh per laadpunt op het werk: ElaadNL Outlook Mobiliteit 2026 (0,29 TWh, 74.000 laadpunten). */
+const AUTO_KWH=3500,WERK_KWH=4000,WERK_M2=9.3,WERK_F=['kantoor','onderwijs','industrie'];
+function verdeelLaden(objs,ex,apa){let t=0,s=0,w=0; // ex = extra aandeel elektrisch (0-1); de rest na afronden schuift door naar het volgende gebouw
+ for(const o of objs){const c=TYPES[o.type].cat;
+  if(c==='w'){const a=o.aantal*apa*ex;
+   if(o.type==='vrij'){t+=a;o.lp=Math.floor(t);t-=o.lp;o.evkwh=Math.round(AUTO_KWH*.81);o.lpo='thuis';s+=a*.05*AUTO_KWH/PAAL_KWH}
+   else{s+=a*.63*AUTO_KWH/PAAL_KWH;o.lp=Math.floor(s);s-=o.lp;o.evkwh=PAAL_KWH;o.lpo='straat'}}
+  else if(c==='u'&&o.src&&WERK_F.includes(o.func)){w+=o.m2*WERK_M2*ex/WERK_KWH;o.lp=Math.floor(w);w-=o.lp;o.evkwh=WERK_KWH}}}
 function sessions(o,idx){
  const out=[],n=o.lp|0,kw=+o.lpkw,kwhY=+o.evkwh,pat=pattern(o);if(!n||!kwhY||!kw)return out;
  const straat=pat==='straat',sd=Math.min(1.9,kwhY/(365*19)); // sessies per laadpunt per dag
@@ -141,7 +154,7 @@ const klant=o=>TYPES[o.type].cat==='u'&&(o.net==='eigen'||o.net!=='buurt'&&KGREN
 const NIEUW='nieuw'; // verzamelpunt voor nieuwbouw waarvan de trafo nog niet in de Liander-data staat
 // sessies per gebouw onthouden zolang de laadgegevens gelijk blijven
 let SES=new Map(),SES2=null;
-const sesKey=o=>[o.id,o.type,o.lp,o.lpkw,o.evkwh,o.gebruik].join('|');
+const sesKey=o=>[o.id,o.type,o.lp,o.lpkw,o.evkwh,o.gebruik,o.lpo].join('|');
 function sessies(o){const k=sesKey(o);let v=SES.get(k);if(!v){v=sessions(o,0);SES.set(k,v)}if(SES2)SES2.set(k,v);return v}
 function chargeDirect(s,arr,capFn){let[aq,dq,e,kw]=s;for(let q=aq;q<dq&&e>1e-9;q++){const p=capFn?capFn(q,kw):kw,add=Math.min(e,p*DT);arr[q]+=add/DT;e-=add}}
 // valley filling: neem steeds het kwartier met de laagste buurtbelasting (bij gelijke stand het vroegste). Een sessie heeft
@@ -483,11 +496,12 @@ const FIELDS={
  name:{l:'Naam',t:'text'},aantal:{l:'Aantal woningen',t:'num',min:1,max:2000},ekwh:{l:'Basisverbruik per woning (kWh/jaar, zonder laden en warmte)',t:'num',min:100,max:20000},m2:{l:o=>TYPES[o.type].cat==='w'?'m² per woning':'Vloeroppervlak (m²)',t:'num',min:20,max:200000},
  func:{l:'Functie (profiel)',t:'sel',o:o=>FUNCS[o.type]},label:{l:'Energielabel / isolatie',t:'sel',o:LABELS},verw:{l:'Verwarming',t:'sel',o:VERW},pv:{l:'Zonnepanelen (kWp totaal)',t:'num',min:0,max:20000},
  lp:{l:'Laadpunten',t:'num',min:0,max:2000},lpkw:{l:'Vermogen per laadpunt',t:'sel',o:KW,n:1},evkwh:{l:'Laadvraag per punt (kWh/jaar)',t:'num',min:0,max:50000},
+ lpo:{l:'Laadplek',t:'sel',o:[['thuis','Eigen laadpunt bij de woning'],['straat','Openbare laadpaal bij de woning']]},
  gebruik:{l:'Gebruikers',t:'sel',o:[['straat','Openbare laadpaal (bewoners en bezoek)'],['publiek','Bezoekers (kort, tussen 8 en 22 uur)'],['werk','Werknemers (overdag)']]},
  kwh:{l:'Capaciteit (kWh)',t:'num',min:10,max:20000},kw:{l:'Vermogen (kW)',t:'num',min:1,max:10000},
  bstrat:{l:'Strategie',t:'sel',o:[['piek','Peak shaving op doelvermogen'],['zon','Eigen verbruik zon'],['prijs','Prijs (day-ahead 2024)']]},
  doel:{l:'Doelvermogen buurt (kW, 0 = 90% van de capaciteit)',t:'num',min:0,max:50000}};
-const LAYOUT={w:['name','aantal|m2','ekwh','label','verw','pv','lp|lpkw','evkwh'],u:['name','func','m2','label','verw','pv','lp|lpkw','evkwh'],l:['name','gebruik','lp|lpkw','evkwh'],b:['name','kwh|kw','bstrat','doel']};
+const LAYOUT={w:['name','aantal|m2','ekwh','label','verw','pv','lp|lpkw','lpo','evkwh'],u:['name','func','m2','label','verw','pv','lp|lpkw','evkwh'],l:['name','gebruik','lp|lpkw','evkwh'],b:['name','kwh|kw','bstrat','doel']};
 function fieldHtml(o,k){const f=FIELDS[k],l=typeof f.l==='function'?f.l(o):f.l,id='f-'+k,opts=typeof f.o==='function'?f.o(o):f.o;
  if(f.t==='sel')return`<label class="fld"><span>${l}</span><select id="${id}" data-k="${k}">${opts.map(([v,t])=>`<option value="${v}"${String(o[k])===String(v)?' selected':''}>${t}</option>`).join('')}</select></label>`;
  return`<label class="fld"><span>${l}</span><input id="${id}" data-k="${k}" ${f.t==='num'?`type="number" inputmode="decimal" min="${f.min}" max="${f.max}"`:'type="text" maxlength="60"'} value="${esc(o[k]??(k==='ekwh'?Math.round(kwhWoning(o.type,o.m2,o.bj)*(+o.kf||1)):''))}"></label>`}
@@ -565,19 +579,21 @@ function verdeelWarmte(W,w){const nu=mixVan(o=>o.verw0),h=heel(nu,100),tot=W.red
 function scenDefaults(){const b=state.buurt,e=b&&b.ev,ev=e?Math.round((e.mode==='pct'?e.pct/100:e.share)*100):8;
  let pot=0,cur=0;for(const o of state.objs){const c=TYPES[o.type].cat;if(c!=='w'&&c!=='u')continue;pot+=pvPot(o).kwp;cur+=+o.pv||0}
  return{ev,pv:pot?Math.round(cur/pot*100/5)*5:0}}
-function applyScen(k){const sc=state.scen,apa=state.buurt&&state.buurt.ev?state.buurt.ev.apa:.95;let acc=0;
+function applyScen(k){const sc=state.scen,apa=state.buurt&&state.buurt.ev?state.buurt.ev.apa:.95;
  const W=state.objs.filter(o=>TYPES[o.type].cat==='w');
- // boven het huidige aandeel laden extra auto's thuis; eronder laden de openbare laadpalen minder
- if(k==='ev'){const nu=evNu();for(const o of W){acc+=o.aantal*apa*Math.max(0,sc.ev-nu)/100;o.lp=Math.floor(acc);acc-=o.lp;o.evkwh=o.evkwh||3500}
+ // boven het huidige aandeel krijgen extra auto's een laadplek naar type gebouw (verdeelLaden); eronder laden de openbare laadpalen minder
+ if(k==='ev'){const nu=evNu();verdeelLaden(state.objs,Math.max(0,sc.ev-nu)/100,apa);
   if(nu)for(const o of state.objs)if(o.gebruik==='straat'&&o.src)o.evkwh=Math.round(PAAL_KWH*Math.min(1,sc.ev/nu))}
  for(const o of W)if(o.verw0===undefined)o.verw0=o.verw;
  if(k==='w')verdeelWarmte(W,sc.w);
  if(k==='pv')for(const o of state.objs){const c=TYPES[o.type].cat;if(c==='w'||c==='u')o.pv=Math.round(pvPot(o).kwp*sc.pv/10)/10}}
+function laadTekst(){const n={thuis:0,straat:0,werk:0};for(const o of state.objs){if(!(o.lp>0)||!o.src||o.type==='laadplein')continue;const p=pattern(o);if(n[p]!=null)n[p]+=o.lp}
+ const v=k=>nf.format(n[k]),som=n.thuis+n.straat+n.werk;return`Extra auto's laden naar type gebouw: flats en rijwoningen vooral aan een openbare laadpaal, vrijstaande en twee-onder-een-kapwoningen aan een eigen laadpunt, en een deel op het werk bij kantoren, scholen en bedrijven.${som?` Nu extra laadpunten: ${v('straat')} openbaar, ${v('thuis')} eigen en ${v('werk')} op het werk.`:''} Snelladers tellen niet mee. Bron: Nationaal Laadonderzoek 2025.`}
 function renderScen(){const show=!!state.buurt;for(const e of document.querySelectorAll('[data-buurt]'))e.hidden=!show;$('#scen-kop').textContent=show?'Buurtscenario':'Sturing';if(!show)return;if(ZONcode!==zonCode(state.buurt))loadZon(zonCode(state.buurt));
  const sc=state.scen||scenDefaults(),apa=state.buurt.ev?state.buurt.ev.apa:.95;
  const W=state.objs.filter(o=>TYPES[o.type].cat==='w'),nw=W.reduce((t,o)=>t+o.aantal,0);
  $('#sc-ev').value=sc.ev;$('#sc-ev-o').textContent=`${sc.ev}% (≈ ${nf.format(Math.round(nw*apa*sc.ev/100))} e-auto's bij ${apa.toLocaleString('nl-NL',{maximumFractionDigits:2})} auto per adres)`;
- const np=state.buurt.ev&&state.buurt.ev.palen;$('#sc-ev-note').textContent=np==null?'':`Nu ongeveer ${evNu()}%. ${np?`In deze buurt ${np>1?'staan '+nf.format(np)+' openbare laadpalen':'staat 1 openbare laadpaal'}`:'In deze buurt staan geen openbare laadpalen'}; wie thuis laadt, zit al in het stroomverbruik van de woningen. Extra auto's krijgen een laadpunt bij de woning.`;
+ const np=state.buurt.ev&&state.buurt.ev.palen;$('#sc-ev-note').textContent=np==null?'':`Nu ongeveer ${evNu()}%. ${np?`In deze buurt ${np>1?'staan '+nf.format(np)+' openbare laadpalen':'staat 1 openbare laadpaal'}`:'In deze buurt staan geen openbare laadpalen'}; wie thuis laadt, zit al in het stroomverbruik van de woningen. ${laadTekst()}`;
  renderMix();
  let pot=0,cur=0,n3=0,nt=0;for(const o of state.objs){const c=TYPES[o.type].cat;if(c!=='w'&&c!=='u')continue;const p=pvPot(o);pot+=p.kwp;cur+=+o.pv||0;if(p.bron!=='gedeeld')nt++;if(p.bron==='3dbag')n3++}
  let zk=0,zt=0;if(ZON&&ZON.p)for(const o of state.objs)for(const p of o.pids||[]){const b=ZON.p[p];if(!b)continue;zt++;if(b[0]<=zonMax())zk++}
@@ -874,16 +890,16 @@ function buildFromBag({polys,vbos,pands,labels,evl,msrs,kop,reg,code,naam,gemeen
    const w=b.aantal||1;g.aantal+=b.aantal||0;g.m2s+=b.aantal?b.m2*b.aantal:b.m2;g.bjs+=(b.bj||0)*w;g.ws+=w;g.xs+=b.x;g.ys+=b.y;g.k++;if(b.street)g.streets[b.street]=(g.streets[b.street]||0)+w}
   merged=Object.values(grp);if(GEOI||merged.length+PL.size<=n*n*.8||f>6)break}
  const objs=[],used=new Set();let id=0;merged.sort((a,b)=>(b.aantal||b.m2s/100)-(a.aantal||a.m2s/100));
- const cell=GEOI?TILE:span/(n-1);let lpAcc=0,pvAcc=0;const cb=opt.cbs||null,apaCbs=cb&&cb.autos!=null,apa=apaCbs?Math.min(cb.autos,2.5):evl?evl.apa:.95,RK=new Map();
- // zijn de openbare laadpalen bekend, dan laden de huidige e-auto's daar en krijgen woningen alleen de extra auto's uit het scenario
- const share=evl?evl.share:.078,palen=kop&&kop.l?kop.l.length:null,wens=opt.evm==='pct'?opt.evp/100:share,evPerW=apa*(palen==null?wens:Math.max(0,wens-share));
+ const cell=GEOI?TILE:span/(n-1);let pvAcc=0;const cb=opt.cbs||null,apaCbs=cb&&cb.autos!=null,apa=apaCbs?Math.min(cb.autos,2.5):evl?evl.apa:.95,RK=new Map();
+ // zijn de openbare laadpalen bekend, dan laden de huidige e-auto's daar en verdeelt verdeelLaden alleen de extra auto's uit het scenario
+ const share=evl?evl.share:.078,palen=kop&&kop.l?kop.l.length:null,wens=opt.evm==='pct'?opt.evp/100:share,evEx=palen==null?wens:Math.max(0,wens-share);
  const plek=(x,y)=>{let i=clamp(Math.round((x-bx0)/cell),0,n-1),j=clamp(Math.round((by1-y)/cell),0,n-1);
   if(used.has(i+','+j)){let best=null,bd=1e9;for(let a=0;a<n;a++)for(let c=0;c<n;c++){if(used.has(a+','+c))continue;const d=(a-i)**2+(c-j)**2;if(d<bd){bd=d;best=[a,c]}}if(!best)return null;[i,j]=best}
   used.add(i+','+j);return[i,j]};
  for(const g of merged){const ij=plek(g.xs/g.k,g.ys/g.k);if(!ij)continue;const[i,j]=ij,bj=Math.round(g.bjs/g.ws)||0,lab=g.lab||labelFromYear(bj),rs=Math.round(Math.min(1,g.rl/g.nu)*100),lsrc=rs?`label ${lab}: ${rs}% geregistreerd (EP-Online via RIVM), rest geschat uit bouwjaar`:`label ${lab} geschat uit bouwjaar`,st=Object.entries(g.streets).sort((a,b)=>b[1]-a[1])[0],sn=st?st[0]:'';
   const o=Object.assign({id:++id,type:g.type,i,j},TYPES[g.type].d);if(g.msr)o.msr=g.msr;if(GEOI)o.pids=[...new Set(g.pids)];
   if(TYPES[g.type].cat==='w'){o.aantal=g.aantal;o.m2=Math.round(g.m2s/g.aantal)||80;o.label=lab;o.bj=bj;o.verw=opt.wp&&bj>=2015?'wp_lucht':'gas';
-   lpAcc+=g.aantal*evPerW;o.lp=Math.floor(lpAcc);lpAcc-=o.lp;o.evkwh=3500;pvAcc+=g.aantal*opt.pv/100;const npv=Math.floor(pvAcc);pvAcc-=npv;o.pv=Math.round(npv*(g.type==='app'?1:3.5)*10)/10;
+   pvAcc+=g.aantal*opt.pv/100;const npv=Math.floor(pvAcc);pvAcc-=npv;o.pv=Math.round(npv*(g.type==='app'?1:3.5)*10)/10;
    if(reg)RK.set(o,g.rks/g.aantal);
    o.name=(g.type==='app'?'Flat ':g.type==='vrij'?'Huis ':'Rij ')+(sn||'zonder straat')+(bj?` (${bj})`:'');
    o.src=`${g.aantal} woningen, gemiddeld ${o.m2} m², bouwjaar ≈ ${bj||'onbekend'}; ${lsrc}`}
@@ -896,6 +912,7 @@ function buildFromBag({polys,vbos,pands,labels,evl,msrs,kop,reg,code,naam,gemeen
   objs.push(Object.assign({id:++id,type:'laadplein',i:ij[0],j:ij[1]},TYPES.laadplein.d,{gebruik:'straat',lp:2*L.length,evkwh:Math.round(PAAL_KWH*(share>0?Math.min(1,wens/share):1)),msr:t[0],
    name:`${L.length>1?L.length+' laadpalen':'Laadpaal'} bij ${t[6].split(' · ')[1]||'MSR '+t[6]}`,src:`${L.length} openbare laadpa${L.length>1?'len':'al'} met elk 2 laadpunten. Trafo en ligging komen uit de laadpuntenlijst van Liander, het verbruik is het Amsterdamse gemiddelde`,
    ...(GEOI?{palen:L.map((p,q)=>[(p[0]-bx0)/cell+.25*L.slice(0,q).filter(z=>z[0]===p[0]&&z[1]===p[1]).length,(by1-p[1])/cell].map(z=>Math.round(z*100)/100))}:{})}))} // zelfde plek: 3 m ernaast
+ verdeelLaden(objs,evEx,apa);
  const start=ijkCbs(objs,cb,opt,!!reg);
  // register: kWh per woning, inclusief de stroom van warmtepompen. Die rekent het model apart, dus eraf. Bewaard als factor op kwhWoning
  for(const[o,k]of RK){const w=kwhWoning(o.type,o.m2,o.bj);o.kf=Math.round(clamp(Math.max(k-warmteKwh(o)/o.aantal,.5*w),100,20000)/w*1000)/1000;o.src+=`; stroom ${nf.format(k)} kWh per woning volgens het Liander-register`}
