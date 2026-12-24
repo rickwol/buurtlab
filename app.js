@@ -27,7 +27,7 @@ const SCHED={
 const wDhw=[.1,.05,.05,.05,.1,.4,1.4,1.8,1.2,.7,.5,.5,.5,.4,.4,.5,.7,1,1.3,1.4,1.2,.9,.5,.25];
 async function loadData(){
  // compacte binaire profielen (uint16 per kolom, zie profielen/maak_bin.py); bron: profielen_2024.csv
- const [meta,buf]=await Promise.all([fetch('profielen/profielen_2024.json').then(r=>r.json()),fetch('profielen/profielen_2024.bin').then(r=>{if(!r.ok)throw new Error('HTTP '+r.status);return r.arrayBuffer()})]);
+ const [meta,buf]=await Promise.all([fetch('profielen/profielen_2024.json?v=2').then(r=>r.json()),fetch('profielen/profielen_2024.bin?v=2').then(r=>{if(!r.ok)throw new Error('HTTP '+r.status);return r.arrayBuffer()})]);
  const U=new Uint16Array(buf);P={};
  meta.cols.forEach((c,k)=>{const a=new Float32Array(Q),o=k*meta.q,sc=(c.hi-c.lo)/65535;for(let q=0;q<Q;q++)a[q]=c.lo+U[o+q]*sc;P[c.n]=a});
  try{TRAFO=await (await fetch('profielen/trafos_liander.json')).json()}catch(e){TRAFO={}}

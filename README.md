@@ -107,7 +107,7 @@ De piek in de open data van Liander is geen meting, maar een waarde die Liander 
 | | Vorige versie | Nu |
 |---|---|---|
 | Gemiddelde afwijking per trafo | 104 kW | 84 kW |
-| Binnen 25% van Liander | 38% | 47% |
+| Binnen 25% van Liander | 38% | 46% |
 | Binnen een factor 2 | 71% | 80% |
 | Som van alle trafo's, Liander = 1 | 0,83 | 0,94 |
 | Correlatie per buurt | 0,85 | 0,94 |
@@ -155,7 +155,7 @@ Coördinaten: RD naar WGS84 met de benaderingsformules (ongeveer 0,3 m nauwkeuri
 - `index.html`: opmaak
 - `app.js`: model, 3D (Three.js via CDN), editor en import
 - `geo.js`: kaartlagen (3DBAG, BGT, bouwvlakken) en het bouwraster
-- `profielen/profielen_2024.csv`: kwartierprofielen (gemiddelde = 1), temperatuur en day-ahead-prijs
+- `profielen/profielen_2024.csv`: kwartierprofielen (gemiddelde = 1), temperatuur en day-ahead-prijs, in lokale tijd met zomertijd. De bronreeksen stonden op verschillende klokken; `profielen/naar_lokaal.py` beschrijft per reeks de omzetting. De kolommen `thuis_*`, `publiek_*` en `werk_*` gebruikt de app niet en zijn niet omgezet
 - `profielen/ev_msr.json`: per MSR uit SlimLaden `[lon, lat, adrespunten (max 100), EV's, personenauto's]`
 - `profielen/koppeling/<buurtcode>.json`: `t` = trafo's `[stationsnummer, lon·1e5, lat·1e5, capaciteit kW, NBL kW, jaarpiek kW, naam, aantal transformatoren]`, `p` = per pand het volgnummer in `t`; negatief (−1 = nummer 0) als de trafo uit laadpaaldata volgt, `k` = panden waar een middenspanningskabel eindigt, `n` = nieuwbouw zonder bekende trafo, `l` = openbare laadpalen `[volgnummer in t, lon·1e5, lat·1e5]`. Stations buiten de lijst hebben capaciteit, piek en aantal 0
 - `profielen/verbruik/<buurtcode>.json`: `w` = kWh per woning per pand, `u` = per pand en functie `[kWh kleine aansluitingen, kWh grote aansluitingen, m² grote aansluitingen]`
