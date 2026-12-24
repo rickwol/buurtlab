@@ -3,7 +3,7 @@
 
   python3 tools/msr_gebieden.py --pakketten ../buurtlab-data/pakketten
 
-Leest profielen/koppeling (draai eerst koppel_trafos.py) en de panden uit de buurtpakketten. Schrijft profielen/msr_gebieden/<gemeentecode>.json;
+Leest ../buurtlab-data/koppeling (draai eerst koppel_trafos.py) en de panden uit de buurtpakketten. Schrijft ../buurtlab-data/msr_gebieden/<gemeentecode>.json;
 een MSR staat bij de gemeente met de meeste van zijn panden. Per bestand:
 per MSR [nummer, naam, lon 1e5, lat 1e5, capaciteit kW, NBL kW, piek kW, aantal transformatoren, buurtcodes, woningen, vlakken].
 Vlakken: lijst van polygonen, elk een lijst van ringen, elk [dlon, dlat, ...] in 1e5 graden ten opzichte van het station.
@@ -22,12 +22,12 @@ naar_ll = Transformer.from_crs(28992, 4326, always_xy=True).transform
 
 
 def main():
-    ap = argparse.ArgumentParser(); ap.add_argument('--pakketten', required=True); ap.add_argument('--gemeente', default='', help='alleen deze gemeente'); ap.add_argument('--uit', default='profielen/msr_gebieden'); A = ap.parse_args()
-    V = adressen(A.pakketten, A.gemeente); V = V[[os.path.exists(f'profielen/koppeling/{b}.json') for b in V.buurt]]; nodig = {b: set(g) for b, g in V.groupby('buurt').pand}
+    ap = argparse.ArgumentParser(); ap.add_argument('--pakketten', required=True); ap.add_argument('--gemeente', default='', help='alleen deze gemeente'); ap.add_argument('--uit', default='../buurtlab-data/msr_gebieden'); A = ap.parse_args()
+    V = adressen(A.pakketten, A.gemeente); V = V[[os.path.exists(f'../buurtlab-data/koppeling/{b}.json') for b in V.buurt]]; nodig = {b: set(g) for b, g in V.groupby('buurt').pand}
     T, van, codes, won = {}, {}, collections.defaultdict(collections.Counter), collections.Counter()
     wt = V[V.f == ''].groupby(['buurt', 'pand']).size()
     for b, panden in nodig.items():
-        K = json.load(open(f'profielen/koppeling/{b}.json')); nieuw = set(K['n'])
+        K = json.load(open(f'../buurtlab-data/koppeling/{b}.json')); nieuw = set(K['n'])
         for p in panden:
             i = K['p'].get(p)
             if i is None or p in nieuw: continue

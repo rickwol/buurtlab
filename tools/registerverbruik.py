@@ -4,12 +4,12 @@
   python3 tools/registerverbruik.py --kv verbruiksdata-kv-2026.csv --laadpaal laadpaal.csv \\
       --pakketten ../buurtlab-data/pakketten [--gemeente GM0268] [--cache pc6.pkl]
 
-Schrijft profielen/verbruik/<buurtcode>.json. Bronnen: Liander, Verbruiksdata kleine aansluitingen (per postcode-6,
+Schrijft ../buurtlab-data/verbruik/<buurtcode>.json. Bronnen: Liander, Verbruiksdata kleine aansluitingen (per postcode-6,
 standaardjaarverbruik op 1 januari); CBS, gemiddeld verbruik per woning per postcode-6 (2023, via PDOK); BAG.
 Een kleine aansluiting is hooguit 3 x 80 A. Liander voegt postcodes met minder dan 10 aansluitingen samen.
 
 Per postcode (of groep postcodes):
-1. Openbare laadpalen eraf: PAAL kWh per stuk. Die staan apart in profielen/koppeling.
+1. Openbare laadpalen eraf: PAAL kWh per stuk. Die staan apart in ../buurtlab-data/koppeling.
 2. Wat na de woningen (CBS) overblijft, is voor bedrijven. Past het geschatte verbruik van de bedrijfsadressen (KENTAL)
    daar niet in, dan krijgt het grootste adres een grootverbruikaansluiting, tot de rest past. Grootverbruik staat niet
    in het register en blijft dus een schatting met kentallen.
@@ -84,7 +84,7 @@ def register(pad):
 
 def main():
     ap = argparse.ArgumentParser(); ap.add_argument('--kv', required=True); ap.add_argument('--laadpaal', required=True); ap.add_argument('--pakketten', required=True)
-    ap.add_argument('--gemeente', default='GM0363'); ap.add_argument('--cache'); ap.add_argument('--uit', default='profielen/verbruik'); A = ap.parse_args()
+    ap.add_argument('--gemeente', default='GM0363'); ap.add_argument('--cache'); ap.add_argument('--uit', default='../buurtlab-data/verbruik'); A = ap.parse_args()
     K = register(A.kv); begin, eind = K.index.tolist(), K.POSTCODE_EIND.tolist()
 
     def groep(p):

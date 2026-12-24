@@ -6,7 +6,7 @@
 
 Zonder --gemeente: Amsterdam. Met --gemeente: alleen de pakketten van die gemeente, met de kabels tot 2 km eromheen.
 
-Schrijft profielen/koppeling/<buurtcode>.json. Met --toets alleen de score op laadpalen, niets schrijven.
+Schrijft ../buurtlab-data/koppeling/<buurtcode>.json. Met --toets alleen de score op laadpalen, niets schrijven.
 De cache is een pickle: gebruik alleen een bestand dat dit script zelf heeft gemaakt.
 
 Model: kosten = 60 (laadpaal) of 30 (pand) x afstand tot de kabel + route langs de laagspanningskabel
@@ -195,7 +195,7 @@ def pakketten(map_, gm): return sorted(glob.glob(os.path.join(map_, f'BU{gm[2:]}
 def main():
     global GEBIED, PLAATS
     ap = argparse.ArgumentParser(); ap.add_argument('--knelpunt', required=True); ap.add_argument('--laadpaal', required=True); ap.add_argument('--pakketten'); ap.add_argument('--gemeente', default='GM0363')
-    ap.add_argument('--cache', default='liander.pkl'); ap.add_argument('--uit', default='profielen/koppeling'); ap.add_argument('--toets', action='store_true'); A = ap.parse_args()
+    ap.add_argument('--cache', default='liander.pkl'); ap.add_argument('--uit', default='../buurtlab-data/koppeling'); ap.add_argument('--toets', action='store_true'); A = ap.parse_args()
     if not A.toets and not A.pakketten: ap.error('--pakketten is nodig om de koppeling te schrijven')
     if A.gemeente != 'GM0363': GEBIED, PLAATS = gemeentegebied(A.pakketten, A.gemeente), None
     D = pickle.load(open(A.cache, 'rb')) if os.path.exists(A.cache) else {}
