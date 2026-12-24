@@ -128,13 +128,14 @@ table.tt{width:100%;border-collapse:collapse;font-size:15px;margin:8px 0}.tt th{
   </nav>
 </header>
 <section id="tab-kies" role="tabpanel" aria-labelledby="t-kies" class="kies">
-  <div class="mapwrap"><div id="map" aria-label="Kaart van Amsterdam met buurten of MSR-gebieden"></div><p class="hint" id="map-hint">Klik op een buurt. Blauw omlijnde buurten hebben trafodata van Liander.</p></div>
+  <div class="mapwrap"><div id="map" aria-label="Kaart met buurten of MSR-gebieden in de gekozen gemeente"></div><p class="hint" id="map-hint">Klik op een buurt. Blauw omlijnde buurten hebben trafodata van Liander.</p></div>
   <div class="kpanel">
+    <label class="fld" id="imp-gm-w" hidden><span>Gemeente</span><select id="imp-gm"></select></label>
     <div class="seg" role="group" aria-label="Niveau" style="width:max-content;margin-bottom:14px"><button data-niveau="buurt" aria-pressed="true">Buurt</button><button data-niveau="msr" aria-pressed="false">MSR</button></div>
     <h2 id="kies-kop">Kies een buurt</h2>
     <p class="note" id="uitleg-msr" hidden>Elk vlak is het gebied dat één middenspanningsruimte (MSR) voedt. Zoek of klik op de kaart en je krijgt alle gebouwen aan dat station, ook als ze in verschillende buurten staan. De gebieden zijn geschat met de kabelkaart van Liander. Witte plekken: water, groen, of nieuwbouw waarvan de trafo nog niet bekend is.</p>
     <p class="note" id="uitleg-buurt">Zoek of klik op de kaart. Energie Buurtlab haalt de CBS-buurtgrens en alle gebouwen uit de BAG op (Kadaster, via PDOK). Aaneengesloten woningen worden één rij, woongebouwen worden appartementen, winkels, kantoren, scholen en bedrijven worden utiliteit. Energielabels komen uit EP-Online (via de RIVM-kaartdienst, per pand het meest voorkomende label); waar geen label geregistreerd is, schat Energie Buurtlab het uit het bouwjaar.</p>
-    <label class="fld"><span id="imp-q-l">Buurt in Amsterdam: naam of buurtcode (bijv. "Lastage" of BU0363AF02)</span><input id="imp-q" type="search" autocomplete="off" placeholder="Zoek een buurt"></label>
+    <label class="fld"><span id="imp-q-l">Buurt: naam of buurtcode (bijv. BU0363AF02)</span><input id="imp-q" type="search" autocomplete="off" placeholder="Zoek een buurt"></label>
     <div id="imp-sug" class="sug" role="listbox" aria-label="Gevonden buurten"></div>
     <div class="card" id="bcard"><p class="note">Nog geen buurt gekozen.</p></div>
     <div class="two">
