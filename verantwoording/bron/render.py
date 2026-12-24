@@ -3,7 +3,7 @@ import asyncio,os
 H='file://'+os.path.dirname(os.path.abspath(__file__))+'/'
 from playwright.async_api import async_playwright
 FOOT='''<div style="font-family:'Open Sans',Arial;font-size:7.5pt;color:#5b5870;width:100%;padding:0 20mm 0 24mm;display:flex;justify-content:space-between">
-<span>Verantwoording rekenmodel Buurtlab · HvA, Centre of Expertise City Net Zero · concept</span><span style="color:#25167A;font-weight:700"><span class="pageNumber"></span></span></div>'''
+<span>Verantwoording rekenmodel Energie Buurtlab · HvA, Centre of Expertise City Net Zero · concept</span><span style="color:#25167A;font-weight:700"><span class="pageNumber"></span></span></div>'''
 async def main():
   async with async_playwright() as p:
     b=await p.chromium.launch(executable_path='/usr/bin/google-chrome',args=['--allow-file-access-from-files'])
@@ -18,7 +18,7 @@ from pypdf import PdfWriter,PdfReader
 w=PdfWriter()
 for f in ['cover.pdf','body.pdf']:
   for pgx in PdfReader(f).pages: w.add_page(pgx)
-w.add_metadata({'/Title':'Verantwoording rekenmodel Buurtlab','/Author':'Rick Wolbertus, Hogeschool van Amsterdam'})
+w.add_metadata({'/Title':'Verantwoording rekenmodel Energie Buurtlab','/Author':'Rick Wolbertus, Hogeschool van Amsterdam'})
 w.write('../verantwoording-buurtlab.pdf')
 print(len(PdfReader('../verantwoording-buurtlab.pdf').pages),'paginas')
 

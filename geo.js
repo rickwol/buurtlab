@@ -1,4 +1,4 @@
-/* Buurtlab geo-laag: echte gebouwvormen (3DBAG), wegen/water/groen (BGT) en bouwvlakken (bestemmingsplannen, PDOK).
+/* Energie Buurtlab geo-laag: echte gebouwvormen (3DBAG), wegen/water/groen (BGT) en bouwvlakken (bestemmingsplannen, PDOK).
    Alles in het lokale meterstelsel van de import (XY t.o.v. lon0/lat0), op een raster van 12 m. */
 window.BuurtGeo=(()=>{
 const BAG3D='https://api.3dbag.nl/collections/pand/items',BGT='https://api.pdok.nl/kadaster/bgt/ogc/v1/collections/',
@@ -163,7 +163,7 @@ let BGTD=null;
 function drawGround(scene,parent,dark){weg(ground);ground=groundMesh(BGTD,dark);parent.add(ground);drawOverlay(parent)}
 let ovParent=null,ovOn=false;
 function drawOverlay(parent){ovParent=parent||ovParent;weg(overlay);overlay=null;if(!ovOn||!stat||!ovParent)return;
- const cols={1:new THREE.Color('#f5b700'),2:new THREE.Color('#2a9d4b'),3:new THREE.Color('#e0602a')},list=[];for(let j=0;j<ST.N;j++)for(let i=0;i<ST.N;i++){const v=cell(i,j);if(v)list.push([i,j,v])}
+ const cols={1:new THREE.Color('#f35279'),2:new THREE.Color('#2a9d4b'),3:new THREE.Color('#e0602a')},list=[];for(let j=0;j<ST.N;j++)for(let i=0;i<ST.N;i++){const v=cell(i,j);if(v)list.push([i,j,v])}
  const m=new THREE.InstancedMesh(new THREE.PlaneGeometry(TILE-1.6,TILE-1.6).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({transparent:true,opacity:.45,depthWrite:false}),Math.max(1,list.length));
  const o=new THREE.Object3D();list.forEach(([i,j,v],k)=>{const[cx,cy]=cellXY(i,j);o.position.set(sx(cx),.32,sz(cy));o.updateMatrix();m.setMatrixAt(k,o.matrix);m.setColorAt(k,cols[v])});
  m.count=list.length;m.instanceColor&&(m.instanceColor.needsUpdate=true);overlay=m;ovParent.add(m)}

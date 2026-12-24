@@ -3,37 +3,39 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Buurtlab piekvraag</title>
+<title>Energie Buurtlab</title>
+<meta name="description" content="Ontwerp of importeer een buurt in 3D en zie per kwartier wat hij van het stroomnet vraagt. Hogeschool van Amsterdam, Centre of Expertise City Net Zero.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%2325167A'/%3E%3Cpath d='M7 25V14l9-7 9 7v11z' fill='%23fff'/%3E%3Cpath d='M17 11l-5 7h4l-1 5 5-7h-4z' fill='%23F35279'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
-<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Open+Sans:wght@400..800&display=swap" rel="stylesheet">
 <style>
 /* VOICE: precise engineering tool with a playful build-mode, like a planner's maquette table
    IDEA: a tabletop scale model of a neighbourhood wired to a meter: build or import, then read the grid
    PICTURE: the live 3D maquette fills the first screen; a Sims-style build bar sits on it
-   COLOUR and TYPE: white maquette blocks on green plots, stroomgeel for the peak, net-blauw for EV, violet for storage; Space Grotesk + Inter
+   COLOUR and TYPE: HvA-huisstijl, licht: paarsblauw voor koppen en keuzes, roze als accent, Open Sans. Datakleuren blijven los daarvan
    LAYOUT: stage left, meter, steering and editor right, then peak-week chart, load-duration curve and who-drives-the-peak */
 :root{color-scheme:light dark;
---bg:light-dark(#eef1ec,#0c1118);--panel:light-dark(#ffffff,#141b25);--ink:light-dark(#121820,#e8edf3);
---mute:light-dark(#596372,#9ba7b6);--line:light-dark(#dce1e7,#253042);--soft:light-dark(#f4f6f8,#1a2330);
---accent:#f5b700;--blue:light-dark(#1f5eff,#6b96ff);--heat:light-dark(#de5129,#ff7d55);--base:light-dark(#7b8698,#8e9aac);
+--hva:light-dark(#25167a,#b9aefc);--opm:light-dark(#ffffff,#17102f);--hva2:light-dark(#351fb7,#9d8ff8);--bg:light-dark(#f5f4fa,#0e0b1a);--panel:light-dark(#ffffff,#17132a);--ink:light-dark(#1e1b2e,#ebe9f5);
+--mute:light-dark(#5b5870,#a7a2bd);--line:light-dark(#dcd8ea,#2d2747);--soft:light-dark(#f3f1fa,#1f1a36);
+--accent:#f35279;--blue:light-dark(#1f5eff,#6b96ff);--heat:light-dark(#de5129,#ff7d55);--base:light-dark(#7b8698,#8e9aac);
 --bad:light-dark(#c62828,#ff6b6b);--pv:light-dark(#e0a400,#f5c542);--bat:light-dark(#7446c9,#a98bff);--nbl:light-dark(#d9730d,#ffa24d);
 --w-gas:var(--base);--w-hybride:light-dark(#a87600,#c98f00);--w-wp_lucht:light-dark(#1f5eff,#5b86f5);--w-wp_bodem:light-dark(#0b8f86,#1aa79c);--w-warmtenet:light-dark(#de5129,#ec6a43);--w-elektrisch:light-dark(#7446c9,#9a7bf0)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
-h1,h2,.big{font-family:"Space Grotesk",Inter,sans-serif;font-weight:600;line-height:1.05;text-wrap:balance;margin:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Open Sans",system-ui,sans-serif;overflow-x:clip}
+h1,h2,.big{font-weight:800;line-height:1.12;text-wrap:balance;margin:0;color:var(--hva)}h2{font-weight:700}
 .band{padding:clamp(28px,4vw,56px) max(5vw,16px)}
 .fig{position:relative;min-height:300px}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
 code{overflow-wrap:anywhere}
 .acts{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
-button,select,input{font:inherit;font-size:16px;color:inherit}
+button,select,input{font:inherit;font-size:16px;color:inherit}input[type=range]{accent-color:var(--hva2)}
 .btn{min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--panel);cursor:pointer}
 a.btn{display:inline-flex;align-items:center;color:inherit;text-decoration:none}
 .btn:hover{border-color:var(--mute)}.btn:focus-visible,select:focus-visible,input:focus-visible,.tool:focus-visible,.sug button:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
-.btn.warn{color:var(--bad)}.btn.prim{background:var(--ink);color:var(--bg);border-color:var(--ink)}.btn:disabled{opacity:.45;cursor:default}
+.btn.warn{color:var(--bad)}.btn.prim{background:var(--hva);color:var(--opm);border-color:var(--hva)}.btn:disabled{opacity:.45;cursor:default}
 .sug{display:grid;gap:4px;margin-top:-4px}.sug button{text-align:left;min-height:44px;padding:6px 12px;border:1px solid var(--line);border-radius:9px;background:var(--soft);cursor:pointer}
-.sug button[aria-selected=true]{border-color:var(--ink);background:var(--ink);color:var(--bg)}.sug small{opacity:.7;margin-left:6px}
+.sug button[aria-selected=true]{border-color:var(--hva);background:var(--hva);color:var(--opm)}.sug small{opacity:.7;margin-left:6px}
 .chk{display:flex;gap:10px;align-items:flex-start;font-size:15px;margin:6px 0}.chk input{width:20px;height:20px;margin-top:2px;flex:none}
 #imp-st{min-height:1.5em;font-size:14px}
 .app{display:grid;grid-template-columns:minmax(0,1fr) 380px;border-block:1px solid var(--line)}
@@ -42,7 +44,7 @@ a.btn{display:inline-flex;align-items:center;color:inherit;text-decoration:none}
 .bar{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);display:flex;gap:4px;padding:6px;background:var(--panel);border:1px solid var(--line);border-radius:16px;box-shadow:0 10px 30px rgba(0,0,0,.18);max-width:calc(100% - 24px);overflow-x:auto}
 .tool{flex:none;display:grid;justify-items:center;gap:2px;min-width:72px;min-height:56px;padding:6px 8px;border:0;border-radius:11px;background:none;cursor:pointer;font-size:13px;color:var(--mute)}
 .tool svg{width:26px;height:26px}.tool:hover{background:var(--soft);color:var(--ink)}
-.tool[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.tool[aria-pressed=true]{background:var(--hva);color:var(--opm)}
 .hint{position:absolute;left:14px;top:14px;max-width:min(380px,calc(100% - 28px));padding:8px 12px;background:var(--panel);border:1px solid var(--line);border-radius:10px;font-size:14px}
 .vbtn{position:absolute;right:14px;top:14px;display:flex;gap:6px}
 .load{position:absolute;inset:0;display:grid;place-items:center;background:var(--bg);z-index:3;font-size:15px;color:var(--mute);text-align:center;padding:20px}
@@ -50,7 +52,7 @@ a.btn{display:inline-flex;align-items:center;color:inherit;text-decoration:none}
 .lab{margin:0;font-size:13px;color:var(--mute)}
 .big{font-size:clamp(40px,5vw,52px);margin:2px 0}.big small{font-size:20px;color:var(--mute)}
 .delta{font-size:15px;margin:0 0 4px}.delta b{color:light-dark(#1d7a3a,#5fd38a)}
-.meter{height:10px;background:var(--soft);border-radius:6px;overflow:hidden;margin:10px 0 6px}.meter i{display:block;height:100%;background:var(--accent);transition:width .4s}
+.meter{height:10px;background:var(--soft);border-radius:6px;overflow:hidden;margin:10px 0 6px}.meter i{display:block;height:100%;background:var(--hva2);transition:width .4s}
 .meter.over i{background:var(--bad)}
 .row{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
 .trafo input{width:100px;min-height:40px;padding:0 8px;border:1px solid var(--line);border-radius:8px;background:var(--soft);text-align:right}
@@ -62,9 +64,9 @@ hr{border:0;border-top:1px solid var(--line);margin:18px 0}
 .fld{display:grid;gap:4px;margin-bottom:12px}.fld span{font-size:13px;color:var(--mute)}
 .fld input,.fld select{min-height:44px;padding:0 10px;border:1px solid var(--line);border-radius:9px;background:var(--soft);width:100%}
 .gbar{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center}.gnav{display:flex;gap:4px}.gnav .btn{padding:0 12px}.gnav input{min-height:44px;padding:0 10px;border:1px solid var(--line);border-radius:10px;background:var(--panel)}
-.seg{display:flex;border:1px solid var(--line);border-radius:10px;background:var(--panel);overflow:hidden}.seg button{min-height:42px;padding:0 14px;border:0;background:none;cursor:pointer}.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}.seg button:focus-visible,.gnav input:focus-visible{outline:3px solid var(--blue);outline-offset:-3px}
+.seg{display:flex;border:1px solid var(--line);border-radius:10px;background:var(--panel);overflow:hidden}.seg button{min-height:42px;padding:0 14px;border:0;background:none;cursor:pointer}.seg button[aria-pressed=true]{background:var(--hva);color:var(--opm)}.seg button:focus-visible,.gnav input:focus-visible{outline:3px solid var(--blue);outline-offset:-3px}
 .ib{display:inline-grid;place-items:center;width:20px;height:20px;padding:0;border:1px solid var(--mute);border-radius:50%;background:none;color:var(--mute);font:italic 600 13px/1 Georgia,serif;cursor:pointer;position:relative;vertical-align:middle;flex:none}
-.ib::after{content:"";position:absolute;inset:-12px}.ib:hover,.ib[aria-expanded=true]{background:var(--ink);border-color:var(--ink);color:var(--bg)}.ib:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+.ib::after{content:"";position:absolute;inset:-12px}.ib:hover,.ib[aria-expanded=true]{background:var(--hva);border-color:var(--hva);color:var(--opm)}.ib:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
 .uitleg:not(.open){display:none!important}.uitleg{margin:4px 0 12px;padding:8px 10px;background:var(--soft);border-radius:8px}
 .met-i{position:relative}.met-i>.ib{position:absolute;right:0;top:0}.met-i>.fld>span{padding-right:32px}.kop-i{display:flex;align-items:center;gap:10px;margin-bottom:10px}.steer .kop-i h2,.kop-i h2{margin:0}
 .mxb{display:flex;gap:2px;height:8px;margin-bottom:12px}.mxb i{display:block;border-radius:2px}.mxb i:first-child{border-radius:4px 2px 2px 4px}.mxb i:last-child{border-radius:2px 4px 4px 2px}.mxb i:only-child{border-radius:4px}
@@ -87,13 +89,14 @@ hr{border:0;border-top:1px solid var(--line);margin:18px 0}
 details{border-top:1px solid var(--line);padding:12px 0}summary{cursor:pointer;font-weight:600;min-height:32px}
 details ul{padding-left:20px;max-width:80ch}details li{margin:4px 0}
 textarea{width:100%;min-height:140px;font:13px/1.4 ui-monospace,monospace;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--soft);color:inherit}
+.hvab{position:relative;overflow:hidden;background:#25167a;color:#fff;font-size:13px;padding:7px max(5vw,16px)}.hvab b{font-weight:800;margin-right:10px}.hvab svg{position:absolute;right:0;top:0;height:100%;width:190px}
 .top{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:center;justify-content:space-between;padding:14px max(5vw,16px);border-bottom:1px solid var(--line);background:var(--panel)}
-.brand{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap}.top h1{font-size:clamp(28px,3.4vw,38px)}
+.brand{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap}.top h1{font-size:clamp(25px,2.8vw,33px)}@media(max-width:600px){.hvab{font-size:12px;padding-right:90px}.hvab svg{width:80px}.hvab b{display:block}}
 .chip{font-size:14px;color:var(--mute)}
 .tabs{display:flex;gap:4px;padding:4px;background:var(--soft);border-radius:12px}
 .tabs button{min-height:44px;padding:0 16px;border:0;border-radius:9px;background:none;cursor:pointer;color:var(--mute);font-weight:500}
 .tabs button b{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--line);color:var(--ink);font-size:13px;margin-right:6px}
-.tabs button[aria-selected=true]{background:var(--panel);color:var(--ink);box-shadow:0 1px 4px rgba(0,0,0,.12)}.tabs button[aria-selected=true] b{background:var(--accent);color:#121820}
+.tabs button[aria-selected=true]{background:var(--panel);color:var(--ink);box-shadow:0 1px 4px rgba(0,0,0,.12)}.tabs button[aria-selected=true] b{background:var(--accent);color:#25167a}
 .tabs button:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
 .kies{display:grid;grid-template-columns:minmax(0,1fr) 420px;border-bottom:1px solid var(--line)}
 .mapwrap{position:relative;height:clamp(520px,80vh,900px)}#map{position:absolute;inset:0;background:var(--soft)}
@@ -101,7 +104,7 @@ textarea{width:100%;min-height:140px;font:13px/1.4 ui-monospace,monospace;paddin
 .kpanel{background:var(--panel);border-left:1px solid var(--line);padding:22px;max-height:clamp(520px,80vh,900px);overflow:auto}
 .kpanel h2{font-size:26px;margin-bottom:8px}.kpanel .h3{font-size:20px;margin-bottom:10px}
 .card{border:1px solid var(--line);border-radius:12px;padding:14px;margin:6px 0 16px;background:var(--soft)}
-.card h3{font:600 20px/1.15 "Space Grotesk",Inter,sans-serif;margin:0 0 4px}.card dl{display:grid;grid-template-columns:1fr auto;gap:4px 12px;margin:10px 0 0;font-size:14px}.card dt{color:var(--mute)}.card dd{margin:0;text-align:right;font-variant-numeric:tabular-nums}
+.card h3{font:700 18px/1.2 "Open Sans",sans-serif;color:var(--hva);margin:0 0 4px}.card dl{display:grid;grid-template-columns:1fr auto;gap:4px 12px;margin:10px 0 0;font-size:14px}.card dt{color:var(--mute)}.card dd{margin:0;text-align:right;font-variant-numeric:tabular-nums}
 .labbar{display:flex;flex-wrap:wrap;gap:10px 24px;align-items:center;justify-content:space-between;padding:12px max(5vw,16px)}.labbar p{margin:0;color:var(--mute);max-width:80ch}
 .leaflet-container{font:inherit}
 @media(max-width:900px){.kies{grid-template-columns:minmax(0,1fr)}.mapwrap{height:56vh}.kpanel{border-left:0;max-height:none}}
@@ -110,14 +113,15 @@ table.tt{width:100%;border-collapse:collapse;font-size:15px;margin:8px 0}.tt th{
 .tt td{padding:8px 10px;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums;white-space:nowrap}.tt td:not(:first-child),.tt th:not(:first-child){text-align:right}.tt tbody tr{cursor:pointer}.tt tbody tr:hover,.tt tbody tr.gekozen{background:var(--soft)}.tt tr.gekozen td:first-child{font-weight:600}
 .sw{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:8px;vertical-align:-1px}.lb{display:inline-block;width:80px;height:10px;background:var(--soft);border-radius:5px;overflow:hidden;margin-right:8px;vertical-align:0}.lb i{display:block;height:100%}
 @media(max-width:900px){.app{grid-template-columns:minmax(0,1fr)}.side{border-left:0;max-height:none}.stage{height:62vh}.charts,.who,.imp-in{grid-template-columns:minmax(0,1fr)}}
-@media(max-width:600px){.tool{min-width:60px;font-size:12px}.cb{grid-template-columns:minmax(0,8em) minmax(0,1fr) 4.8em}.hint{font-size:13px}}
+@media(max-width:600px){.stage .hint{top:62px}.vbtn{left:10px;right:10px;justify-content:flex-end}.vbtn .btn{padding:0 9px;font-size:13px;white-space:nowrap}.mapwrap .hint{max-width:calc(100% - 72px)}.tool{min-width:60px;font-size:12px}.cb{grid-template-columns:minmax(0,8em) minmax(0,1fr) 4.8em}.hint{font-size:13px}}
 @media(prefers-reduced-motion:reduce){.meter i{transition:none}}
 .bron{border-collapse:collapse;margin:8px 0;font-size:13px;width:100%;max-width:760px}.bron th,.bron td{text-align:left;padding:4px 10px 4px 0;border-bottom:1px solid var(--line,#d9dde3);vertical-align:top}
 </style>
 </head>
 <body>
+<div class="hvab"><b>Hogeschool van Amsterdam</b>Centre of Expertise City Net Zero<svg viewBox="0 0 190 34" preserveAspectRatio="xMaxYMid slice" aria-hidden="true"><path d="M60 0h130v34H94z" fill="#351fb7"/><path d="M190 2v32h-52z" fill="#f35279"/><path d="M112 0h40l-20 16z" fill="#fff"/></svg></div>
 <header class="top">
-  <div class="brand"><h1>Buurtlab</h1><span class="chip" id="bchip"></span></div>
+  <div class="brand"><h1>Energie Buurtlab</h1><span class="chip" id="bchip"></span></div>
   <nav class="tabs" role="tablist" aria-label="Stappen">
     <button role="tab" id="t-kies" aria-controls="tab-kies" aria-selected="true"><b>1</b> Gebied kiezen</button>
     <button role="tab" id="t-lab" aria-controls="tab-lab" aria-selected="false"><b>2</b> Ontwerpen</button>
@@ -129,7 +133,7 @@ table.tt{width:100%;border-collapse:collapse;font-size:15px;margin:8px 0}.tt th{
     <div class="seg" role="group" aria-label="Niveau" style="width:max-content;margin-bottom:14px"><button data-niveau="buurt" aria-pressed="true">Buurt</button><button data-niveau="msr" aria-pressed="false">MSR</button></div>
     <h2 id="kies-kop">Kies een buurt</h2>
     <p class="note" id="uitleg-msr" hidden>Elk vlak is het gebied dat één middenspanningsruimte (MSR) voedt. Zoek of klik op de kaart en je krijgt alle gebouwen aan dat station, ook als ze in verschillende buurten staan. De gebieden zijn geschat met de kabelkaart van Liander. Witte plekken: water, groen, of nieuwbouw waarvan de trafo nog niet bekend is.</p>
-    <p class="note" id="uitleg-buurt">Zoek of klik op de kaart. Buurtlab haalt de CBS-buurtgrens en alle gebouwen uit de BAG op (Kadaster, via PDOK). Aaneengesloten woningen worden één rij, woongebouwen worden appartementen, winkels, kantoren, scholen en bedrijven worden utiliteit. Energielabels komen uit EP-Online (via de RIVM-kaartdienst, per pand het meest voorkomende label); waar geen label geregistreerd is, schat Buurtlab het uit het bouwjaar.</p>
+    <p class="note" id="uitleg-buurt">Zoek of klik op de kaart. Energie Buurtlab haalt de CBS-buurtgrens en alle gebouwen uit de BAG op (Kadaster, via PDOK). Aaneengesloten woningen worden één rij, woongebouwen worden appartementen, winkels, kantoren, scholen en bedrijven worden utiliteit. Energielabels komen uit EP-Online (via de RIVM-kaartdienst, per pand het meest voorkomende label); waar geen label geregistreerd is, schat Energie Buurtlab het uit het bouwjaar.</p>
     <label class="fld"><span id="imp-q-l">Buurt in Amsterdam: naam of buurtcode (bijv. "Lastage" of BU0363AF02)</span><input id="imp-q" type="search" autocomplete="off" placeholder="Zoek een buurt"></label>
     <div id="imp-sug" class="sug" role="listbox" aria-label="Gevonden buurten"></div>
     <div class="card" id="bcard"><p class="note">Nog geen buurt gekozen.</p></div>
@@ -197,7 +201,7 @@ table.tt{width:100%;border-collapse:collapse;font-size:15px;margin:8px 0}.tt th{
       <div class="met-i"><label class="fld"><span>Zonnepanelen: <b id="sc-pv-o"></b></span><input id="sc-pv" type="range" min="0" max="100" step="5"></label><button type="button" class="ib" data-i="sc-pv-note" aria-expanded="false" aria-label="Uitleg zonnepanelen">i</button></div>
       <p class="note uitleg" id="sc-pv-note"></p></div>
       <div class="met-i"><label class="fld"><span>Buurtbatterij: <b id="bb-o">geen</b></span><input id="bb-kwh" type="range" min="0" max="5000" step="50" value="0"></label><button type="button" class="ib" data-i="bb-note" aria-expanded="false" aria-label="Uitleg buurtbatterij">i</button></div>
-      <p class="note uitleg" id="bb-note">Schuif omhoog en de batterij staat er meteen, naast de zwaarst belaste trafo. Terug naar 0 haalt hem weer weg. Hij stuurt op de belasting van de hele buurt, ook al hangt hij aan één trafo. Bij peak shaving zoekt Buurtlab zelf het laagste vermogen waaronder de batterij de buurtpiek het hele jaar kan houden; vul een doel in om dat zelf te bepalen. De app kent daarbij het hele jaar vooraf, dus in de praktijk haal je iets minder. Meer batterijen plaats je met de bouwbalk in de kaart.</p>
+      <p class="note uitleg" id="bb-note">Schuif omhoog en de batterij staat er meteen, naast de zwaarst belaste trafo. Terug naar 0 haalt hem weer weg. Hij stuurt op de belasting van de hele buurt, ook al hangt hij aan één trafo. Bij peak shaving zoekt Energie Buurtlab zelf het laagste vermogen waaronder de batterij de buurtpiek het hele jaar kan houden; vul een doel in om dat zelf te bepalen. De app kent daarbij het hele jaar vooraf, dus in de praktijk haal je iets minder. Meer batterijen plaats je met de bouwbalk in de kaart.</p>
       <div id="bb-meer" hidden>
         <div class="two"><label class="fld"><span>Vermogen (kW)</span><input id="bb-kw" type="number" min="1" max="10000"></label><label class="fld"><span>Doel (kW)</span><input id="bb-doel" type="number" min="0" max="50000" placeholder="automatisch"></label></div>
         <label class="fld"><span>Strategie</span><select id="bb-strat"></select></label>
@@ -242,7 +246,7 @@ table.tt{width:100%;border-collapse:collapse;font-size:15px;margin:8px 0}.tt th{
 <section class="band" style="padding-top:0">
   <h2>Verantwoording</h2>
   <p>Bronnen, rekenregels, aannames en hoe goed de uitkomsten kloppen. De uitkomsten zijn indicatief.</p>
-  <p class="acts" style="margin:8px 0 18px"><a class="btn" id="pdf" href="verantwoording/verantwoording-buurtlab.pdf" download="Verantwoording Buurtlab.pdf">Download de verantwoording (PDF, 1 MB)</a></p>
+  <p class="acts" style="margin:8px 0 18px"><a class="btn" id="pdf" href="verantwoording/verantwoording-buurtlab.pdf" download="Verantwoording Energie Buurtlab.pdf">Download de verantwoording (PDF, 1 MB)</a></p>
   <details id="jdet"><summary>Opslaan en laden (JSON)</summary>
     <p class="note">De buurt wordt in deze browser onthouden. Kopieer de JSON om hem elders te bewaren, of plak een eerder ontwerp en laad het.</p>
     <textarea id="json" spellcheck="false" aria-label="Buurt als JSON"></textarea>
