@@ -996,6 +996,7 @@ function initMap(){
  mLayer=L.geoJSON(null,{style:f=>({renderer:RND,color:f.properties.m.cap?'#1f5eff':'#596372',weight:map.getZoom()<14?.6:1.5,fillColor:'#f35279',fillOpacity:.04}),
   onEachFeature:(f,l)=>{l.on('click',()=>kiesMsr(f.properties.m));l.on('mouseover',()=>l.setStyle({fillOpacity:.25}));l.on('mouseout',()=>l.setStyle({fillOpacity:.04}));l.bindTooltip(()=>'MSR '+esc(f.properties.m.naam),{sticky:true})}});
  fetch(PACKS+'index.json').then(r=>r.ok?r.json():null).then(j=>{if(j)PAKKET=new Set(Object.keys(j))}).catch(()=>{});
+ const uit=()=>{if(LI)map.setMinZoom(Math.max(6,map.getBoundsZoom(LI.box)))};uit();map.on('resize',uit); // niet verder uitzoomen dan het hele gebied
  map.fitBounds(GEBIED.box,{animate:false});map.on('zoomend',dunner);map.on('moveend',()=>{clearTimeout(beeldT);beeldT=setTimeout(laadBeeld,250)});if(niveau==='msr')setNiveau(niveau);loadGebied();setTimeout(()=>map.invalidateSize(),50)}
 function loadGebied(){return niveau==='msr'?mGem(GEBIED.gm):haalBuurten('gemeentecode=GM'+GEBIED.gm)}
 async function choose(pk,zoom,feat){
