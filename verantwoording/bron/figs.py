@@ -3,7 +3,7 @@ mpl.use('Agg');import matplotlib.pyplot as plt
 from matplotlib import font_manager as fm
 fm.fontManager.addfont('/usr/share/fonts/truetype/google-fonts/ofl/opensans/OpenSans[wdth,wght].ttf')
 plt.rcParams.update({'font.family':'Open Sans','font.size':9,'axes.spines.top':False,'axes.spines.right':False,'axes.edgecolor':'#8a8798','axes.labelcolor':'#1e145c','xtick.color':'#55556a','ytick.color':'#55556a','axes.titlesize':10,'axes.titleweight':'bold','axes.titlecolor':'#25167A','legend.frameon':False,'figure.dpi':200,'savefig.bbox':'tight'})
-DARK,PUR,PINK,GREY,TEAL,ORA='#25167A','#351FB7','#F35279','#8a8798','#1b9aaa','#EF741D'
+DARK,PUR,PINK,GREY,TEAL,ORA='#000000','#25167A','#F35279','#7b7889','#0f8494','#D9600F'
 from matplotlib.ticker import FuncFormatter
 CF=FuncFormatter(lambda v,p:('%g'%round(v,2)).replace('.',','))
 _sf=plt.Figure.savefig
@@ -30,7 +30,7 @@ fig.savefig('fig/f1_functies.png');plt.close()
 # F2 temperatuur + COP
 T=d.temp.values
 fig,ax=plt.subplots(1,2,figsize=(7.2,2.5),gridspec_kw={'width_ratios':[1.5,1]})
-dm=T.reshape(-1,96).mean(1);ax[0].plot(np.arange(365),dm,color=PUR,lw=1);ax[0].axhline(15.5,color=PINK,lw=1,ls='--');ax[0].text(5,17.6,'stookgrens 15,5 °C',color=PINK,fontsize=8)
+dm=T.reshape(-1,96).mean(1);ax[0].plot(np.arange(365),dm,color=PUR,lw=1);ax[0].axhline(15.5,color=PINK,lw=1,ls='--');ax[0].text(5,17.6,'stookgrens 15,5 °C',color=DARK,fontsize=8)
 ax[0].set_title('Daggemiddelde temperatuur De Bilt, 2024',loc='left');ax[0].set_ylabel('°C');ax[0].set_xticks([0,91,182,274,364]);ax[0].set_xticklabels(['jan','apr','jul','okt','dec'])
 tt=np.linspace(-10,20,100)
 for lab,lf,col in [('A+',1.15,PUR),('C',1.0,TEAL),('E–G',.85,PINK)]:
@@ -42,7 +42,7 @@ fig,ax=plt.subplots(figsize=(7.2,2.4))
 z=shape('zon',zom);oud=np.roll(z,-8);tc=t+.125
 lat=np.radians(52.37);n=196;dec=np.radians(23.45)*np.sin(2*np.pi*(284+n)/365)
 H=np.radians((tc-13.77)*15);cz=np.clip(np.sin(lat)*np.sin(dec)+np.cos(lat)*np.cos(dec)*np.cos(H),0,None)
-ax.plot(tc,oud/oud.max(),color=GREY,lw=1.4,ls=':',label='bron (UTC)');ax.plot(tc,z/z.max(),color=ORA,lw=1.8,label='Buurtlab (lokale tijd)')
+ax.plot(tc,oud/oud.max(),color=GREY,lw=1.4,ls=':',label='bron (UTC)');ax.plot(tc,z/z.max(),color=ORA,lw=1.8,label='Energie Buurtlab (lokale tijd)')
 ax.plot(tc,cz/cz.max(),color=DARK,lw=1.4,ls='--',label='zonnestand Amsterdam')
 ax.set_xticks([0,4,8,12,16,20,24]);ax.set_xlabel('uur van de dag (lokale tijd)');ax.set_ylabel('genormaliseerd (–)');ax.legend(fontsize=8,loc='upper left')
 fig.savefig('fig/f3_pv.png');plt.close()
@@ -65,7 +65,7 @@ fig.tight_layout();fig.savefig('fig/f5_gelijktijdigheid.png');plt.close()
 W=json.load(open('liev_week.json')) # LIEV-profielen, typische week in lokale tijd (tools/laadpatroon.py)
 fig,ax=plt.subplots(1,3,figsize=(7.2,2.5))
 for a,(k,l,c) in zip(ax,[('straat','Openbaar',PUR),('thuis','Thuis',PINK),('werk','Werk',TEAL)]):
-  v=np.array(W[k]).reshape(7,96)[:5].mean(0);a.plot(t,D['dag'][k][0],color=c,lw=1.8,label='Buurtlab');a.plot(t,v,color=DARK,lw=1,ls='--',label='LIEV')
+  v=np.array(W[k]).reshape(7,96)[:5].mean(0);a.plot(t,D['dag'][k][0],color=c,lw=1.8,label='Energie Buurtlab');a.plot(t,v,color=DARK,lw=1,ls='--',label='LIEV')
   a.set_title(l,loc='left');a.set_xticks([0,6,12,18,24]);a.set_xlabel('uur van de dag');a.legend(fontsize=7.5)
 ax[0].set_ylabel('vermogen / jaargemiddelde (–)');fig.tight_layout()
 fig.savefig('fig/f7_laadpatronen.png');plt.close()

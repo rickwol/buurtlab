@@ -1,10 +1,10 @@
-# Buurtlab
+# Energie Buurtlab
 
 Een 3D-ontwerpomgeving in de browser voor de piekvraag op het laagspanningsnet. Je ontwerpt een nieuwe buurt op een kavelgrid, of importeert een bestaande buurt uit de BAG en ontwerpt daarop verder. Per object stel je de omvang, de functie, het energielabel, de verwarming, de zonnepanelen en de laadpunten in. Daarna vergelijk je laadstrategieën en batterijen.
 
 **Live:** https://rickwol.github.io/buurtlab/
 
-Buurtlab is de ontwerptegenhanger van [SlimLadenStreamlit](https://github.com/rickwol/SlimLadenStreamlit). SlimLaden analyseert bestaande MSR's; Buurtlab gebruikt dezelfde kwartierprofielen en laadstrategieën, maar dan per gebouw en ontwerpbaar.
+Energie Buurtlab is de ontwerptegenhanger van [SlimLadenStreamlit](https://github.com/rickwol/SlimLadenStreamlit). SlimLaden analyseert bestaande MSR's; Energie Buurtlab gebruikt dezelfde kwartierprofielen en laadstrategieën, maar dan per gebouw en ontwerpbaar.
 
 ## Wat het rekent
 
@@ -24,7 +24,7 @@ Zoekt een CBS-buurt op en haalt via PDOK de panden en verblijfsobjecten uit de B
 - Panden met 4 of meer woningen worden appartementen.
 - Utiliteit krijgt een object per functie.
 
-Blokken in dezelfde rastercel en met hetzelfde label worden samengevoegd, en het grid schaalt mee met de buurt. Energielabels komen per pand uit EP-Online via de RIVM-dienst `rvo_energielabels`. Waar geen label geregistreerd is, schat Buurtlab het uit het bouwjaar. Elk blok wordt gekoppeld aan een MSR met het kabelmodel (zie *Trafo per gebouw*). De trafo's komen als huisjes in 3D, met kleuring per trafo en de belasting per trafo. In het Liander-gebied komen per trafo de capaciteit, de NBL-limiet en de piek volgens Liander mee. Openbare laadpalen staan op hun eigen plek. Bij een eigen ontwerp kun je zelf trafo's toevoegen en gebouwen toewijzen.
+Blokken in dezelfde rastercel en met hetzelfde label worden samengevoegd, en het grid schaalt mee met de buurt. Energielabels komen per pand uit EP-Online via de RIVM-dienst `rvo_energielabels`. Waar geen label geregistreerd is, schat Energie Buurtlab het uit het bouwjaar. Elk blok wordt gekoppeld aan een MSR met het kabelmodel (zie *Trafo per gebouw*). De trafo's komen als huisjes in 3D, met kleuring per trafo en de belasting per trafo. In het Liander-gebied komen per trafo de capaciteit, de NBL-limiet en de piek volgens Liander mee. Openbare laadpalen staan op hun eigen plek. Bij een eigen ontwerp kun je zelf trafo's toevoegen en gebouwen toewijzen.
 
 ## Per buurt of per MSR
 
@@ -32,7 +32,7 @@ Op het eerste scherm kies je een CBS-buurt of een MSR. Bij een MSR krijg je alle
 
 ## Startsituatie volgens het CBS
 
-Bij het importeren zet Buurtlab de woningen op de CBS Kerncijfers wijken en buurten 2024 (via PDOK):
+Bij het importeren zet Energie Buurtlab de woningen op de CBS Kerncijfers wijken en buurten 2024 (via PDOK):
 - Verwarming: aandeel stadsverwarming, aardgasvrij en gas. Welk gebouw wat krijgt, is geschat: warmtenet eerst voor flats van na 1960 en nieuwbouw, daarna warmtepompen voor de nieuwste woningen. Is het aandeel stadsverwarming onbekend en is 20% of meer aardgasvrij, dan geldt de regel op bouwjaar.
 - Basisverbruik per woning, als er geen registerbestand is (zie *Stroom per pand*): naar oppervlakte, type en bouwjaar, daarna geschaald op de gemiddelde elektriciteitslevering in de buurt. De verdeling komt uit `tools/woningverbruik.py`: CBS-verbruik per postcode-6 (2023) gekoppeld aan de BAG-woningen in Amsterdam (412.690 woningen in 15.356 postcodes). Op wijken buiten de fit is de gemiddelde afwijking per postcode 221 kWh, tegen 450 kWh met één vast getal per type. Oppervlakte bepaalt bijna alles; bouwjaar scheelt hooguit 6%. Buiten Amsterdam kan het niveau afwijken, bijvoorbeeld door grotere huishoudens.
 - Andere gebouwen zonder registerbestand, en alle grote aansluitingen: een kental per m².
@@ -141,12 +141,12 @@ Met `--toets` geeft het script alleen de score.
 - Zonder registerbestand geldt de grens voor het grootste verblijfsobject, of voor het hele pand vanaf 200 kW (met middenspanningskabel vanaf 50 kW).
 - De grens is instelbaar (0 = nooit; bij een eigen ontwerp staat hij uit) en per gebouw te overrulen.
 - Nieuwbouw (bouwjaar vanaf 2025) staat apart onder "Nieuwbouw, trafo onbekend" als er samen minstens 50 nieuwe woningen op één station uitkomen. Het telt mee in de buurtpiek, niet op een bestaande trafo.
-- Verwijzen twee MSR's uit SlimLaden naar hetzelfde Liander-station, dan voegt Buurtlab ze samen tot één trafo.
+- Verwijzen twee MSR's uit SlimLaden naar hetzelfde Liander-station, dan voegt Energie Buurtlab ze samen tot één trafo.
 - Beperking: `profielen/msr/` is gemaakt uit `LIEV_WP4_NL_data.xlsx`, dat per MSR hooguit 100 adrespunten bevat (de westelijkste). Deze lijst geldt alleen nog voor een buurt zonder bestand in `profielen/koppeling/`.
 
 ## Echte kaart (3DBAG, BGT, bestemmingsplannen)
 
-Met de optie "Echte kaart" bij het importeren gebruikt Buurtlab een raster van 12 m op de echte ligging van de buurt:
+Met de optie "Echte kaart" bij het importeren gebruikt Energie Buurtlab een raster van 12 m op de echte ligging van de buurt:
 - Gebouwvormen uit [3DBAG](https://3dbag.nl) (LoD2.2, TU Delft). Elk BAG-blok krijgt de vormen van zijn eigen panden; panden zonder verblijfsobject (schuren, garages) staan er grijs bij.
 - Wegen, paden, water, groen en erven uit de BGT (PDOK OGC API).
 - Bouwvlakken uit de bestemmingsplannen (PDOK, WMS `kadaster/plu`, laag `bouwvlak`). De binnenkant wordt bepaald met een flood fill op de getekende vlakken.
