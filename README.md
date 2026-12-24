@@ -59,6 +59,7 @@ Schuifjes die de hele buurt aanpassen. Bij het inladen staan ze op de huidige si
 - **Elektrische auto's:** aandeel van de auto's per woning.
 - **Verwarming van de woningen:** een schuifje per optie (cv-ketel, hybride, lucht/water, bodem, warmtenet, elektrisch), samen altijd 100%. De cv-ketel vangt het verschil op; staat die op 0%, dan passen de andere opties zich naar verhouding aan. Alleen wat nodig is gaat over, per blok in zijn geheel: een warmtenet eerst in de grootste flats, warmtepompen eerst in de best geïsoleerde en nieuwste woningen. Winkels, kantoren en bedrijven pas je per gebouw aan.
 - **Zonnepanelen:** aandeel van het geschikte of kansrijke dak.
+- **Buurtbatterij:** schuif de capaciteit omhoog en de batterij staat er, bij de zwaarst belaste trafo. Bij peak shaving zonder eigen doel zoekt de app het laagste vermogen waaronder de batterij de buurtpiek het hele jaar kan houden. Dat is met kennis van het hele jaar vooraf, dus een bovengrens.
 
 ## Stroom per pand (aansluitingenregister)
 
