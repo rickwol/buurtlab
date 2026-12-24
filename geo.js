@@ -139,8 +139,11 @@ function rasterize(polys,fn){for(const p of polys){let x0=1e9,y0=1e9,x1=-1e9,y1=
 let planCells=null;
 function buildStatic(bgt){const N=ST.N;stat=new Uint8Array(N*N);const pc=new Uint8Array(N*N);
  const polyXY=G.poly.map(p=>p.map(r=>r.map(([lo,la])=>XY(lo,la))));
- for(let i=0;i<N;i++)for(let j=0;j<N;j++){const[cx,cy]=cellXY(i,j);if(!polyXY.some(p=>inPoly([cx,cy],p)))continue;
-  let v=1;if(planCells&&planCells.length===N*N)v=planCells[j*N+i]||1;else if(plan){const ll=LL(cx,cy);v=plan.inside(...ll)?2:plan.cat(...ll)==='nee'?3:1}stat[j*N+i]=v;pc[j*N+i]=v}
+ // per kolom de snijpunten met de buurtgrens; ertussen ligt het vak binnen de buurt
+ const kol=i=>{const x=G.x0+i*TILE,b=new Uint8Array(N);for(const p of polyXY){const y=[];for(const r of p)for(let a=0,c=r.length-1;a<r.length;c=a++){const[xa,ya]=r[a],[xb,yb]=r[c];if((xa>x)!==(xb>x))y.push(ya+(x-xa)/(xb-xa)*(yb-ya))}
+  y.sort((a,b)=>b-a);for(let k=0;k+1<y.length;k+=2)for(let j=Math.max(0,Math.ceil((G.y1-y[k])/TILE)),e=Math.min(N-1,Math.floor((G.y1-y[k+1])/TILE));j<=e;j++)b[j]=1}return b};
+ for(let i=0;i<N;i++){const bin=kol(i);for(let j=0;j<N;j++){if(!bin[j])continue;const[cx,cy]=cellXY(i,j);
+  let v=1;if(planCells&&planCells.length===N*N)v=planCells[j*N+i]||1;else if(plan){const ll=LL(cx,cy);v=plan.inside(...ll)?2:plan.cat(...ll)==='nee'?3:1}stat[j*N+i]=v;pc[j*N+i]=v}}
  if(!(planCells&&planCells.length===N*N))planCells=planOK?pc:null;
  if(bgt)for(const k in BLOCK)rasterize(bgt[k],(i,j)=>{stat[j*N+i]=0});
  pcell={};for(const pid in P){const c=[];rasterize(P[pid].foot,(i,j)=>c.push(j*N+i));pcell[pid]=c}}
