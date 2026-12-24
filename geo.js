@@ -188,6 +188,13 @@ function loadPack(state,pk){ST={N:state.n};G=state.geo;ready=false;for(const k i
  const inf=pk.info||{};bgtOK=!!inf.bgt;planOK=!!inf.plan;bag3dOK=!!inf.bag3d;err=inf.msg||'';
  planCells=pk.plan&&pk.n===state.n?unb64(pk.plan):null;if(!planCells)planOK=false;
  buildStatic(BGTD);refreshOcc(state);ready=bag3dOK;return{n:Object.keys(P).length,bgt:bgtOK,plan:planOK,msg:err,pakket:true}}
+/* Meerdere buurtpakketten in één stelsel, voor een gebied dat over buurtgrenzen loopt. delen = [{g: stelsel van de buurt, pk: pakket.geo}] */
+function voegSamen(geo,n,delen){const x1=geo.x0+(n-1)*TILE,y0=geo.y1-(n-1)*TILE,rect=[geo.x0-20,y0-20,x1+20,geo.y1+20],pd=new Map(),bgt={weg:[],pad:[],water:[]},plan=new Uint8Array(n*n),info={bgt:true,plan:false,bag3d:true,msg:''},gezien=new Set();
+ for(const{g,pk}of delen){const tx=x=>(x/g.kx+g.lon0-geo.lon0)*geo.kx,ty=y=>(y/g.ky+g.lat0-geo.lat0)*geo.ky,R=r=>r.map(([x,y])=>[r1(tx(x)),r1(ty(y))]);
+  for(const[pid,bj,parts,pv]of pk.p||[]){if(pd.has(pid))continue;const q=parts.map(([h,rs])=>[h,rs.map(R)]);if(q.some(([,rs])=>rs[0].some(([x,y])=>x>rect[0]&&x<rect[2]&&y>rect[1]&&y<rect[3])))pd.set(pid,[pid,bj,q,pv])}
+  for(const k in bgt)for(const pg of pk.bgt&&pk.bgt[k]||[]){const c=cleanPoly(pg.map(R),rect);if(!c)continue;const s=k+c[0].slice(0,3).join();if(!gezien.has(s)){gezien.add(s);bgt[k].push(c)}}
+  if(pk.plan){info.plan=true;const u=unb64(pk.plan);for(let j=0;j<n;j++)for(let i=0;i<n;i++){if(plan[j*n+i])continue;const x=((geo.x0+i*TILE)/geo.kx+geo.lon0-g.lon0)*g.kx,y=((geo.y1-j*TILE)/geo.ky+geo.lat0-g.lat0)*g.ky,a=Math.round((x-g.x0)/TILE),b=Math.round((g.y1-y)/TILE);if(a>=0&&b>=0&&a<pk.n&&b<pk.n)plan[j*n+i]=u[b*pk.n+a]}}}
+ return{v:1,n,info,p:[...pd.values()],bgt,plan:info.plan?b64(plan):null}}
 async function load(state,st){ST={N:state.n};G=state.geo;status=st||status;ready=false;err='';for(const k in P)delete P[k];BGTD=null;plan=null;planCells=null;
  let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;for(const p of G.poly)for(const[x,y]of p[0]){x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y)}
  G.bb=[x0,y0,x1,y1];const c=XY((x0+x1)/2,(y0+y1)/2);G.cx=c[0];G.cy=c[1];const msgs=[];
@@ -205,7 +212,7 @@ async function load(state,st){ST={N:state.n};G=state.geo;status=st||status;ready
  return{n:Object.keys(P).length,bgt:bgtOK,plan:planOK,msg:err}}
 function setN(n){if(ST)ST.N=n;if(G&&stat&&stat.length!==n*n)buildStatic(BGTD)}
 function link(o,g,mat){if(!G||!ST)return false;const geo=geomFor(o.pids||[]);if(!geo)return false;const m=new THREE.Mesh(geo,mat);m.castShadow=m.receiveShadow=true;g.add(m);return true}
-return{load,loadPack,dump,setN,link,cell,refreshOcc,orphans,drawGround,drawOverlay,setOverlay:(v,state)=>{ovOn=v;if(state)refreshOcc(state);drawOverlay()},overlayOn:()=>ovOn,
+return{load,loadPack,voegSamen,dump,setN,link,cell,refreshOcc,orphans,drawGround,drawOverlay,setOverlay:(v,state)=>{ovOn=v;if(state)refreshOcc(state);drawOverlay()},overlayOn:()=>ovOn,
  isReady:()=>ready,has:pid=>!!P[pid],pvm2:pid=>P[pid]&&P[pid].pvm2!=null?P[pid].pvm2:null,info:()=>({bgt:bgtOK,plan:planOK,bag3d:bag3dOK,msg:err,n:Object.keys(P).length}),
  bestemming:(i,j)=>{const[x,y]=cellXY(i,j);return bestemming(...LL(x,y))},cellLL:(i,j)=>LL(...cellXY(i,j)),rd2wgs,wgs2rd}
 })();
