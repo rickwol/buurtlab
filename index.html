@@ -17,7 +17,8 @@
 --bg:light-dark(#eef1ec,#0c1118);--panel:light-dark(#ffffff,#141b25);--ink:light-dark(#121820,#e8edf3);
 --mute:light-dark(#596372,#9ba7b6);--line:light-dark(#dce1e7,#253042);--soft:light-dark(#f4f6f8,#1a2330);
 --accent:#f5b700;--blue:light-dark(#1f5eff,#6b96ff);--heat:light-dark(#de5129,#ff7d55);--base:light-dark(#7b8698,#8e9aac);
---bad:light-dark(#c62828,#ff6b6b);--pv:light-dark(#e0a400,#f5c542);--bat:light-dark(#7446c9,#a98bff);--nbl:light-dark(#d9730d,#ffa24d)}
+--bad:light-dark(#c62828,#ff6b6b);--pv:light-dark(#e0a400,#f5c542);--bat:light-dark(#7446c9,#a98bff);--nbl:light-dark(#d9730d,#ffa24d);
+--w-gas:var(--base);--w-hybride:light-dark(#a87600,#c98f00);--w-wp_lucht:light-dark(#1f5eff,#5b86f5);--w-wp_bodem:light-dark(#0b8f86,#1aa79c);--w-warmtenet:light-dark(#de5129,#ec6a43);--w-elektrisch:light-dark(#7446c9,#9a7bf0)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
@@ -59,6 +60,13 @@ hr{border:0;border-top:1px solid var(--line);margin:18px 0}
 .ed h2,.steer h2{font-size:22px;margin-bottom:10px}
 .fld{display:grid;gap:4px;margin-bottom:12px}.fld span{font-size:13px;color:var(--mute)}
 .fld input,.fld select{min-height:44px;padding:0 10px;border:1px solid var(--line);border-radius:9px;background:var(--soft);width:100%}
+.gbar{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center}.gnav{display:flex;gap:4px}.gnav .btn{padding:0 12px}.gnav input{min-height:44px;padding:0 10px;border:1px solid var(--line);border-radius:10px;background:var(--panel)}
+.seg{display:flex;border:1px solid var(--line);border-radius:10px;background:var(--panel);overflow:hidden}.seg button{min-height:42px;padding:0 14px;border:0;background:none;cursor:pointer}.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}.seg button:focus-visible,.gnav input:focus-visible{outline:3px solid var(--blue);outline-offset:-3px}
+.mxb{display:flex;gap:2px;height:8px;margin-bottom:12px}.mxb i{display:block;border-radius:2px}.mxb i:first-child{border-radius:4px 2px 2px 4px}.mxb i:last-child{border-radius:2px 4px 4px 2px}.mxb i:only-child{border-radius:4px}
+.mx{display:grid;grid-template-columns:minmax(0,1fr) auto 3em;gap:0 8px;align-items:baseline;font-size:15px;cursor:pointer}.mx small{color:var(--mute);font-size:13px}.mx b{text-align:right;font-variant-numeric:tabular-nums}
+.mxs{grid-column:1/-1;position:relative;height:34px}.mxs input{width:100%;height:24px;margin:0;accent-color:var(--c);cursor:pointer}
+.mxs i{position:absolute;left:calc(7px + (100% - 16px)*var(--nu,0));top:21px;width:2px;height:6px;background:var(--ink)}
+@media(pointer:coarse){.mxs{height:46px}.mxs input{height:36px}.mxs i{top:28px}}
 .two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 10px}
 .note{font-size:13px;color:var(--mute)}
 .charts{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);gap:28px}
@@ -165,9 +173,13 @@ table.tt{width:100%;border-collapse:collapse;font-size:15px;margin:8px 0}.tt th{
       <p class="note">Past alle gebouwen in de buurt tegelijk aan. Losse aanpassingen per gebouw worden hierbij overschreven.</p>
       <label class="fld"><span>Elektrische auto's: <b id="sc-ev-o"></b></span><input id="sc-ev" type="range" min="0" max="100" step="1"></label>
       <p class="note" id="sc-ev-note"></p>
-      <label class="fld"><span>Verwarming woningen</span><select id="sc-verw"></select></label>
-      <label class="fld" id="sc-wp-wrap"><span>Aandeel woningen: <b id="sc-wp-o"></b></span><input id="sc-wp" type="range" min="0" max="100" step="5"></label>
-      <p class="note" id="sc-wp-note"></p>
+      <div id="sc-mix" role="group" aria-labelledby="mx-kop">
+        <p class="note" id="mx-kop" style="margin:0 0 6px">Verwarming van de woningen</p>
+        <div class="mxb" id="mx-bar" role="img"></div>
+        <div id="mx-rijen"></div>
+        <button class="btn" id="mx-0" style="margin-top:8px" hidden>Terug naar de huidige verdeling</button>
+        <p class="note" id="mx-note" style="margin-top:8px"></p>
+      </div>
       <label class="fld" id="sc-zk-wrap" hidden><span>Welke daken tellen als kansrijk?</span><select id="sc-zk"><option value="0">Geen belemmeringen (RVO-definitie)</option><option value="1">Hooguit één belemmering</option><option value="9">Alle geschikte daken</option></select></label>
       <p class="note" id="sc-zk-note"></p>
       <label class="fld"><span>Zonnepanelen: <b id="sc-pv-o"></b></span><input id="sc-pv" type="range" min="0" max="100" step="5"></label>
@@ -187,13 +199,19 @@ table.tt{width:100%;border-collapse:collapse;font-size:15px;margin:8px 0}.tt th{
 </main>
 <section class="band charts">
   <div>
-    <h2 id="t-week">Piekweek</h2>
-    <div class="leg"><span><i style="background:var(--base)"></i>Basisverbruik</span><span><i style="background:var(--heat)"></i>Warmte</span><span><i style="background:var(--blue)"></i>Laden</span><span><i style="background:var(--bat)"></i>Batterij</span><span><i style="background:var(--pv)"></i>Zon</span><span><i class="ln" style="background:var(--ink)"></i>Netto</span><span><i class="ln" style="background:var(--mute)"></i>Zonder sturing</span><span>Reeksen zonder toeslag en netverlies</span></div>
-    <div class="fig" id="f-week"><svg role="img" aria-label="Belasting in de piekweek"></svg></div>
+    <h2 id="t-week">Netbelasting hele buurt</h2>
+    <div class="gbar">
+      <div class="seg" role="group" aria-label="Periode"><button data-zoom="dag" aria-pressed="false">Dag</button><button data-zoom="week" aria-pressed="true">Week</button><button data-zoom="maand" aria-pressed="false">Maand</button></div>
+      <div class="gnav"><button class="btn" id="g-prev" aria-label="Vorige periode">◀</button><input id="g-datum" type="date" min="2024-01-01" max="2024-12-30" aria-label="Datum"><button class="btn" id="g-next" aria-label="Volgende periode">▶</button></div>
+      <button class="btn" id="g-piek">Naar de piek</button><button class="btn" id="g-buurt" hidden>Toon hele buurt</button>
+    </div>
+    <p class="note" id="g-lab" style="margin:8px 0 0"></p>
+    <div class="leg"><span><i style="background:var(--base)"></i>Basisverbruik</span><span><i style="background:var(--heat)"></i>Warmte</span><span><i style="background:var(--blue)"></i>Laden</span><span><i style="background:var(--bat)"></i>Batterij</span><span><i style="background:var(--pv)"></i>Zon</span><span><i class="ln" style="background:var(--ink)"></i>Netto</span><span id="g-ref"><i class="ln" style="background:var(--mute)"></i>Zonder sturing</span><span>Reeksen zonder toeslag en netverlies</span></div>
+    <div class="fig" id="f-week"><svg role="img" aria-label="Netbelasting in de gekozen periode"></svg></div>
   </div>
   <div>
     <h2 id="t-ldc">Jaarduurkromme</h2>
-    <div class="leg"><span>Netto belasting per kwartier, gesorteerd van hoog naar laag</span></div>
+    <div class="leg"><span>Netto belasting van de hele buurt per kwartier, gesorteerd van hoog naar laag</span></div>
     <div class="fig" id="f-ldc"><svg role="img" aria-label="Jaarduurkromme"></svg></div>
   </div>
 </section>
@@ -226,6 +244,7 @@ table.tt{width:100%;border-collapse:collapse;font-size:15px;margin:8px 0}.tt th{
       <tr><td>Garage, opslag en overig</td><td>20</td><td>Aanname</td></tr>
       </tbody></table></li>
     <li>Ruimteverwarming naar label: A+ 30, A 45, B 65, C 90, D 115, E/F/G 155 kWh warmte/m²/jaar (utiliteit ×0,75), verdeeld op graadkwartieren onder 15,5 °C met aanwezigheid. COP lucht/water ≈ 3,1 + 0,09·T, gecorrigeerd voor afgiftetemperatuur via het label; bodem-WP ≈ 4,3. Hybride: warmtepomp tot 60% van het ontwerpvermogen.</li>
+    <li>Verwarming in het buurtscenario: de schuifjes beginnen op de huidige verdeling (CBS 2024). Alleen wat nodig is gaat over, per blok in zijn geheel. Een warmtenet komt eerst in de grootste flats. Warmtepompen en elektrische verwarming komen eerst in woningen met het beste label, bij gelijk label in de nieuwste. Gaat het aandeel cv-ketels omhoog, dan eerst in de slechtst geïsoleerde woningen. Winkels, kantoren en bedrijven pas je per gebouw aan.</li>
     <li>Laden met losse sessies per laadpunt (openbaar, thuis, werk, bezoek) met vaste seed, zodat de gelijktijdigheid bij kleine aantallen klopt. De ElaadNL-opties schalen in plaats daarvan het gemiddelde landelijke profiel, net als SlimLaden. Bij grote aantallen komen beide uit op hetzelfde, bij kleine aantallen geeft het gemiddelde profiel een te lage piek.</li>
     <li>Openbare laadpalen in Amsterdam staan op hun eigen plek, bij de trafo waar ze echt op zitten (laadpuntenlijst van Liander). Verbruik: 15.950 kWh per laadpaal per jaar, met twee laadpunten per paal. Dat is het gemiddelde meerverbruik van postcodes met laadpalen en zonder bedrijven. Het laadpatroon (bewoners 's avonds en 's nachts, bezoek overdag) is geijkt op de dagvorm van het ElaadNL-profiel.</li>
     <li>Dynamisch slim laden verdeelt de energie van elke sessie over de kwartieren met de laagste buurtbelasting binnen de verblijfsduur (valley filling). Netbewust laden begrenst het vermogen tussen 16 en 21 uur. Alle auto's hervatten daarna tegelijk op vol vermogen; de piek na 21 uur is een bewust getoond gevolg van dit beleid.</li>

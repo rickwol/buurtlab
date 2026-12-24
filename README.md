@@ -15,6 +15,7 @@ Buurtlab is de ontwerptegenhanger van [SlimLadenStreamlit](https://github.com/ri
 - Laadstrategieën: ongestuurd, netbewust (begrensd tussen 16 en 21 uur), dynamisch (valley filling op de buurtbelasting) en de vier ElaadNL-profielen.
 - Batterij: peak shaving op een doelvermogen, eigen verbruik van zonnestroom, of sturen op de day-ahead-prijs.
 - Per trafo een verwachte piek en een planningspiek (zie *Verwachte piek en planningspiek*).
+- Grafiek van de netbelasting per dag, week of maand, op een zelf gekozen datum. Klik je een trafo aan, dan toont de grafiek die trafo in plaats van de hele buurt.
 
 ## BAG-import
 
@@ -47,6 +48,13 @@ Bij het importeren zet Buurtlab de woningen op de CBS Kerncijfers wijken en buur
 - Zonnepanelen en auto's per woning.
 
 Ontbreekt een cijfer, dan gelden de kentallen. Netbewust laden toont bewust de piek die ontstaat als alle auto's na 21 uur hervatten.
+
+## Buurtscenario
+
+Schuifjes die de hele buurt aanpassen. Bij het inladen staan ze op de huidige situatie.
+- **Elektrische auto's:** aandeel van de auto's per woning.
+- **Verwarming van de woningen:** een schuifje per optie (cv-ketel, hybride, lucht/water, bodem, warmtenet, elektrisch), samen altijd 100%. De cv-ketel vangt het verschil op; staat die op 0%, dan passen de andere opties zich naar verhouding aan. Alleen wat nodig is gaat over, per blok in zijn geheel: een warmtenet eerst in de grootste flats, warmtepompen eerst in de best geïsoleerde en nieuwste woningen. Winkels, kantoren en bedrijven pas je per gebouw aan.
+- **Zonnepanelen:** aandeel van het geschikte of kansrijke dak.
 
 ## Stroom per pand (aansluitingenregister)
 
