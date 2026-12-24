@@ -32,7 +32,9 @@ Op het eerste scherm kies je een CBS-buurt of een MSR. Bij een MSR krijg je alle
 
 ## Gemeenten
 
-Beschikbaar: Amsterdam en, als proef, Almere, Nijmegen en Opsterland. De keuzelijst komt uit `buurtlab-data/gebieden.json`. Een gemeente toevoegen:
+De kaart en het zoeken zijn vrij in heel Nederland. Buiten de doorgerekende gemeenten bouwt de app een buurt live op uit PDOK, RIVM en 3DBAG: dat duurt langer, het verbruik is dan een grovere schatting en buiten het Liander-gebied ontbreken de trafo's. MSR's zijn er alleen in de doorgerekende gemeenten.
+
+Doorgerekend: Amsterdam en, als proef, Almere, Nijmegen en Opsterland. De keuzelijst komt uit `buurtlab-data/gebieden.json`. Een gemeente toevoegen:
 1. Bouw de buurtpakketten in `buurtlab-data` (Actions, *Buurtpakketten bouwen*).
 2. Draai per gemeente, met de bestanden van Liander: `tools/koppel_trafos.py --gemeente GM0268 …`, `tools/registerverbruik.py --gemeente GM0268 …` en `tools/msr_gebieden.py --gemeente GM0268 …`.
 3. Draai `tools/gebieden.py`.
