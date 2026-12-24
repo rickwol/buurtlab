@@ -26,6 +26,10 @@ Zoekt een CBS-buurt op en haalt via PDOK de panden en verblijfsobjecten uit de B
 
 Blokken in dezelfde rastercel en met hetzelfde label worden samengevoegd, en het grid schaalt mee met de buurt. Energielabels komen per pand uit EP-Online via de RIVM-dienst `rvo_energielabels`. Waar geen label geregistreerd is, schat Buurtlab het uit het bouwjaar. Elk blok wordt gekoppeld aan een MSR met het kabelmodel (zie *Trafo per gebouw*). De trafo's komen als huisjes in 3D, met kleuring per trafo en de belasting per trafo. In het Liander-gebied komen per trafo de capaciteit, de NBL-limiet en de piek volgens Liander mee. Openbare laadpalen staan op hun eigen plek. Bij een eigen ontwerp kun je zelf trafo's toevoegen en gebouwen toewijzen.
 
+## Per buurt of per MSR
+
+Op het eerste scherm kies je een CBS-buurt of een MSR. Bij een MSR krijg je alle gebouwen die het model aan dat station hangt, ook over buurtgrenzen heen. De app bouwt elke betrokken buurt op en houdt de gebouwen van het station over; de uitkomst is dus gelijk aan die van dezelfde trafo in de buurt. De vlakken op de kaart staan in `profielen/msr_gebieden.json` en zijn getekend rond de panden (`tools/msr_gebieden.py`, draaien na `koppel_trafos.py`). Ze zijn geschat, het is geen kaart van Liander.
+
 ## Startsituatie volgens het CBS
 
 Bij het importeren zet Buurtlab de woningen op de CBS Kerncijfers wijken en buurten 2024 (via PDOK):
