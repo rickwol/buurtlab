@@ -1,2 +1,2 @@
-# Railway (Railpack): serveer deze map als statische site, zonder server of bouwstap
-root: .
+# Railway (Railpack): serveer de map die bouw.sh maakt
+root: dist

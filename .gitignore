@@ -2,3 +2,4 @@ __pycache__/
 liander.pkl
 *.csv
 !profielen/profielen_2024.csv
+dist/
