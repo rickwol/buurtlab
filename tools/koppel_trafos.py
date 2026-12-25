@@ -95,7 +95,7 @@ def buiten_lijst(D, ms, X, L):
     """stations op de kaart die niet in de lijst staan maar wel een laagspanningsnet voeden, met hun nummer als dat uit de laadpalen volgt"""
     t = cKDTree(np.array([[p[0][:2], p[-1][:2]] for _, g in D[112] for p in g['paths'] if len(p) > 1]).reshape(-1, 2))
     E = ms[(cKDTree(X).query(ms)[0] > R_LIJST) & (np.array([len(q) for q in t.query_ball_point(ms, R_STATION)]) >= MIN_LS)]
-    P = L[L.xy.notna() & ~L.lijst].groupby('s').xy.agg(lambda v: np.array(list(v))); C = np.array([np.hypot(*(E[:, None] - p[None]).transpose(2, 0, 1)).mean(1) for p in P])
+    P = L[L.xy.notna() & ~L.lijst].groupby('s').xy.agg(lambda v: np.array(list(v))); C = np.array([np.hypot(*(E[:, None] - p[None]).transpose(2, 0, 1)).mean(1) for p in P]).reshape(len(P), len(E))
     a, b = linear_sum_assignment(np.where(C <= R_NAAM, C, 1e6)); nr = {j: P.index[i] for i, j in zip(a, b) if C[i, j] <= R_NAAM}
     return pd.DataFrame([dict(nr=nr.get(j, f'L{x:.0f}_{y:.0f}'), naam=re.sub(r'^(\d)(\d{3})(\d{3})$', r'\1 \2 \3', nr[j]) if j in nr else 'nummer onbekend',
                               straat='', hnr='', x='', y='', pk=0., cap=0., nbl=0., n=0) for j, (x, y) in enumerate(E)]), E
@@ -116,7 +116,7 @@ def lees_laadpalen(pad, k):
 def laadpalen(L, k):
     """ligging en mogelijke stations van de laadpalen waarvan beide bekend zijn"""
     nr = {s: i for i, s in enumerate(k.nr)}; Q = L.assign(t=L.s.map(nr)).groupby('ean').agg(xy=('xy', 'first'), t=('t', lambda v: frozenset(int(i) for i in v.dropna())))
-    Q = Q[Q.xy.notna() & Q.t.map(len).gt(0)]; X = np.array(list(Q.xy)); b = in_gebied(X); return X[b], list(Q.t[b])
+    Q = Q[Q.xy.notna() & Q.t.map(len).gt(0)]; X = np.array(list(Q.xy)).reshape(-1, 2); b = in_gebied(X); return X[b], list(Q.t[b])
 
 
 class Net:
@@ -245,7 +245,7 @@ def main():
     for p, t in nw.items(): per[t] += woningen.get(p, 0) if t < lijst else 0
     # openbare laadpalen per buurt; zonder ligging: bij hun station
     G = LP.assign(t=LP.s.map({s: i for i, s in enumerate(k.nr)})).groupby('ean').agg(xy=('xy', 'first'), t=('t', lambda v: sorted({int(i) for i in v.dropna()}))); G = G[G.xy.notna() | G.t.map(len).gt(0)]
-    LX = np.array([x if isinstance(x, tuple) else tuple(XK[t[0]]) for x, t in zip(G.xy, G.t)]); gok = net.kies(LX, 30, 30, 20)[0]; gok = np.where(gok < 0, dicht.query(LX)[1], gok)
+    LX = np.array([x if isinstance(x, tuple) else tuple(XK[t[0]]) for x, t in zip(G.xy, G.t)]).reshape(-1, 2); gok = net.kies(LX, 30, 30, 20)[0]; gok = np.where(gok < 0, dicht.query(LX)[1], gok)
     LT = [min(t, key=lambda i: np.hypot(*(XK[i] - x))) if t else int(g) for t, x, g in zip(G.t, LX, gok)]; codes = list(grens)
     vlak = shapely.transform(shapely.from_geojson([json.dumps(grens[c]) for c in codes]), lambda a: np.array(naar_rd(a[:, 0], a[:, 1])).T); a, b = shapely.STRtree(vlak).query(shapely.points(LX), predicate='intersects')
     paal = collections.defaultdict(list); som['laadpalen'] = len(G); LL = np.array(naar_ll(*LX.T)).T
