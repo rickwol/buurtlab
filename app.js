@@ -991,7 +991,7 @@ async function laadGebieden(){try{const r=await fetch('profielen/liander.json');
 function zetGebied(g){GEBIED=g;try{localStorage.setItem(GKEY,g.gm)}catch(e){}}
 $('#imp-gm').onchange=e=>{const g=GEBIEDEN.find(x=>x.gm===e.target.value);if(!g)return;zetGebied(g);if(map){map.fitBounds(g.box,{animate:false});loadGebied()}};
 let map=null,bLayer=null,mLayer=null,selLayer=null,RND=null,PAKKET=null; // PAKKET = buurtcodes met een kant-en-klaar pakket
-const BZOOM=12,MZOOM=11; // vanaf deze zoomstand laden buurten en MSR's mee met het beeld
+const BZOOM=12,GZOOM=11; // vanaf BZOOM laden buurten en MSR's mee met het beeld; vanaf GZOOM volgt de gemeentekeuze de kaart
 const TEKST={buurt:['Kies een buurt','Buurt: naam of buurtcode (bijv. BU0363AF02)','Zoek een buurt','Nog geen buurt gekozen.'],msr:['Kies een MSR','MSR: straat of stationsnummer (bijv. 3 009 655)','Zoek een MSR','Nog geen MSR gekozen.']};
 async function setNiveau(n){niveau=n;pick_=null;$('#imp-go').disabled=true;const t=TEKST[n];$('#kies-kop').textContent=t[0];$('#imp-q-l').textContent=t[1];$('#imp-q').placeholder=t[2];$('#imp-q').value='';$('#imp-sug').innerHTML='';$('#bcard').innerHTML=`<p class="note">${t[3]}</p>`;$('#uitleg-buurt').hidden=n!=='buurt';$('#uitleg-msr').hidden=n!=='msr';$('#imp-geo-w').hidden=n==='msr';ist('');
  for(const b of document.querySelectorAll('[data-niveau]'))b.setAttribute('aria-pressed',b.dataset.niveau===n);if(!map)return;if(selLayer){map.removeLayer(selLayer);selLayer=null}
@@ -1000,7 +1000,7 @@ const kaartTekst=t=>{$('#map-hint').textContent=t};
 let bezig=0;
 function beeldTekst(){if(!map||bezig)return;const v=map.getBounds();let k=0;(niveau==='buurt'?bLayer:mLayer).eachLayer(l=>{if(v.intersects(l.getBounds()))k++});
  if(niveau==='buurt')kaartTekst(k?`${nf.format(k)} buurten in beeld. Klik op een buurt. Blauw omlijnd: met trafodata van Liander.`:map.getZoom()<BZOOM?'Zoom in om de buurten te zien.':'Hier zijn geen buurten in het Liander-gebied.');
- else{const N_=GEBIEDEN.map(g=>g.naam);kaartTekst(k?`${nf.format(k)} MSR's in beeld. Klik op een gebied. Blauw omlijnd: met trafodata van Liander.`:`Hier zijn nog geen MSR-gebieden. Wel in ${N_.length>6?N_.length+' gemeenten, zie de keuzelijst':N_.join(', ')}.`)}}
+ else{const N_=GEBIEDEN.map(g=>g.naam);kaartTekst(k?`${nf.format(k)} MSR's in beeld. Klik op een gebied. Blauw omlijnd: met trafodata van Liander.`:map.getZoom()<BZOOM?'Zoom in om de MSR-gebieden te zien.':`Hier zijn nog geen MSR-gebieden. Wel in ${N_.length>6?N_.length+' gemeenten, zie de keuzelijst':N_.join(', ')}.`)}}
 const mKlaar=new Set();
 async function mGem(gm){if(mKlaar.has(gm))return;mKlaar.add(gm);bezig++;if(niveau==='msr')kaartTekst('MSR-gebieden laden…');let fout=null;
  try{const L_=await msrGem(gm);mLayer.addData({type:'FeatureCollection',features:L_.map(m=>({type:'Feature',properties:{m},geometry:{type:'MultiPolygon',coordinates:m.polys}}))});dunner()}catch(e){mKlaar.delete(gm);fout=e}
@@ -1014,8 +1014,8 @@ async function haalBuurten(filter,klaar){bezig++;if(niveau==='buurt')kaartTekst(
  bezig--;if(niveau!=='buurt')return;if(fout){$('#map-hint').innerHTML=`Buurtgrenzen laden lukt niet (${esc(fout.message)}). <button type="button" class="btn">Opnieuw</button>`;$('#map-hint button').onclick=()=>{loadGebied();laadBeeld()}}else beeldTekst()}
 let beeldT=null,GEHAALD=[];
 function laadBeeld(){if(!map)return;const z=map.getZoom(),v=map.getBounds(),c=map.getCenter();
- if(z>=MZOOM){const in_=g=>L.latLngBounds(g.box).contains(c),g=in_(GEBIED)?GEBIED:GEBIEDEN.find(in_);if(g&&g!==GEBIED)zetGebied(g);$('#imp-gm').value=g?g.gm:''}
- if(niveau==='msr'){if(z>=MZOOM)for(const g of GEBIEDEN)if(v.intersects(g.box))mGem(g.gm)}
+ if(z>=GZOOM){const in_=g=>L.latLngBounds(g.box).contains(c),g=in_(GEBIED)?GEBIED:GEBIEDEN.find(in_);if(g&&g!==GEBIED)zetGebied(g);$('#imp-gm').value=g?g.gm:''}
+ if(niveau==='msr'){if(z>=BZOOM)for(const g of GEBIEDEN)if(v.intersects(g.box))mGem(g.gm)}
  else if(z>=BZOOM&&!GEHAALD.some(b=>b.contains(v))){const b=v.pad(.3);haalBuurten('bbox='+b.toBBoxString(),()=>GEHAALD.push(b));return}
  beeldTekst()}
 async function kiesMsr(m,zoom){pick_=m;$('#imp-go').disabled=false;const row=(k,v)=>`<dt>${k}</dt><dd>${v}</dd>`;

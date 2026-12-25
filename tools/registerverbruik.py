@@ -61,10 +61,10 @@ def postcodes(cache, V):
     return F
 
 
-def adressen(map_, gm=''):
+def adressen(bestanden):
     """verblijfsobjecten binnen hun buurt, met pand en gebruiksdoel zoals de app ze telt"""
     R = []
-    for f in sorted(glob.glob(os.path.join(map_, f'BU{gm[2:]}*.json.gz'))):
+    for f in bestanden:
         I = json.load(gzip.open(f))['in']; vlak = shapely.from_geojson(json.dumps(I['buurt']['geometry'])); shapely.prepare(vlak)
         for v in I['vbos']:
             q = v['properties']
@@ -90,7 +90,7 @@ def main():
     def groep(p):
         i = bisect.bisect_right(begin, p) - 1 if isinstance(p, str) else -1
         return begin[i] if i >= 0 and p <= eind[i] else None
-    V = adressen(A.pakketten, A.gemeente); F = postcodes(A.cache, V); pc = list(F); print(len(V), 'adressen,', len(pc), 'postcodes', flush=True)
+    V = adressen(sorted(glob.glob(os.path.join(A.pakketten, f'BU{A.gemeente[2:]}*.json.gz')))); F = postcodes(A.cache, V); pc = list(F); print(len(V), 'adressen,', len(pc), 'postcodes', flush=True)
     i, j = shapely.STRtree(shapely.from_geojson([F[p][1] for p in pc])).query(shapely.points(V.x, V.y), predicate='intersects')
     V['pc'] = None; V.loc[V.index[i], 'pc'] = np.array(pc)[j]; V['g'] = V.pc.map(groep); won = (V.f == '').values
     L = pd.read_csv(A.laadpaal, sep=';', dtype=str, encoding='utf-8-sig').drop_duplicates('MARKETEVALUATIONPOINT_EAN')

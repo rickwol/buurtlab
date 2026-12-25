@@ -32,12 +32,13 @@ Op het eerste scherm kies je een CBS-buurt of een MSR. Bij een MSR krijg je alle
 
 ## Gemeenten
 
-De kaart en het zoeken beslaan het Liander-gebied: 131 gemeenten, plus 54 buurten met Liander-trafo's in 12 gemeenten aan de rand (`profielen/liander.json`, gemaakt met `tools/liander_gebied.py`). Buiten de doorgerekende gemeenten bouwt de app een buurt live op uit PDOK, RIVM en 3DBAG: dat duurt langer, en verbruik en trafo's zijn dan een grovere schatting. MSR's zijn er alleen in de doorgerekende gemeenten.
+De kaart en het zoeken beslaan het Liander-gebied: 131 gemeenten, plus 54 buurten met Liander-trafo's in 12 gemeenten aan de rand (`profielen/liander.json`, gemaakt met `tools/liander_gebied.py`). Alle 143 gemeenten zijn doorgerekend: 5.846 buurten met gebouwen, trafo's en verbruik, en 31.993 stations op de kaart.
 
-Doorgerekend: Amsterdam en, als proef, Almere, Nijmegen en Opsterland. De keuzelijst komt uit `buurtlab-data/gebieden.json`. Een gemeente toevoegen:
+De keuzelijst komt uit `buurtlab-data/gebieden.json`. Een gemeente toevoegen:
 1. Bouw de buurtpakketten in `buurtlab-data` (Actions, *Buurtpakketten bouwen*).
-2. Draai per gemeente, met de bestanden van Liander: `tools/koppel_trafos.py --gemeente GM0268 …`, `tools/registerverbruik.py --gemeente GM0268 …` en `tools/msr_gebieden.py --gemeente GM0268 …`.
-3. Draai `tools/gebieden.py`.
+2. Draai per gemeente, met de bestanden van Liander en de datarepo van die gemeente: `tools/koppel_trafos.py --gemeente GM0268 --pakketten ../buurtlab-data/pakketten --uit ../buurtlab-data/koppeling …` en `tools/registerverbruik.py --gemeente GM0268 --pakketten ../buurtlab-data/pakketten --uit ../buurtlab-data/verbruik …`.
+3. Draai daarna `tools/msr_gebieden.py --gemeente GM0268`, ook voor de buurgemeenten. Een station dat panden in twee gemeenten voedt, staat alleen bij de gemeente met de meeste panden. Amsterdam vraagt ongeveer 6 GB geheugen.
+4. Draai `tools/gebieden.py`.
 
 Vergelijking van de planningspiek met Liander (alleen trafo's in de lijst; percentages vanaf 20 kW):
 
