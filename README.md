@@ -136,7 +136,7 @@ De profielen zijn gemiddelden van veel aansluitingen. Bij weinig aansluitingen v
 - **Verwachte piek** = (kwartierreeks + max(0; 0,055·√V − 0,0000544·V)) × 1,02. De toeslag vult aan tot de gemeten piek van groepen huishoudens (kwartiermetingen van 64 huishoudens, Zonnedael, Liander 2013). De 2% is het geschatte verlies in kabels en trafo bij de piek.
 - **Planningspiek** = kwartierreeks + 0,05·√V. De 0,05 is geijkt op de pieken van Liander voor 27.426 stations in 142 gemeenten (eerder 0,07, alleen op Amsterdam). Bij 0,04 is de afwijking per station het kleinst, bij 0,05 klopt de som; het verschil is 0,4 kW per station.
 
-De piek in de open data van Liander is geen meting, maar een waarde die Liander uit de aansluitingen berekent. Hij ligt ongeveer 15% boven wat gemeten huishoudprofielen geven. Vergelijk hem daarom met de planningspiek. Eerder resultaat voor 2.178 trafo's in Amsterdam, met factor 0,07 (de huidige cijfers staan onder *Gemeenten*):
+De piek in de open data van Liander is geen meting, maar een waarde die Liander uit de aansluitingen berekent, volgens de beschrijving van de dataset met "de methodiek die gebruikt wordt voor netinpassing". Hij ligt ongeveer 15% boven wat gemeten huishoudprofielen geven. Vergelijk hem daarom met de planningspiek. Eerder resultaat voor 2.178 trafo's in Amsterdam, met factor 0,07 (de huidige cijfers staan onder *Gemeenten*):
 
 | | Vorige versie | Nu |
 |---|---|---|
@@ -147,6 +147,25 @@ De piek in de open data van Liander is geen meting, maar een waarde die Liander 
 | Correlatie per buurt | 0,85 | 0,94 |
 
 De percentages gelden voor de 2.105 trafo's met een piek vanaf 20 kW. Per trafo blijft de onzekerheid dus groot. De grootste restfouten zijn grote klanten en stations waar het net anders openstaat dan geschat.
+
+### Klantmodel (naar ANDES en Gaia)
+
+Een tweede rekenwijze voor het basisverbruik, om naast de gewone te leggen (knop *Klantmodel* onder de kaart). In plaats van één gemiddeld jaarprofiel van 2024 per functie rekent het met losse klanten, zoals ANDES van Alliander en Gaia van Phase to Phase: jaarverbruik maal een profiel uit een verzameling van dezelfde soort klanten. Laden, warmte, zon en batterijen zijn gelijk aan de gewone berekening.
+
+- **Woningen:** 64 gemeten huishoudens (Zonnedael, Liander 2013). **Zakelijk:** [GLASS v1.1](https://huggingface.co/datasets/OpenSynth/tud-glass) van TU Delft en Alliander (CDLA-Permissive-2.0), nagemaakte kwartierprofielen, geleerd van meters van Liander-klanten met een aansluiting van 60 tot 160 kW.
+- `tools/klantmodel.py` bewaart per functie de verwachting en de spreiding per kwartier in `profielen/klantmodel.bin` (1 MB, wordt pas geladen als je het klantmodel aanzet).
+- De band in de grafiek is 5 tot 95% per kwartier. De jaarpiek is de waarde waar met 50% kans geen enkel kwartier boven komt (gammaverdeling). Tegen 40 trekkingen per station op 239 stations in vier gemeenten: mediaan 1,00, bij woningen 0,96 tot 1,01, bij zakelijk mediaan 1,10.
+
+| 8.405 stations in 12 gemeenten | Reeks 2024 | Verwacht | Planning | Klantmodel |
+|---|---|---|---|---|
+| Som, Liander = 1 | 0,78 | 0,84 | 0,96 | 1,01 |
+| Meer dan 80% wonen | 0,82 | 0,88 | 0,98 | 0,89 |
+| Gemengd | 0,74 | 0,80 | 0,93 | 0,97 |
+| Minder dan 10% wonen | 0,81 | 0,88 | 1,03 | 1,38 |
+| Gemiddelde afwijking | 68 kW | 63 kW | 61 kW | 69 kW |
+| Binnen 25% | 44% | 50% | 52% | 50% |
+
+Het klantmodel is niet op Liander geijkt en vervangt de planningspiek niet: per station is het niet beter en bij vooral bedrijven te hoog. Tegen gemeten profielen van 140 Amsterdamse woonbuurten (oktober 2025 tot en met september 2026) komt de piek in beide rekenwijzen ongeveer 12% te hoog uit. Weekend en Kerst kloppen in het klantmodel beter, de nacht slechter.
 
 ## Trafo per gebouw
 
@@ -201,6 +220,7 @@ De app zelf staat in deze repo. Alles per buurt, MSR en gemeente staat in [buurt
 - `buurtlab-data/koppeling/<buurtcode>.json`: `t` = trafo's `[stationsnummer, lon·1e5, lat·1e5, capaciteit kW, NBL kW, jaarpiek kW, naam, aantal transformatoren]`, `p` = per pand het volgnummer in `t`; negatief (−1 = nummer 0) als de trafo uit laadpaaldata volgt, `k` = panden waar een middenspanningskabel eindigt, `n` = nieuwbouw zonder bekende trafo, `l` = openbare laadpalen `[volgnummer in t, lon·1e5, lat·1e5]`. Stations buiten de lijst hebben capaciteit, piek en aantal 0
 - `buurtlab-data/verbruik/<buurtcode>.json`: `w` = kWh per woning per pand, `u` = per pand en functie `[kWh kleine aansluitingen, kWh grote aansluitingen, m² grote aansluitingen]`
 - `buurtlab-data/msr/{lon*20}_{lat*20}.json`: MSR's per kaarttegel `[id, lon·1e5, lat·1e5, capaciteit kW, NBL kW, piek kW, naam, aantal transformatoren, adrespunten als offsets]`, uit SlimLaden gekoppeld aan het dichtstbijzijnde Liander-station (≤200 m); alleen nog gebruikt zonder koppelbestand
+- `profielen/klantmodel.bin` en `.json`: verwachting en spreiding per functie voor het klantmodel, uint16 per kwartier (`tools/klantmodel.py`)
 - `profielen/trafos_liander.json`: per buurtcode `[aantal trafo's, capaciteit kW, NBL kW, som van de pieken kW]`, geteld op ligging binnen de CBS-buurten 2025 (de buurtcodes in het Liander-bestand zijn deels verouderd)
 
 ## Lokaal draaien

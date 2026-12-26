@@ -79,6 +79,7 @@ hr{border:0;border-top:1px solid var(--line);margin:18px 0}
 .charts{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);gap:28px}
 .charts h2,.who h2{font-size:clamp(22px,2.4vw,28px);margin-bottom:6px}
 .leg{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13px;color:var(--mute);margin:6px 0 10px}.leg i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+#g-klant[aria-pressed=true]{background:var(--hva);color:var(--opm);border-color:var(--hva)}
 .leg i.ln{height:3px;vertical-align:3px;border-radius:0}
 .who{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:28px;padding-top:0}
 .cb{display:grid;grid-template-columns:minmax(0,11em) minmax(0,1fr) 5.5em;gap:10px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line);font-size:15px;cursor:pointer}
@@ -173,6 +174,7 @@ table.tt{width:100%;border-collapse:collapse;font-size:15px;margin:8px 0}.tt th{
     <p class="note uitleg" id="grid-info" hidden></p>
     <dl class="mini">
       <dt>Jaarafname</dt><dd id="k-yr"></dd>
+      <dt id="k-km-t" hidden>Piek klantmodel</dt><dd id="k-km" hidden></dd>
       <dt>Piek teruglevering</dt><dd id="k-exp"></dd>
       <dt>Kwartieren boven capaciteit</dt><dd id="k-hrs"></dd>
       <dt>Gelijktijdigheid</dt><dd id="k-gf"></dd>
@@ -223,10 +225,13 @@ table.tt{width:100%;border-collapse:collapse;font-size:15px;margin:8px 0}.tt th{
     <div class="gbar">
       <div class="seg" role="group" aria-label="Periode"><button data-zoom="dag" aria-pressed="false">Dag</button><button data-zoom="week" aria-pressed="true">Week</button><button data-zoom="maand" aria-pressed="false">Maand</button></div>
       <div class="gnav"><button class="btn" id="g-prev" aria-label="Vorige periode">◀</button><input id="g-datum" type="date" min="2024-01-01" max="2024-12-30" aria-label="Datum"><button class="btn" id="g-next" aria-label="Volgende periode">▶</button></div>
-      <button class="btn" id="g-piek">Naar de piek</button><button class="btn" id="g-buurt" hidden>Toon hele buurt</button>
+      <button class="btn" id="g-piek">Naar de piek</button><button class="btn" id="g-klant" aria-pressed="false">Klantmodel</button><button type="button" class="ib" data-i="klant-uit" aria-expanded="false" aria-label="Uitleg klantmodel">i</button><button class="btn" id="g-buurt" hidden>Toon hele buurt</button>
     </div>
     <p class="note" id="g-lab" style="margin:8px 0 0"></p>
-    <div class="leg"><span><i style="background:var(--base)"></i>Basisverbruik</span><span><i style="background:var(--heat)"></i>Warmte</span><span><i style="background:var(--blue)"></i>Laden</span><span><i style="background:var(--bat)"></i>Batterij</span><span><i style="background:var(--pv)"></i>Zon</span><span><i class="ln" style="background:var(--ink)"></i>Netto</span><span id="g-ref"><i class="ln" style="background:var(--mute)"></i>Zonder sturing</span><button type="button" class="ib" data-i="week-uit" aria-expanded="false" aria-label="Uitleg over de grafiek">i</button></div>
+    <div class="leg"><span><i style="background:var(--base)"></i>Basisverbruik</span><span><i style="background:var(--heat)"></i>Warmte</span><span><i style="background:var(--blue)"></i>Laden</span><span><i style="background:var(--bat)"></i>Batterij</span><span><i style="background:var(--pv)"></i>Zon</span><span><i class="ln" style="background:var(--ink)"></i>Netto</span><span id="g-ref"><i class="ln" style="background:var(--mute)"></i>Zonder sturing</span><span id="g-km" hidden><i style="background:var(--accent);opacity:.5"></i>Klantmodel, 90% van de gevallen</span><button type="button" class="ib" data-i="week-uit" aria-expanded="false" aria-label="Uitleg over de grafiek">i</button></div>
+    <div class="note uitleg" id="klant-uit"><p>Een tweede rekenwijze om naast de gewone te leggen, naar het ANDES-model van Alliander en Gaia van Phase to Phase. De gewone berekening gebruikt per functie één gemiddeld jaarprofiel van 2024. Het klantmodel rekent met losse klanten: gemeten huishoudens en nagemaakte profielen van zakelijke klanten van Liander, elk maal het eigen jaarverbruik.</p>
+    <p>De roze band laat zien waar 90% van de uitkomsten per kwartier valt. De stippellijn is de jaarpiek die je verwacht. Laden, warmte, zon en batterij zijn in beide berekeningen gelijk.</p>
+    <p>Bij woningen klopt het klantmodel ongeveer met de verwachte piek. Bij trafo's met vooral bedrijven komt het meestal te hoog uit. Het is niet afgesteld op de pieken van Liander, en het is niet ANDES zelf: de klantgegevens van Liander zijn niet openbaar.</p></div>
     <p class="note uitleg" id="week-uit">Kwartierwaarden zonder toeslag voor toeval en zonder netverlies. Klik op een dag om erop in te zoomen.</p>
     <div class="fig" id="f-week"><svg role="img" aria-label="Netbelasting in de gekozen periode"></svg></div>
   </div>
@@ -241,7 +246,7 @@ table.tt{width:100%;border-collapse:collapse;font-size:15px;margin:8px 0}.tt th{
   <div class="kop-i"><h2>Belasting per trafo</h2><button type="button" class="ib" data-i="trafo-uit" aria-expanded="false" aria-label="Uitleg belasting per trafo">i</button></div><div class="note uitleg" id="trafo-uit"><p><b>Verwacht:</b> schatting van de piek die je op deze trafo zou meten, inclusief 2% netverlies. <b>Planning:</b> dezelfde piek met een ruimere toeslag voor toeval. Vergelijk die met de piek van Liander, want dat is ook een berekende waarde. De belasting is de planningspiek (of de teruglevering) ten opzichte van de capaciteit.</p>
   <p>De trafo per gebouw is geschat met de kabelkaart van Liander, en overgenomen van laadpalen op dezelfde kabel waar dat kan. Bij laadpalen die niet waren meegenomen klopt de trafo in 88% van de gevallen. Capaciteit, NBL-limiet en piek komen uit de open data van Liander. Klik op een trafo om zijn gebouwen in 3D te kleuren en hem aan te passen. Nog een keer klikken of Esc heft de selectie op.</p><p><b>Eigen klanttrafo:</b> grote gebouwen vanaf deze grens krijgen een eigen trafo (0 = nooit). Eindigt er een middenspanningskabel bij het pand, dan geldt de helft.</p></div><p class="note" id="trafo-sub"></p>
   <label class="fld" style="max-width:420px"><span>Eigen klanttrafo voor grote gebouwen vanaf (kW)</span><input id="kgrens" type="number" min="0" max="10000" step="10"></label>
-  <div class="scroll"><table class="tt"><thead><tr><th>Trafo</th><th>Objecten / woningen</th><th>Verwacht (kW)</th><th>Planning (kW)</th><th>Liander (kW)</th><th>Capaciteit (kW)</th><th>Terug (kW)</th><th>Belasting</th></tr></thead><tbody id="trafo-rows"></tbody></table></div>
+  <div class="scroll"><table class="tt"><thead><tr><th>Trafo</th><th>Objecten / woningen</th><th>Verwacht (kW)</th><th>Planning (kW)</th><th id="th-km" hidden>Klantmodel (kW)</th><th>Liander (kW)</th><th>Capaciteit (kW)</th><th>Terug (kW)</th><th>Belasting</th></tr></thead><tbody id="trafo-rows"></tbody></table></div>
 </section>
 <section class="band who">
   <div><div class="kop-i"><h2>Wie bepaalt de piek?</h2><button type="button" class="ib" data-i="who-sub" aria-expanded="false" aria-label="Uitleg wie de piek bepaalt">i</button></div><p class="note uitleg" id="who-sub"></p><div id="contrib"></div></div>
