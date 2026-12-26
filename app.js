@@ -1085,7 +1085,7 @@ function tlStand(){const q=Math.min(Math.floor(TL.k),TL.n-1),r=Math.min(q+1,TL.n
 const kwT=v=>Math.abs(v)<9.95?nf1.format(Math.abs(v)):nf.format(Math.abs(v));
 function tlTekst(){const q=Math.min(Math.floor(TL.k),TL.n-1),f=TL.k-q,i=TL.st+q,j=TL.st+Math.min(q+1,TL.n-1),b=bron(),D=b.D,v=D.net[i]*(1-f)+D.net[j]*f,zon=D.pv[i]*(1-f)+D.pv[j]*f,pct=TL.k/(TL.n-1)*100;
  $('#tl-tijd').textContent=when(i);$('#tl-kw').innerHTML=`<b class="${v<0?'terug':'heen'}">${kwT(v)} kW</b> ${v<0?'terug naar':'van'} ${b.t?'de trafo':'het net'}`;
- $('#tl-op').textContent=`Verbruik ${kwT(v+zon)} kW, zon ${kwT(zon)} kW`;const r=$('#tl-k');r.value=q;r.setAttribute('aria-valuetext',`${when(i)}, ${kwT(v)} kW ${v<0?'terug':'verbruik'}`);$('#tl-lijn').style.left=pct+'%';
+ $('#tl-op').textContent=`Verbruik ${kwT(v+zon)} kW, zon ${kwT(zon)} kW`;const r=$('#tl-k');r.value=q;r.setAttribute('aria-valuetext',`${when(i)}, ${kwT(v)} kW ${v<0?'terug naar het net':'van het net'}`);$('#tl-lijn').style.left=pct+'%';
  const c=$('#f-week .cur');c.style.left=`calc(52px + (100% - 64px)*${pct/100})`;c.firstElementChild.textContent=`${kwT(v)} kW${v<0?' terug':''}`;c.classList.toggle('links',pct>70)}
 // labels bij de trafo's: het vermogen van nu, en hoeveel dat is van de capaciteit
 function tlLabels(){const box=$('#tl-lab'),W=view.clientWidth,H=view.clientHeight,v=new THREE.Vector3(),M=BuurtStroom.M;if(!M)return;const vol=['.tl-leg','#tl-knop'].map(q=>{const e=$(q),r=e.getBoundingClientRect(),s=view.getBoundingClientRect();return[r.left-s.left+r.width/2,r.top-s.top+r.height,r.width,r.height+22]});
