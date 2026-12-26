@@ -25,12 +25,12 @@ for a,(m,tt) in zip(ax,[(win&wk,'Werkdag, winter (dec–feb)'),(zom&wk,'Werkdag,
   for c,col,l in [('woon',PUR,'Wonen'),('kantoor',PINK,'Kantoor/zorg'),('winkel',ORA,'Winkel'),('onderwijs',TEAL,'Onderwijs'),('industrie',GREY,'Industrie')]:
     a.plot(t,shape(c,m),color=col,lw=1.6,label=l)
   a.set_title(tt,loc='left');a.set_xticks([0,6,12,18,24]);a.set_xlabel('uur van de dag')
-ax[0].set_ylabel('vermogen / jaargemiddelde (–)');ax[1].legend(fontsize=8,loc='upper right',ncol=1)
+ax[0].set_ylabel('vermogen / jaargemiddelde (–)');fig.legend(*ax[0].get_legend_handles_labels(),fontsize=8,loc='upper center',bbox_to_anchor=(.5,-.06),ncol=5)
 fig.savefig('fig/f1_functies.png');plt.close()
 # F2 temperatuur + COP
 T=d.temp.values
-fig,ax=plt.subplots(1,2,figsize=(7.2,2.5),gridspec_kw={'width_ratios':[1.5,1]})
-dm=T.reshape(-1,96).mean(1);ax[0].plot(np.arange(365),dm,color=PUR,lw=1);ax[0].axhline(15.5,color=PINK,lw=1,ls='--');ax[0].text(5,17.6,'stookgrens 15,5 °C',color=DARK,fontsize=8)
+fig,ax=plt.subplots(1,2,figsize=(7.2,2.5),gridspec_kw={'width_ratios':[1.5,1],'wspace':.42})
+dm=T.reshape(-1,96).mean(1);ax[0].plot(np.arange(365),dm,color=PUR,lw=1);ax[0].axhline(15.5,color=PINK,lw=1,ls='--');ax[0].set_xlim(-5,366);ax[0].text(371,15.5,'stookgrens\n15,5 °C',color=DARK,fontsize=7.5,va='center')
 ax[0].set_title('Daggemiddelde temperatuur De Bilt, 2024',loc='left');ax[0].set_ylabel('°C');ax[0].set_xticks([0,91,182,274,364]);ax[0].set_xticklabels(['jan','apr','jul','okt','dec'])
 tt=np.linspace(-10,20,100)
 for lab,lf,col in [('A+',1.15,PUR),('C',1.0,TEAL),('E–G',.85,PINK)]:

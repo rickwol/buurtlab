@@ -27,7 +27,7 @@ const SCHED={
 const wDhw=[.1,.05,.05,.05,.1,.4,1.4,1.8,1.2,.7,.5,.5,.5,.4,.4,.5,.7,1,1.3,1.4,1.2,.9,.5,.25];
 async function loadData(){
  // compacte binaire profielen (uint16 per kolom, zie profielen/maak_bin.py); bron: profielen_2024.csv
- const [meta,buf,lp]=await Promise.all([fetch('profielen/profielen_2024.json?v=2').then(r=>r.json()),fetch('profielen/profielen_2024.bin?v=2').then(r=>{if(!r.ok)throw new Error('HTTP '+r.status);return r.arrayBuffer()}),fetch('profielen/laadpatroon.json').then(r=>{if(!r.ok)throw new Error('HTTP '+r.status);return r.json()})]);
+ const [meta,buf,lp]=await Promise.all([fetch('profielen/profielen_2024.json?v=3').then(r=>r.json()),fetch('profielen/profielen_2024.bin?v=3').then(r=>{if(!r.ok)throw new Error('HTTP '+r.status);return r.arrayBuffer()}),fetch('profielen/laadpatroon.json').then(r=>{if(!r.ok)throw new Error('HTTP '+r.status);return r.json()})]);
  const U=new Uint16Array(buf);P={};zetLaad(lp);
  meta.cols.forEach((c,k)=>{const a=new Float32Array(Q),o=k*meta.q,sc=(c.hi-c.lo)/65535;for(let q=0;q<Q;q++)a[q]=c.lo+U[o+q]*sc;P[c.n]=a});
  try{TRAFO=await (await fetch('profielen/trafos_liander.json')).json()}catch(e){TRAFO={}}
@@ -247,12 +247,12 @@ function renderName(){$('#bmap').hidden=!GEO();renderScen();const b=state.buurt;
 function syncControls(){$('#trafo').value=state.trafo;$('#strat').value=state.strat||'ongestuurd';$('#nbkw').value=state.nbkw??4;$('#nb-wrap').hidden=state.strat!=='netbewust';$('#strat-note').textContent=SNOTE[state.strat||'ongestuurd']}
 
 /* ---------- results ---------- */
-/* De profielen zijn gemiddelden van veel aansluitingen. Bij weinig aansluitingen valt de echte piek hoger uit door toeval. V = kWh per jaar
+/* De profielen zijn gemiddelden van veel aansluitingen. Bij weinig aansluitingen valt de echte piek hoger uit. V = jaarverbruik in kWh
    voor basis en warmte. Verwacht: aangevuld tot de gemeten piek van groepen huishoudens, 0,00022·V + 0,055·√V (64 woningen, Zonnedael,
-   Liander 2013), plus 2% verlies in kabels en trafo.
-   Planning: een ruimere toeslag, zo gekozen dat de uitkomst past bij de pieken die Liander zelf per station berekent. */
-const VERLIES=1.02,CPLAN=.05; // geijkt op 27.426 stations van Liander in 142 gemeenten
-const toeval=V=>Math.max(0,.055*Math.sqrt(V)-.0000544*V),verwacht=(pk,V)=>(pk+toeval(V))*VERLIES,planning=(pk,V)=>pk+CPLAN*Math.sqrt(V);
+   Liander 2013), plus 2% verlies in kabels en trafo. De reeks zelf piekt bij woningen op 0,00025·V, vandaar de aftrek van 0,0000318·V.
+   Planning: een toeslag die zo gekozen is dat de uitkomst past bij de pieken die Liander zelf per station berekent, en nooit lager dan verwacht. */
+const VERLIES=1.02,CPLAN=.045; // geijkt op 27.426 stations van Liander in 142 gemeenten
+const toeval=V=>Math.max(0,.055*Math.sqrt(V)-.0000318*V),verwacht=(pk,V)=>(pk+toeval(V))*VERLIES,planning=(pk,V)=>Math.max(pk+CPLAN*Math.sqrt(V),verwacht(pk,V));
 const nbCap=()=>{const nb=+state.nbkw||0;return(q,kw)=>{const h=(q%QD)>>2;return h>=16&&h<21?Math.min(kw,nb):kw}};
 /* Klantmodel: tweede rekenwijze voor het basisverbruik, naar ANDES (Alliander) en Gaia (Phase to Phase). Geen gemiddeld jaarprofiel per functie,
    maar losse klanten: jaarverbruik maal een profiel uit 64 gemeten huishoudens (Zonnedael, Liander 2013) of uit nagemaakte profielen van zakelijke
@@ -900,6 +900,10 @@ async function bouwUitPakket(pk,opt,pack){
  s.buurt.pakket=pack.gebouwd||true;return s}
 /* Zet verwarming, elektriciteit (alleen zonder registerverbruik) en warmtevraag van de woningen op de CBS-cijfers van de buurt.
    Warmtenet: eerst flats van na 1960 en nieuwbouw. Overige aardgasvrije woningen: warmtepomp, nieuwste eerst. */
+/* Register en CBS geven het verbruik van het net. Zonnestroom die woningen zelf gebruiken, zit daar niet in. Daarom vragen woningen met teruglevering
+   op winteravonden en 's nachts per kWh van het net 1,4 keer zoveel als andere woningen (NEDU). Voor het hele verbruik telt een derde van de opbrengst
+   van de panelen die er nu liggen dus mee. zon = percentage woningen met zonnepanelen nu (CBS, anders 9%), niet het percentage dat je bij het importeren kiest; 3,5 kWp per huis en 1 kWp per appartement. */
+const ZELF=1/3,zonNu=cb=>cb&&cb.zon!=null?cb.zon:9,eigenZon=(type,zon)=>ZELF*900*(type==='app'?1:3.5)*clamp(+zon||0,0,100)/100;
 function ijkCbs(objs,cb,opt,reg){if(!cb)return null;const W=objs.filter(o=>TYPES[o.type].cat==='w'),tot=W.reduce((t,o)=>t+o.aantal,0);if(!tot)return null;const uit={};
  const deel=(L,pct,v)=>{let d=0;for(const o of L){if(d+o.aantal/2>tot*pct/100)continue;o.verw=v;d+=o.aantal}return d};
  if(opt.wp&&(cb.net!=null||cb.vrij!=null)){const wpOud=new Map(W.map(o=>[o,o.verw]));for(const o of W)o.verw='gas';const nieuw=(a,b)=>(b.bj||0)-(a.bj||0);
@@ -908,7 +912,7 @@ function ijkCbs(objs,cb,opt,reg){if(!cb)return null;const W=objs.filter(o=>TYPES
    if(cb.vrij!=null)deel(W.filter(o=>o.verw==='gas').sort(nieuw),Math.max(0,cb.vrij-net),'wp_lucht');uit.verw=true}}
  const wp=W.reduce((t,o)=>t+(o.verw==='wp_lucht'?o.aantal:0),0)/tot;
  if(cb.kwh&&!reg){let f=clamp(cb.kwh*tot/W.reduce((t,o)=>t+kwhWoning(o.type,o.m2,o.bj)*o.aantal,0),.5,1.8);if(wp>.25)f=Math.min(f,1); // levering bevat dan ook warmtepompstroom
-  for(const o of W)o.kf=Math.round(f*1000)/1000;uit.kwh=cb.kwh}
+  for(const o of W)o.kf=Math.round((f+eigenZon(o.type,zonNu(cb))/kwhWoning(o.type,o.m2,o.bj))*1000)/1000;uit.kwh=cb.kwh}
  // gas: gemiddelde over alle woningen -> per gaswoning; min koken, 8,8 kWh/m³ en 95% rendement = nuttige warmte
  const G=W.filter(o=>o.verw==='gas'),ng=G.reduce((t,o)=>t+o.aantal,0);
  if(cb.m3>0&&cb.gas>=20&&ng){const nut=Math.max(0,cb.m3/(cb.gas/100)-37)*8.8*.95,sh=G.reduce((t,o)=>t+SPEC[o.label]*o.m2*o.aantal,0)/ng,dhw=G.reduce((t,o)=>t+TYPES[o.type].dhw*o.aantal,0)/ng;
@@ -1009,8 +1013,8 @@ function buildFromBag({polys,vbos,pands,labels,evl,msrs,kop,reg,code,naam,gemeen
    ...(GEOI?{palen:L.map((p,q)=>[(p[0]-bx0)/cell+.25*L.slice(0,q).filter(z=>z[0]===p[0]&&z[1]===p[1]).length,(by1-p[1])/cell].map(z=>Math.round(z*100)/100))}:{})}))} // zelfde plek: 3 m ernaast
  verdeelLaden(objs,evEx,apa);const olTot=laadVolgorde(objs);
  const start=ijkCbs(objs,cb,opt,!!reg);
- // register: kWh per woning, inclusief de stroom van warmtepompen. Die rekent het model apart, dus eraf. Bewaard als factor op kwhWoning
- for(const[o,k]of RK){const w=kwhWoning(o.type,o.m2,o.bj);o.kf=Math.round(clamp(Math.max(k-warmteKwh(o)/o.aantal,.5*w),100,20000)/w*1000)/1000;o.src+=`; stroom ${nf.format(k)} kWh per woning volgens het Liander-register`}
+ // register: kWh per woning van het net, inclusief de stroom van warmtepompen. Die rekent het model apart, dus eraf. Bewaard als factor op kwhWoning
+ for(const[o,k]of RK){const w=kwhWoning(o.type,o.m2,o.bj),z=eigenZon(o.type,zonNu(cb));o.kf=Math.round(clamp(Math.max(k-warmteKwh(o)/o.aantal,.5*w)+z,100,20000)/w*1000)/1000;o.src+=`; stroom ${nf.format(k)} kWh per woning van het net volgens het Liander-register`+(z>=1?` en gemiddeld ${nf.format(z)} kWh eigen zonnestroom`:'')}
  const usedM=new Set(objs.map(o=>o.msr).filter(Boolean)),tr=M.filter(m=>usedM.has(m.id)).map((m,k)=>({id:m.id,name:m.id===NIEUW?'Nieuwbouw, trafo onbekend':m.name?'MSR '+m.name:'MSR '+m.id,cap:m.cap||0,nbl:m.nbl||0,pk:m.pk||0,src:m.cap?`Liander, ${m.ntr} transformator${m.ntr>1?'en':''}`:m.id===NIEUW?'BAG, bouwjaar vanaf 2025':kop?'staat op de kabelkaart van Liander, niet in de piekenlijst':'geen capaciteitsdata',
   i:clamp(Math.round((m.loc[0]-bx0)/cell),0,n-1),j:clamp(Math.round((by1-m.loc[1])/cell),0,n-1)}));
  const nw=objs.reduce((s,o)=>s+(TYPES[o.type].cat==='w'?o.aantal:0),0),grid=TRAFO[code]||null;
