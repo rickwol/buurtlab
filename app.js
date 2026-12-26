@@ -325,7 +325,7 @@ function recompute(){
 // netto vermogen van één gebouw op kwartier i
 function objAt(o,i,c){let v=0;for(const[k,u,f]of termen(o))v+=(k==='p'?-f:f)*unit(u)[i];
  if(o.lp>0){if(c.prof)v+=o.lp*o.evkwh/8760*c.prof[i];else if(c.dyn){const d=c.dyn.get(o.id);for(let k=0;k<d.length;k+=2)if(d[k]===i)v+=d[k+1]}
-  else{const ss=sessies(o).filter(s=>s[0]<=i&&s[1]>i-3*QD);for(const s of ss)obuf.fill(0,s[0],s[1]);chargeDirect(ss,obuf,c.capFn);v+=obuf[i]}} // sessies van de laatste dagen bepalen wat de paal nu levert
+  else{const ss=sessies(o).filter(s=>s[0]<=i&&s[1]>i-3*QD);obuf[i]=0;for(const s of ss)obuf.fill(0,s[0],s[1]);chargeDirect(ss,obuf,c.capFn);v+=obuf[i]}} // sessies van de laatste dagen bepalen wat de paal nu levert
  const b=c.bat.get(o.id);return b?v+b[i]:v}
 // eigen piek, afname en teruglevering van één gebouw; pas berekend als ze nodig zijn en onthouden tot het gebouw verandert
 let OST=new Map();const obuf=new Float32Array(35040);
