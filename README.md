@@ -16,6 +16,7 @@ Energie Buurtlab is de ontwerptegenhanger van [SlimLadenStreamlit](https://githu
 - Batterij: peak shaving op een doelvermogen, eigen verbruik van zonnestroom, of sturen op de day-ahead-prijs.
 - Per trafo een verwachte piek en een planningspiek (zie *Verwachte piek en planningspiek*).
 - Grafiek van de netbelasting per dag, week of maand, op een zelf gekozen datum. Klik je een trafo aan, dan toont de grafiek die trafo in plaats van de hele buurt.
+- Tijdlijn die de gekozen periode afspeelt: het 3D-beeld toont dan per kabel hoeveel stroom er loopt en welke kant op (zie *Stroom in beeld*).
 
 ## Data per onderdeel
 
@@ -32,6 +33,7 @@ De [verantwoording](verantwoording/verantwoording-buurtlab.pdf) werkt dit per on
 | Zonnepanelen | CBS, aandeel woningen met panelen 2024; zonprofiel LIEV WP4; 3DBAG; RVO Kansrijke daken 2024 | 3,5 kWp per huis en 1 kWp per appartement; dakoppervlak naar kWp | Ligging en schaduw per dak; panelen die nu op bedrijven liggen |
 | Batterijen | Day-ahead-prijs 2024 | Geen | Batterijen die er nu al staan; veroudering, tarieven |
 | Trafo's | Liander, knelpuntenlijst en laadpuntenlijst januari 2026, kabelkaart december 2026 | Goedkoopste kabelroute per pand, laadpalen als houvast | Open punten in het net; netberekening |
+| Stroom in beeld | Liander, kabelkaart december 2026; de trafo per gebouw; dakvormen uit 3DBAG | Per trafo de kortste route langs de kabels naar elk pand; per kabel de som van de gebouwen erachter | Huisaansluitingen; spanning, verlies en hoe vol een kabel zit |
 | Piek | 64 huishoudens (Zonnedael 2013); pieken per station van Liander | Toeslag voor toeval; planningspiek afgesteld op Liander | Toeslag apart voor bedrijven |
 
 ## BAG-import
@@ -54,8 +56,9 @@ De kaart en het zoeken beslaan het Liander-gebied: 131 gemeenten, plus 54 buurte
 De keuzelijst komt uit `buurtlab-data/gebieden.json`. Een gemeente toevoegen:
 1. Bouw de buurtpakketten in `buurtlab-data` (Actions, *Buurtpakketten bouwen*).
 2. Draai per gemeente, met de bestanden van Liander en de datarepo van die gemeente: `tools/koppel_trafos.py --gemeente GM0268 --pakketten ../buurtlab-data/pakketten --uit ../buurtlab-data/koppeling …` en `tools/registerverbruik.py --gemeente GM0268 --pakketten ../buurtlab-data/pakketten --uit ../buurtlab-data/verbruik …`.
-3. Draai daarna `tools/msr_gebieden.py --gemeente GM0268`, ook voor de buurgemeenten. Een station dat panden in twee gemeenten voedt, staat alleen bij de gemeente met de meeste panden. Amsterdam vraagt ongeveer 6 GB geheugen.
-4. Draai `tools/gebieden.py`.
+3. Draai `tools/kabelroutes.py --gemeente GM0268 --koppeling ../buurtlab-data/koppeling --pakketten ../buurtlab-data/pakketten --uit ../buurtlab-data/kabels --cache …`, met dezelfde cache als bij `koppel_trafos.py`. Doe dat opnieuw als de koppeling verandert.
+4. Draai daarna `tools/msr_gebieden.py --gemeente GM0268`, ook voor de buurgemeenten. Een station dat panden in twee gemeenten voedt, staat alleen bij de gemeente met de meeste panden. Amsterdam vraagt ongeveer 6 GB geheugen.
+5. Draai `tools/gebieden.py`.
 
 Vergelijking van de planningspiek met Liander (alleen stations in de lijst; percentages vanaf 20 kW):
 
@@ -213,6 +216,19 @@ Met `--toets` geeft het script alleen de score.
 - Verwijzen twee MSR's uit SlimLaden naar hetzelfde Liander-station, dan voegt Energie Buurtlab ze samen tot één trafo.
 - Beperking: `buurtlab-data/msr/` is gemaakt uit `LIEV_WP4_NL_data.xlsx`, dat per MSR hooguit 100 adrespunten bevat (de westelijkste). Deze lijst geldt alleen nog voor een buurt zonder bestand in `buurtlab-data/koppeling/`.
 
+## Stroom in beeld
+
+De knop *Stroom afspelen* staat bij de grafiek en in het 3D-beeld. De tijd loopt dan door de gekozen dag, week of maand. Per kabel zie je de richting (paars naar de gebouwen, oranje terug naar de trafo) en het vermogen (dikte: de wortel uit het aantal kW). Bij elke trafo staat het vermogen van dat moment.
+
+- **Kabels:** `tools/kabelroutes.py` zoekt per station de goedkoopste route langs de laagspanningskabels van Liander (open data, CC BY 4.0) naar elk pand en elke laadpaal, met dezelfde kosten als `koppel_trafos.py`. Alle routes van een station samen vormen een boom. Bochten kleiner dan 0,7 m vervallen.
+- **Stroom per kabel:** de som van de gebouwen achter dat punt, met dezelfde kwartierreeksen als de grafiek. De som bij het station is precies de nettolijn van die trafo in de grafiek, dus zonder toeslag voor toeval en zonder netverlies. Tussen twee kwartieren loopt de waarde in een rechte lijn. Een blok van meer panden is gelijk over zijn panden verdeeld.
+- **Van kabel naar gebouw:** een rechte lijn, want huisaansluitingen staan niet op de kabelkaart.
+- **Zonnepanelen:** welk dak in een blok panelen heeft, is niet bekend. De panelen liggen op de grootste geschikte daken, tot het vermogen op is. Het gekleurde vlak op het dak is het oppervlak dat bij het vermogen hoort (0,2 kWp per m²).
+- **Route onbekend:** ligt een pand verder dan 100 m van de kabels van zijn trafo, dan staat het niet in beeld. Het telt wel mee bij de trafo. Dat is 4,6% van de panden in de 143 gemeenten: 0,8% in Amsterdam, en veel meer in het buitengebied, waar kleine stations in het model ontbreken.
+- **Eigen ontwerp:** zonder kabelkaart loopt er een getekende hoofdkabel door de straten van het kavelgrid.
+
+De kabel laat zien wat het model berekent, het is geen meting. Hoe het net geschakeld is, is niet openbaar. De app zegt niet of een kabel vol zit, want het type kabel staat niet in de open data.
+
 ## Echte kaart (3DBAG, BGT, bestemmingsplannen)
 
 Met de optie "Echte kaart" bij het importeren gebruikt Energie Buurtlab een raster van 12 m op de echte ligging van de buurt:
@@ -235,9 +251,11 @@ De app zelf staat in deze repo. Alles per buurt, MSR en gemeente staat in [buurt
 - `index.html`: opmaak
 - `app.js`: model, 3D (Three.js via CDN), editor en import
 - `geo.js`: kaartlagen (3DBAG, BGT, bouwvlakken) en het bouwraster
+- `stroom.js`: de kabels in het 3D-beeld en de stroom die erdoor loopt
 - `profielen/profielen_2024.csv`: kwartierprofielen (gemiddelde = 1), temperatuur en day-ahead-prijs, in lokale tijd met zomertijd. De bronreeksen stonden op verschillende klokken; `profielen/naar_lokaal.py` beschrijft per reeks de omzetting. `woon` komt uit `tools/woonprofiel.py`. De kolommen `woon_liev`, `thuis_*`, `publiek_*` en `werk_*` gebruikt de app niet; de laatste drie zijn niet omgezet: `tools/laadpatroon.py` leest ze en corrigeert kalender en tijd
 - `profielen/ev_msr.json`: per MSR uit SlimLaden `[lon, lat, adrespunten (max 100), EV's, personenauto's]`
 - `buurtlab-data/koppeling/<buurtcode>.json`: `t` = trafo's `[stationsnummer, lon·1e5, lat·1e5, capaciteit kW, NBL kW, jaarpiek kW, naam, aantal transformatoren]`, `p` = per pand het volgnummer in `t`; negatief (−1 = nummer 0) als de trafo uit laadpaaldata volgt, `k` = panden waar een middenspanningskabel eindigt, `n` = nieuwbouw zonder bekende trafo, `l` = openbare laadpalen `[volgnummer in t, lon·1e5, lat·1e5]`. Stations buiten de lijst hebben capaciteit, piek en aantal 0
+- `buurtlab-data/kabels/<buurtcode>.json`: `o` = punt in de buurt `[lon·1e6, lat·1e6]`, `t` = per station `[x, y, tak, tak, …]` in stappen van 2e-6 graad vanaf `o`. Een tak is `[begin, dx, dy, dx, dy, …]`: `begin` is het nummer van het punt waar hij begint (0 = het station), en elk volgend punt krijgt het volgende nummer
 - `buurtlab-data/verbruik/<buurtcode>.json`: `w` = kWh per woning per pand, `u` = per pand en functie `[kWh kleine aansluitingen, kWh grote aansluitingen, m² grote aansluitingen]`
 - `buurtlab-data/msr/{lon*20}_{lat*20}.json`: MSR's per kaarttegel `[id, lon·1e5, lat·1e5, capaciteit kW, NBL kW, piek kW, naam, aantal transformatoren, adrespunten als offsets]`, uit SlimLaden gekoppeld aan het dichtstbijzijnde Liander-station (≤200 m); alleen nog gebruikt zonder koppelbestand
 - `profielen/klantmodel.bin` en `.json`: verwachting en spreiding per functie voor het klantmodel, uint16 per kwartier (`tools/klantmodel.py`)
