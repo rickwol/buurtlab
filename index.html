@@ -160,7 +160,6 @@ table.tt{width:100%;border-collapse:collapse;font-size:15px;margin:8px 0}.tt th{
       <label class="fld"><span>Elektrische auto's</span><select id="imp-evm"><option value="data">Huidig, schatting SlimLaden</option><option value="pct">Scenario: % van de auto's</option></select></label>
       <label class="fld" id="imp-evp-w" hidden><span>Aandeel elektrisch (%)</span><input id="imp-evp" type="number" min="0" max="100" value="50"></label>
     </div>
-    <div class="two"><label class="fld"><span>Woningen met zonnepanelen (%)</span><input id="imp-pv" type="number" min="0" max="100" value="9"></label></div><p class="note" id="imp-pv-n"></p>
     <label class="chk"><input id="imp-wp" type="checkbox" checked> Verwarming volgens het CBS (warmtenet, aardgasvrij, gas). Zonder CBS-cijfer: warmtepomp vanaf bouwjaar 2015. Uit: alles cv-ketel</label>
     <label class="chk" id="imp-geo-w"><input id="imp-geo" type="checkbox" checked> Echte kaart: gebouwvormen (3DBAG), wegen en water (BGT) en bouwvlakken (bestemmingsplannen). Nieuwbouw kan dan alleen op vrije grond.</label>
     <div class="acts" style="margin-top:12px"><button class="btn prim" id="imp-go" disabled>Importeren en ontwerpen</button></div>
@@ -234,7 +233,7 @@ table.tt{width:100%;border-collapse:collapse;font-size:15px;margin:8px 0}.tt th{
       </div>
       <div id="sc-zk-wrap" hidden><div class="met-i"><label class="fld"><span>Welke daken tellen als kansrijk?</span><select id="sc-zk"><option value="0">Geen belemmeringen (RVO-definitie)</option><option value="1">Hooguit één belemmering</option><option value="9">Alle geschikte daken</option></select></label><button type="button" class="ib" data-i="sc-zk-note" aria-expanded="false" aria-label="Uitleg kansrijke daken">i</button></div>
       <p class="note uitleg" id="sc-zk-note"></p></div>
-      <div class="met-i"><label class="fld"><span>Zonnepanelen: <b id="sc-pv-o"></b></span><input id="sc-pv" type="range" min="0" max="100" step="5"></label><button type="button" class="ib" data-i="sc-pv-note" aria-expanded="false" aria-label="Uitleg zonnepanelen">i</button></div>
+      <div class="met-i"><label class="fld"><span>Zonnepanelen: <b id="sc-pv-o"></b></span><input id="sc-pv" type="range" min="0" max="100" step="1"></label><button type="button" class="ib" data-i="sc-pv-note" aria-expanded="false" aria-label="Uitleg zonnepanelen">i</button></div>
       <p class="note uitleg" id="sc-pv-note"></p></div>
       <div class="met-i"><label class="fld"><span>Buurtbatterij: <b id="bb-o">geen</b></span><input id="bb-kwh" type="range" min="0" max="5000" step="50" value="0"></label><button type="button" class="ib" data-i="bb-note" aria-expanded="false" aria-label="Uitleg buurtbatterij">i</button></div>
       <p class="note uitleg" id="bb-note">Schuif omhoog en de batterij staat er meteen, naast de zwaarst belaste trafo. Terug naar 0 haalt hem weer weg. Hij stuurt op de belasting van de hele buurt, ook al hangt hij aan één trafo. Bij peak shaving zoekt Energie Buurtlab zelf het laagste vermogen waaronder de batterij de buurtpiek het hele jaar kan houden; vul een doel in om dat zelf te bepalen. De app kent daarbij het hele jaar vooraf, dus in de praktijk haal je iets minder. Meer batterijen plaats je met de bouwbalk in de kaart.</p>
