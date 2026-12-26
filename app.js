@@ -382,7 +382,7 @@ function belastingSvg(box,st,nd,D,o){const s=box.querySelector('svg'),W=box.clie
  if(D.ref&&o.showRef)g+=line(k=>D.ref[st+k],'var(--mute)',1.3,'4 3');
  if(o.km){const op=k=>o.km.hi[st+k];g+=`<g opacity=".32">${area(k=>o.km.lo[st+k],op,'var(--accent)')}</g>`+line(op,'var(--accent)',1.2)}
  g+=line(k=>D.net[st+k],'var(--ink)',1.6);
- if(o.km&&o.km.pk>0){const py=y(o.km.pk);g+=`<line x1="${m.l}" x2="${W-m.r}" y1="${py}" y2="${py}" stroke="var(--accent)" stroke-width="1.5" stroke-dasharray="2 3"/><text x="${m.l+6}" y="${py-6}" font-size="12" fill="var(--ink)" stroke="var(--bg)" stroke-width="3" paint-order="stroke">jaarpiek klantmodel ${nf.format(o.km.pk)} kW</text>`}
+ if(o.km&&o.km.pk>0){const py=y(o.km.pk),ny=o.pk>0?Math.max(y(o.pk)-8,14):-99,ty=Math.abs(ny-py+6)<16&&x(o.pki-st)<m.l+260?Math.min(ny,py-6)-16:py-6;g+=`<line x1="${m.l}" x2="${W-m.r}" y1="${py}" y2="${py}" stroke="var(--accent)" stroke-width="1.5" stroke-dasharray="2 3"/><text x="${m.l+6}" y="${Math.max(ty,12)}" font-size="12" fill="var(--ink)" stroke="var(--bg)" stroke-width="3" paint-order="stroke">jaarpiek klantmodel ${nf.format(o.km.pk)} kW</text>`}
  if(cap)g+=hline(y,cap,W,m,'var(--bad)',`capaciteit ${nf.format(cap)} ${o.capUnit||'kVA'}`);
  if(cap&&lo<-cap*.7)g+=hline(y,-cap,W,m,'var(--bad)','capaciteit teruglevering',14);
  if(nbl&&Math.abs(nbl-cap)>cap*.03)g+=hline(y,nbl,W,m,'var(--nbl)',`NBL-limiet ${nf.format(nbl)} kW`,14);
@@ -398,7 +398,7 @@ const bron=()=>{const r=selT&&R.TR.find(x=>x.t.id===selT);return r?{t:r.t,D:r.D,
 const ankerDag=()=>zicht.d??Math.floor(bron().pki/QD);
 function periode(){const d=ankerDag();if(zicht.n==='dag')return[d,1];if(zicht.n==='week')return[clamp(d-dow(d),0,DAYS-7),7];const[m]=dagVan(d),a=maandStart(m);return[a,Math.min(MD[m],DAYS-a)]}
 function drawWeek(){if(!R)return;const b=bron(),t=b.t,mt=state.buurt&&state.buurt.msr&&trafos()[0],[d,nd]=periode(),st=d*QD;let pk=0,pki=st;for(let q=st;q<st+nd*QD;q++)if(b.D.net[q]>pk){pk=b.D.net[q];pki=q}
- $('#g-km').hidden=!kmAan;const km=kmAan?klantNu():null;
+ $('#g-km').hidden=!kmAan;$('#g-net').textContent=kmAan?'Netto, 2024-profiel':'Netto';const km=kmAan?klantNu():null;
  $('#t-week').textContent='Netbelasting '+(t?t.name:state.buurt&&state.buurt.msr?state.buurt.naam:'hele buurt');$('#g-buurt').hidden=!t;$('#g-ref').hidden=!!t;
  $('#g-lab').textContent=(nd===1?dayStr(d):nd===7?dayStr(d)+' t/m '+dayStr(d+6):MNL[dagVan(d)[0]])+' 2024'+(pk>0?`. Hoogste in deze periode: ${nf.format(pk)} kW op ${when(pki)}`:'')+(b.pk>0&&b.pki!==pki?`. Jaarpiek: ${nf.format(b.pk)} kW op ${when(b.pki)}`:pk>0?' (jaarpiek)':'')+'.'+(km&&km.pk>0?` Klantmodel: jaarpiek ${nf.format(km.pk)} kW, het vaakst rond ${when(km.pki)}.`:'');
  $('#g-datum').value=isoVan(ankerDag());for(const e of document.querySelectorAll('[data-zoom]'))e.setAttribute('aria-pressed',e.dataset.zoom===zicht.n);$('#g-prev').disabled=d<=0;$('#g-next').disabled=d+nd>=DAYS;
