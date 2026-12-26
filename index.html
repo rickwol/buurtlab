@@ -19,7 +19,7 @@
 --hva:light-dark(#25167a,#b9aefc);--opm:light-dark(#ffffff,#17102f);--hva2:light-dark(#351fb7,#9d8ff8);--bg:light-dark(#f5f4fa,#0e0b1a);--panel:light-dark(#ffffff,#17132a);--ink:light-dark(#1e1b2e,#ebe9f5);
 --mute:light-dark(#5b5870,#a7a2bd);--line:light-dark(#dcd8ea,#2d2747);--soft:light-dark(#f3f1fa,#1f1a36);
 --accent:#f35279;--blue:light-dark(#1f5eff,#6b96ff);--heat:light-dark(#de5129,#ff7d55);--base:light-dark(#7b8698,#8e9aac);
---bad:light-dark(#c62828,#ff6b6b);--pv:light-dark(#e0a400,#f5c542);--bat:light-dark(#7446c9,#a98bff);--nbl:light-dark(#d9730d,#ffa24d);
+--bad:light-dark(#c62828,#ff6b6b);--pv:light-dark(#e0a400,#f5c542);--bat:light-dark(#7446c9,#a98bff);--nbl:light-dark(#d9730d,#ffa24d);--st-heen:light-dark(#3b22d6,#9d92ff);--st-terug:light-dark(#e07a00,#ffc21a);
 --w-gas:var(--base);--w-hybride:light-dark(#a87600,#c98f00);--w-wp_lucht:light-dark(#1f5eff,#5b86f5);--w-wp_bodem:light-dark(#0b8f86,#1aa79c);--w-warmtenet:light-dark(#de5129,#ec6a43);--w-elektrisch:light-dark(#7446c9,#9a7bf0)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
@@ -39,14 +39,26 @@ a.btn{display:inline-flex;align-items:center;color:inherit;text-decoration:none}
 .chk{display:flex;gap:10px;align-items:flex-start;font-size:15px;margin:6px 0}.chk input{width:20px;height:20px;margin-top:2px;flex:none}
 #imp-st{min-height:1.5em;font-size:14px}
 .app{display:grid;grid-template-columns:minmax(0,1fr) 380px;border-block:1px solid var(--line)}
-.stage{position:relative;height:clamp(480px,76vh,860px);background:light-dark(#dbe6ee,#0f1621)}
+.stage{position:relative;container:stage/inline-size;height:clamp(480px,76vh,860px);background:light-dark(#dbe6ee,#0f1621)}
 #view{position:absolute;inset:0}#view canvas{display:block;touch-action:none}
 .bar{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);display:flex;gap:4px;padding:6px;background:var(--panel);border:1px solid var(--line);border-radius:16px;box-shadow:0 10px 30px rgba(0,0,0,.18);max-width:calc(100% - 24px);overflow-x:auto}
 .tool{flex:none;display:grid;justify-items:center;gap:2px;min-width:72px;min-height:56px;padding:6px 8px;border:0;border-radius:11px;background:none;cursor:pointer;font-size:13px;color:var(--mute)}
 .tool svg{width:26px;height:26px}.tool:hover{background:var(--soft);color:var(--ink)}
 .tool[aria-pressed=true]{background:var(--hva);color:var(--opm)}
 .hint{position:absolute;left:14px;top:14px;max-width:min(380px,calc(100% - 28px));padding:8px 12px;background:var(--panel);border:1px solid var(--line);border-radius:10px;font-size:14px}
-.vbtn{position:absolute;right:14px;top:14px;display:flex;gap:6px}
+.vbtn{position:absolute;right:14px;top:14px;display:flex;gap:6px}.vbtn .sm{display:none}
+.tlb,.tl-lab,.tl-leg{display:none}.stroomt .tl-leg{display:flex;flex-wrap:wrap;gap:4px 16px;align-items:center;font-size:13px}.stroomt .tl-lab{display:block;position:absolute;inset:0;overflow:hidden;pointer-events:none}.stroomt .bar,.stroomt #hint,.stroomt #tmap,.stroomt #heatmap,.stroomt #bmap{display:none}
+.tl-leg i{display:inline-block;width:22px;height:4px;border-radius:9px;margin-right:6px;vertical-align:middle}.heen{--c:var(--st-heen)}.terug{--c:var(--st-terug)}.tl-leg i.heen,.tl-leg i.terug{background:var(--c)}.tl-dik i{background:var(--mute);width:16px;margin-left:10px}.tl-dik i:first-child{margin-left:0}#tl-let{flex-basis:100%;font-size:12.5px;line-height:1.4;color:var(--mute)}#tl-let:empty{display:none}.tl-leg .uitleg{flex-basis:100%;max-height:min(46vh,340px);overflow:auto;margin:4px 0 0}.tl-leg .uitleg p{margin:0 0 8px}.tl-leg .uitleg p:last-child{margin:0}
+.tl-lab span{position:absolute;left:0;top:0;height:22px;line-height:20px;text-align:center;font-size:12.5px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap;background:var(--panel);border:1px solid var(--line);border-radius:7px;overflow:hidden;box-shadow:0 1px 4px rgba(0,0,0,.18)}.tl-lab span i{position:absolute;left:0;bottom:0;height:3px;width:calc(100%*var(--l));background:var(--c)}.tl-lab .vol{color:var(--bad)}.tl-lab .vol i{background:var(--bad)}
+.tl-tip{position:absolute;margin:0;padding:6px 10px;font-size:13px;line-height:1.4;background:var(--panel);border:1px solid var(--line);border-radius:9px;box-shadow:0 4px 14px rgba(0,0,0,.2);pointer-events:none;white-space:nowrap}.tl-tip b{border-bottom:2px solid var(--c)}
+.stroomt .tlb{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);width:min(860px,calc(100% - 24px));display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;gap:8px 12px;align-items:center;padding:10px 12px;background:var(--panel);border:1px solid var(--line);border-radius:16px;box-shadow:0 10px 30px rgba(0,0,0,.18)}
+#tl-speel{width:48px;padding:0}.tl-nu{display:grid;grid-template-columns:auto minmax(0,1fr);gap:0 14px;align-items:baseline;font-variant-numeric:tabular-nums}.tl-nu small{grid-column:1/-1;color:var(--mute);font-size:13px}#tl-kw b{border-bottom:3px solid var(--c)}
+.tl-kn{display:flex;gap:6px}.tl-kn .btn,.tl-kn select{min-height:40px;padding:0 10px;font-size:14px}.tl-kn select{border:1px solid var(--line);border-radius:10px;background:var(--panel)}#tl-x{min-height:40px;width:40px;padding:0}
+.tl-rij{grid-column:1/-1;display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:8px;align-items:center}.tl-rij .btn{padding:0;width:36px;min-height:48px;font-size:20px}
+.tl-g{position:relative;height:56px;background:var(--soft);border-radius:8px;cursor:ew-resize;touch-action:none}.tl-g svg{position:absolute;inset:4px 0;width:100%;height:calc(100% - 8px)}.tl-g>i{position:absolute;top:0;bottom:0;width:3px;margin-left:-1.5px;background:var(--ink);border-radius:2px;pointer-events:none}.tl-g>i::after{content:"";position:absolute;left:-5px;top:-5px;width:13px;height:13px;border-radius:50%;background:var(--accent);border:2px solid var(--panel)}
+.tl-g input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;pointer-events:none}.tl-g:has(input:focus-visible){outline:3px solid var(--blue);outline-offset:2px}
+.stroomt #f-week{cursor:ew-resize;touch-action:pan-y}.cur{position:absolute;top:16px;bottom:28px;width:2px;margin-left:-1px;background:var(--accent);pointer-events:none}.cur b{position:absolute;left:6px;top:0;font-size:13px;white-space:nowrap;padding:1px 6px;background:var(--panel);border:1px solid var(--line);border-radius:6px}.cur.links b{left:auto;right:6px}
+#g-tl[aria-pressed=true],#tl-knop[aria-pressed=true]{background:var(--hva);color:var(--opm);border-color:var(--hva)}
 .load{position:absolute;inset:0;display:grid;place-items:center;background:var(--bg);z-index:3;font-size:15px;color:var(--mute);text-align:center;padding:20px}
 .side{background:var(--panel);border-left:1px solid var(--line);padding:20px;max-height:clamp(480px,76vh,860px);overflow:auto}
 .lab{margin:0;font-size:13px;color:var(--mute)}
@@ -116,7 +128,10 @@ table.tt{width:100%;border-collapse:collapse;font-size:15px;margin:8px 0}.tt th{
 .tt td{padding:8px 10px;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums;white-space:nowrap}.tt td:not(:first-child),.tt th:not(:first-child){text-align:right}.tt tbody tr{cursor:pointer}.tt tbody tr:hover,.tt tbody tr.gekozen{background:var(--soft)}.tt tr.gekozen td:first-child{font-weight:600}
 .sw{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:8px;vertical-align:-1px}.lb{display:inline-block;width:80px;height:10px;background:var(--soft);border-radius:5px;overflow:hidden;margin-right:8px;vertical-align:0}.lb i{display:block;height:100%}
 @media(max-width:900px){.app{grid-template-columns:minmax(0,1fr)}.side{border-left:0;max-height:none}.stage{height:62vh}.charts,.who,.imp-in{grid-template-columns:minmax(0,1fr)}}
-@media(max-width:600px){.stage .hint{top:62px}.vbtn{left:10px;right:10px;justify-content:flex-end}.vbtn .btn{padding:0 9px;font-size:13px;white-space:nowrap}.mapwrap .hint{max-width:calc(100% - 72px)}.tool{min-width:60px;font-size:12px}.cb{grid-template-columns:minmax(0,8em) minmax(0,1fr) 4.8em}.hint{font-size:13px}}
+@media(max-width:600px){.stage .hint{top:62px}.vbtn{left:10px;right:10px;justify-content:flex-end}.vbtn .btn{padding:0 11px;font-size:14px;white-space:nowrap}.mapwrap .hint{max-width:calc(100% - 72px)}.tool{min-width:60px;font-size:12px}.cb{grid-template-columns:minmax(0,8em) minmax(0,1fr) 4.8em}.hint{font-size:13px}}
+@media(max-width:1480px){.stage #hint{top:68px}}@media(max-width:680px),(min-width:901px) and (max-width:1120px){.vbtn .br{display:none}.vbtn .sm{display:inline}}
+@media(max-width:760px){.stroomt .stage{height:80vh}}
+@container stage (max-width:740px){.stroomt .tlb{grid-template-columns:auto minmax(0,1fr) auto;padding:8px 10px;bottom:10px}.tl-nu{grid-template-columns:minmax(0,1fr)}.tl-nu small{display:none}.tl-kn{grid-row:3;grid-column:1/-1;display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}.tl-kn .btn,.tl-kn select{padding:0 6px;width:100%}}
 @media(prefers-reduced-motion:reduce){.meter i{transition:none}}
 .bron{border-collapse:collapse;margin:8px 0;font-size:13px;width:100%;max-width:760px}.bron th,.bron td{text-align:left;padding:4px 10px 4px 0;border-bottom:1px solid var(--line,#d9dde3);vertical-align:top}
 </style>
@@ -161,8 +176,21 @@ table.tt{width:100%;border-collapse:collapse;font-size:15px;margin:8px 0}.tt th{
   <section class="stage" aria-label="3D-buurt">
     <div id="view"></div>
     <div class="hint" id="hint"></div>
-    <div class="vbtn"><button class="btn" id="tmap" aria-pressed="false" hidden>Kleur per trafo</button><button class="btn" id="heatmap" aria-pressed="false">Kleur op piekbijdrage</button><button class="btn" id="bmap" aria-pressed="false" hidden>Bouwruimte</button></div>
+    <div class="vbtn"><button class="btn" id="tl-knop" aria-pressed="false">Stroom<span class="br"> afspelen</span></button><button class="btn" id="tmap" aria-pressed="false" aria-label="Kleur per trafo" hidden><span class="br">Kleur per trafo</span><span class="sm">Trafo's</span></button><button class="btn" id="heatmap" aria-pressed="false" aria-label="Kleur op piekbijdrage"><span class="br">Kleur op piekbijdrage</span><span class="sm">Piek</span></button><button class="btn" id="bmap" aria-pressed="false" hidden>Bouwruimte</button></div>
     <div class="bar" id="bar" role="toolbar" aria-label="Bouwbalk"></div>
+    <div class="tl-lab" id="tl-lab" aria-hidden="true"></div><p class="tl-tip" id="tl-tip" hidden></p>
+    <div class="hint tl-leg"><span><i class="heen"></i>naar de gebouwen</span><span><i class="terug"></i>zonnestroom terug</span><span class="tl-dik"><i data-kw="2"></i>2<i data-kw="25"></i>25<i data-kw="250"></i>250 kW</span><button type="button" class="ib" data-i="tl-uit2" aria-expanded="false" aria-label="Uitleg over de stroom in beeld">i</button><small id="tl-let"></small>
+      <div class="note uitleg" id="tl-uit2"><p>De tijd loopt door de gekozen dag, week of maand. Sleep in de tijdlijn of in de grafiek om zelf een moment te kiezen. Wijs een kabel aan om het vermogen te zien.</p>
+      <p>Paars loopt van de trafo naar de gebouwen. Oranje is zonnestroom die teruggaat. Een dikkere lijn is meer vermogen. Het getal bij een trafo is het vermogen op dat moment, het balkje eronder het deel van de capaciteit.</p>
+      <p>De kabels komen van de kabelkaart van Liander. De route is geschat: de kortste weg langs de kabels, want hoe het net geschakeld is, is niet openbaar. Van de kabel naar het gebouw is het een rechte lijn.</p>
+      <p>Door elke kabel loopt de som van de gebouwen erachter, met dezelfde kwartierwaarden als in de grafiek. Elke woning volgt het gemiddelde profiel; in een echt huis schommelt het verbruik veel meer. Welk dak in een rij panelen heeft is niet bekend. In beeld liggen ze op de grootste geschikte daken.</p></div></div>
+    <div class="tlb" id="tlb" role="group" aria-label="Tijdlijn">
+      <button class="btn prim" id="tl-speel" aria-label="Afspelen">▶</button>
+      <div class="tl-nu"><b id="tl-tijd"></b><span id="tl-kw"></span><small id="tl-op"></small></div>
+      <div class="tl-kn"><button class="btn" id="tl-piek">Piek</button><button class="btn" id="tl-zon">Meeste zon</button><select id="tl-zoom" aria-label="Periode"><option value="dag">Dag</option><option value="week">Week</option><option value="maand">Maand</option></select><select id="tl-tempo" aria-label="Tempo"><option value=".5">½×</option><option value="1" selected>1×</option><option value="2">2×</option><option value="4">4×</option></select></div>
+      <button class="btn" id="tl-x" aria-label="Stroom stoppen">✕</button>
+      <div class="tl-rij"><button class="btn" id="tl-prev" aria-label="Vorige periode">‹</button><div class="tl-g" id="tl-g"><svg viewBox="0 0 1000 100" preserveAspectRatio="none" aria-hidden="true"></svg><i id="tl-lijn"></i><input type="range" id="tl-k" min="0" max="671" step="1" value="0" aria-label="Moment"></div><button class="btn" id="tl-next" aria-label="Volgende periode">›</button></div>
+    </div>
     <div class="load" id="loading">Kwartierprofielen 2024 laden…</div>
   </section>
   <aside class="side">
@@ -227,10 +255,11 @@ table.tt{width:100%;border-collapse:collapse;font-size:15px;margin:8px 0}.tt th{
     <div class="gbar">
       <div class="seg" role="group" aria-label="Periode"><button data-zoom="dag" aria-pressed="false">Dag</button><button data-zoom="week" aria-pressed="true">Week</button><button data-zoom="maand" aria-pressed="false">Maand</button></div>
       <div class="gnav"><button class="btn" id="g-prev" aria-label="Vorige periode">◀</button><input id="g-datum" type="date" min="2024-01-01" max="2024-12-30" aria-label="Datum"><button class="btn" id="g-next" aria-label="Volgende periode">▶</button></div>
-      <button class="btn" id="g-piek">Naar de piek</button><button class="btn" id="g-klant" aria-pressed="false">Klantmodel</button><button type="button" class="ib" data-i="klant-uit" aria-expanded="false" aria-label="Uitleg: het verschil tussen het 2024-profiel en het klantmodel">i</button><button class="btn" id="g-buurt" hidden>Toon hele buurt</button>
+      <button class="btn" id="g-piek">Naar de piek</button><button class="btn" id="g-tl" aria-pressed="false">Stroom afspelen</button><button type="button" class="ib" data-i="tl-uit" aria-expanded="false" aria-label="Uitleg over de stroom in beeld">i</button><button class="btn" id="g-klant" aria-pressed="false">Klantmodel</button><button type="button" class="ib" data-i="klant-uit" aria-expanded="false" aria-label="Uitleg: het verschil tussen het 2024-profiel en het klantmodel">i</button><button class="btn" id="g-buurt" hidden>Toon hele buurt</button>
     </div>
     <p class="note" id="g-lab" style="margin:8px 0 0"></p>
     <div class="leg"><span><i style="background:var(--base)"></i>Basisverbruik</span><span><i style="background:var(--heat)"></i>Warmte</span><span><i style="background:var(--blue)"></i>Laden</span><span><i style="background:var(--bat)"></i>Batterij</span><span><i style="background:var(--pv)"></i>Zon</span><span><i class="ln" style="background:var(--ink)"></i><span id="g-net">Netto</span></span><span id="g-ref"><i class="ln" style="background:var(--mute)"></i>Zonder sturing</span><span id="g-km" hidden><i style="background:var(--accent);opacity:.5"></i>Klantmodel, 90% van de gevallen</span><button type="button" class="ib" data-i="week-uit" aria-expanded="false" aria-label="Uitleg over de grafiek">i</button></div>
+    <div class="note uitleg" id="tl-uit"></div>
     <div class="note uitleg" id="klant-uit"><p>Met de knop Klantmodel toont de grafiek twee berekeningen naast elkaar. Beide gebruiken hetzelfde jaarverbruik per gebouw; bij woningen met zonnepanelen telt de zonnestroom die ze zelf gebruiken mee. Laden, warmte, zon en batterij zijn ook gelijk. Ze verschillen in hoe ze het gewone stroomverbruik over het jaar verdelen.</p>
     <table class="vgl"><thead><tr><td></td><th scope="col"><i style="background:var(--ink)"></i>2024-profiel</th><th scope="col"><i style="background:var(--accent);height:10px;opacity:.5"></i>Klantmodel</th></tr></thead><tbody>
     <tr><th scope="row">Idee</th><td>Alle gebouwen met dezelfde functie volgen hetzelfde gemiddelde profiel.</td><td>Telt losse klanten op, elk met een eigen patroon. Gebaseerd op ANDES van Alliander en Gaia van Phase to Phase.</td></tr>
@@ -243,7 +272,7 @@ table.tt{width:100%;border-collapse:collapse;font-size:15px;margin:8px 0}.tt th{
     <tr><th scope="row">Gebruik</th><td>Voor de belasting per trafo. De toeslag van de planningspiek is afgesteld op de pieken van Liander.</td><td>Als controle. Het is niet afgesteld op Liander, en het is niet ANDES zelf: de klantgegevens van Liander zijn niet openbaar.</td></tr>
     </tbody></table><p>Meer hierover staat in de verantwoording, paragraaf 11.2 en 12.3.</p></div>
     <p class="note uitleg" id="week-uit">Kwartierwaarden zonder toeslag voor toeval en zonder netverlies. Klik op een dag om erop in te zoomen.</p>
-    <div class="fig" id="f-week"><svg role="img" aria-label="Netbelasting in de gekozen periode"></svg></div>
+    <div class="fig" id="f-week"><svg role="img" aria-label="Netbelasting in de gekozen periode"></svg><div class="cur" hidden><b></b></div></div>
   </div>
   <div>
     <h2 id="t-ldc">Jaarduurkromme</h2>
@@ -277,6 +306,7 @@ table.tt{width:100%;border-collapse:collapse;font-size:15px;margin:8px 0}.tt th{
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
 <script src="geo.js"></script>
+<script src="stroom.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

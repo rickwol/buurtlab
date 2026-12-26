@@ -153,9 +153,10 @@ function refreshOcc(state){if(!ST||!G)return;occ=new Uint8Array(ST.N*ST.N);for(c
 function present(state){const gone=new Set(state.geo.sloop||[]),out=[];for(const pid in P)if(!gone.has(pid))out.push(pid);return out}
 
 /* ---------- 3D ---------- */
-function geomFor(pids,colorize){let n=0;for(const p of pids)if(P[p])n+=P[p].tri.length/4;if(!n)return null;
+// kl(pid): eigen kleur per pand als [r,g,b]
+function geomFor(pids,kl){let n=0;for(const p of pids)if(P[p])n+=P[p].tri.length/4;if(!n)return null;
  const pos=new Float32Array(n*3),col=new Float32Array(n*3);let k=0;
- for(const p of pids){const t=P[p]&&P[p].tri;if(!t)continue;for(let a=0;a<t.length;a+=4){pos[k*3]=sx(t[a]);pos[k*3+1]=t[a+2]+.3;pos[k*3+2]=sz(t[a+1]);col[k*3]=col[k*3+1]=col[k*3+2]=t[a+3];k++}}
+ for(const p of pids){const t=P[p]&&P[p].tri;if(!t)continue;const c=kl?kl(p):[1,1,1];for(let a=0;a<t.length;a+=4){pos[k*3]=sx(t[a]);pos[k*3+1]=t[a+2]+.3;pos[k*3+2]=sz(t[a+1]);for(let i=0;i<3;i++)col[k*3+i]=t[a+3]*c[i];k++}}
  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(pos,3));g.setAttribute('color',new THREE.BufferAttribute(col,3));g.computeVertexNormals();return g}
 function groundMesh(bgt,dark){const grp=new THREE.Group();if(!bgt)return grp;const order=['groen','erf','water','pad','weg'];
  order.forEach((k,li)=>{const sh=[];for(const p of bgt[k]){const s=new THREE.Shape(p[0].map(([x,y])=>new THREE.Vector2(sx(x),-sz(y))));for(const h of p.slice(1))s.holes.push(new THREE.Path(h.map(([x,y])=>new THREE.Vector2(sx(x),-sz(y)))));sh.push(s)}
@@ -164,6 +165,12 @@ function groundMesh(bgt,dark){const grp=new THREE.Group();if(!bgt)return grp;con
  return grp}
 let BGTD=null;
 function drawGround(scene,parent,dark){weg(ground);ground=groundMesh(BGTD,dark);parent.add(ground);drawOverlay(parent)}
+// andere grondkleuren zolang de tijdlijn aan staat; zonder argument weer de gewone
+function grondkleur(K,dark){if(ground)for(const m of ground.children){const k=m.userData.bgt;m.material.color.set(K?K[k]||K.weg:COL[k]);if(!K&&dark)m.material.color.multiplyScalar(.55)}}
+// grootste deel van een pand in het 3D-beeld: omtrek r, hoogte h, oppervlak a (m²) en zwaartepunt c
+function pand(pid){const p=P[pid];if(!p)return null;const L=p.parts||p.foot.map(f=>[8,f]);let b=null,ba=-1;for(const[h,r]of L){const a=Math.abs(sArea(r[0]));if(a>ba){ba=a;b=[h,r[0]]}}if(!b)return null;
+ const r=b[1].map(([x,y])=>[sx(x),sz(y)]),[ox,oz]=r[0];let s=0,x=0,z=0;for(let i=0,j=r.length-1;i<r.length;j=i++){const ax=r[j][0]-ox,az=r[j][1]-oz,bx=r[i][0]-ox,bz=r[i][1]-oz,k=ax*bz-bx*az;s+=k;x+=(ax+bx)*k;z+=(az+bz)*k}
+ return{r,h:b[0]+.3,a:ba,c:Math.abs(s)>1e-6?[ox+x/s/3,oz+z/s/3]:r[0]}}
 let ovParent=null,ovOn=false;
 function drawOverlay(parent){ovParent=parent||ovParent;weg(overlay);overlay=null;if(!ovOn||!stat||!ovParent)return;
  const cols={1:new THREE.Color('#f35279'),2:new THREE.Color('#2a9d4b'),3:new THREE.Color('#e0602a')},list=[];for(let j=0;j<ST.N;j++)for(let i=0;i<ST.N;i++){const v=cell(i,j);if(v)list.push([i,j,v])}
@@ -216,7 +223,7 @@ async function load(state,st){ST={N:state.n};G=state.geo;status=st||status;ready
  return{n:Object.keys(P).length,bgt:bgtOK,plan:planOK,msg:err}}
 function setN(n){if(ST)ST.N=n;if(G&&stat&&stat.length!==n*n)buildStatic(BGTD)}
 function link(o,g,mat){if(!G||!ST)return false;const geo=geomFor(o.pids||[]);if(!geo)return false;const m=new THREE.Mesh(geo,mat);m.castShadow=m.receiveShadow=true;g.add(m);return true}
-return{wis,load,loadPack,voegSamen,dump,setN,link,cell,refreshOcc,orphans,drawGround,drawOverlay,setOverlay:(v,state)=>{ovOn=v;if(state)refreshOcc(state);drawOverlay()},overlayOn:()=>ovOn,
+return{klaar:()=>!!(G&&ST),geomFor,grondkleur,pand,panden:state=>present(state),wees:v=>{if(orphanG)orphanG.visible=v},wereld:(lon,lat)=>{const[x,y]=XY(lon,lat);return[sx(x),sz(y)]},wis,load,loadPack,voegSamen,dump,setN,link,cell,refreshOcc,orphans,drawGround,drawOverlay,setOverlay:(v,state)=>{ovOn=v;if(state)refreshOcc(state);drawOverlay()},overlayOn:()=>ovOn,
  isReady:()=>ready,has:pid=>!!P[pid],pvm2:pid=>P[pid]&&P[pid].pvm2!=null?P[pid].pvm2:null,info:()=>({bgt:bgtOK,plan:planOK,bag3d:bag3dOK,msg:err,n:Object.keys(P).length}),
  bestemming:(i,j)=>{const[x,y]=cellXY(i,j);return bestemming(...LL(x,y))},cellLL:(i,j)=>LL(...cellXY(i,j)),rd2wgs,wgs2rd}
 })();
