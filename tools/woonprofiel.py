@@ -9,7 +9,7 @@ Het profiel is het gewogen gemiddelde van E1A, E1B en E1C (aansluitingen tot 3x2
 Woningen met zonnepanelen krijgen hetzelfde profiel, over hun verbruik van het net plus de zonnestroom die ze zelf gebruiken (ZELF in app.js).
 Dat past bij de profielen voor woningen met teruglevering: per kWh van het net liggen die 's avonds en 's nachts in de winter 1,4 keer zo hoog.
 
-De oude kolom (LIEV WP4) blijft bewaard als 'woon_liev'. Draai daarna python3 profielen/maak_bin.py.
+Het woonprofiel uit LIEV WP4 staat ernaast als 'woon_liev', voor de vergelijking met metingen. Draai daarna python3 profielen/maak_bin.py.
 Gebruik: python3 tools/woonprofiel.py "Standaardprofielen elektriciteit 2024 versie 1.10.csv"   (van energiedatawijzer.nl)"""
 import csv, datetime as dt, os, sys
 import numpy as np
@@ -41,7 +41,7 @@ if __name__ == '__main__':
     assert len(d) == len(p) == 35040
     i = h.index('woon')
     if 'woon_liev' not in h:
-        h.append('woon_liev'); d = [x + [x[i]] for x in d]; kop.append('# woon: NEDU/MFFBAS standaardprofielen 2024 v1.10, E1A-E1C zonder teruglevering (tools/woonprofiel.py); woon_liev: het vorige woonprofiel uit LIEV WP4, niet meer in gebruik\n')
+        h.append('woon_liev'); d = [x + [x[i]] for x in d]; kop.append('# woon: NEDU/MFFBAS standaardprofielen 2024 v1.10, E1A-E1C zonder teruglevering (tools/woonprofiel.py); woon_liev: het woonprofiel uit LIEV WP4, niet in gebruik, alleen voor de vergelijking met metingen\n')
     for x, v in zip(d, p): x[i] = '%.4g' % v
     with open(DOEL, 'w') as f:
         f.writelines(kop); f.write(','.join(h) + '\n'); f.writelines(','.join(x) + '\n' for x in d)

@@ -1,6 +1,6 @@
 # Kwartierprofielen 2024 (1 jan 00:00 t/m 30 dec 23:45, lokale tijd). Profielen genormaliseerd op gemiddelde=1; temp in graden C (KNMI De Bilt); prijs in EUR/MWh (day-ahead)
 # Tijd: lokale tijd met zomertijd, omgezet met naar_lokaal.py
-# woon: NEDU/MFFBAS standaardprofielen 2024 v1.10, E1A-E1C zonder teruglevering (tools/woonprofiel.py); woon_liev: het vorige woonprofiel uit LIEV WP4, niet meer in gebruik
+# woon: NEDU/MFFBAS standaardprofielen 2024 v1.10, E1A-E1C zonder teruglevering (tools/woonprofiel.py); woon_liev: het woonprofiel uit LIEV WP4, niet in gebruik, alleen voor de vergelijking met metingen
 woon,winkel,kantoor,onderwijs,logies,industrie,sport,zon,ev_normaal,ev_netbewust,ev_pooling,ev_v2g,thuis_regulier,thuis_slim,publiek_regulier,publiek_slim,werk_regulier,werk_slim,temp,prijs,woon_liev
 1.175,0.9788,0.7421,0.555,0.5385,0.5948,0.6982,0,1.64,1.714,1.78,3.475,0.9313,0.9812,0,0,0,0,8.2,0.10,1.263
 1.153,0.9623,0.7293,0.5543,0.5142,0.5882,0.6904,0,1.399,1.684,1.626,3.688,0.7281,0.6168,0,0,0,0,8.2,0.10,1.242

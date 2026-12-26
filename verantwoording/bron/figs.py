@@ -25,7 +25,7 @@ for a,(m,tt) in zip(ax,[(win&wk,'Werkdag, winter (dec–feb)'),(zom&wk,'Werkdag,
   for c,col,l in [('woon',PUR,'Wonen'),('kantoor',PINK,'Kantoor/zorg'),('winkel',ORA,'Winkel'),('onderwijs',TEAL,'Onderwijs'),('industrie',GREY,'Industrie')]:
     a.plot(t,shape(c,m),color=col,lw=1.6,label=l)
   a.set_title(tt,loc='left');a.set_xticks([0,6,12,18,24]);a.set_xlabel('uur van de dag')
-ax[0].set_ylabel('vermogen / jaargemiddelde (–)');ax[1].legend(fontsize=8,loc='upper right',ncol=1)
+ax[0].set_ylabel('vermogen / jaargemiddelde (–)');fig.legend(*ax[0].get_legend_handles_labels(),fontsize=8,loc='upper center',bbox_to_anchor=(.5,-.06),ncol=5)
 fig.savefig('fig/f1_functies.png');plt.close()
 # F2 temperatuur + COP
 T=d.temp.values
