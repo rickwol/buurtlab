@@ -253,7 +253,7 @@ function syncControls(){$('#trafo').value=state.trafo;$('#strat').value=state.st
    voor basis en warmte. Verwacht: aangevuld tot de gemeten piek van groepen huishoudens, 0,00022·V + 0,055·√V (64 woningen, Zonnedael,
    Liander 2013), plus 2% verlies in kabels en trafo. De reeks zelf piekt bij woningen op 0,00025·V, vandaar de aftrek van 0,0000318·V.
    Planning: een toeslag die zo gekozen is dat de uitkomst past bij de pieken die Liander zelf per station berekent, en nooit lager dan verwacht. */
-const VERLIES=1.02,CPLAN=.04; // geijkt op 27.482 stations van Liander in 142 gemeenten
+const VERLIES=1.02,CPLAN=.04; // geijkt op 27.477 stations van Liander in 141 gemeenten
 const toeval=V=>Math.max(0,.055*Math.sqrt(V)-.0000318*V),verwacht=(pk,V)=>(pk+toeval(V))*VERLIES,planning=(pk,V)=>Math.max(pk+CPLAN*Math.sqrt(V),verwacht(pk,V));
 const nbCap=()=>{const nb=+state.nbkw||0;return(q,kw)=>{const h=(q%QD)>>2;return h>=16&&h<21?Math.min(kw,nb):kw}};
 /* Rekenwaarde: wat het net moet aankunnen. Dezelfde gebouwen, profielen en hetzelfde jaar als de gewone berekening, met twee verschillen.

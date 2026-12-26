@@ -51,7 +51,7 @@ Op het eerste scherm kies je een CBS-buurt of een MSR. Bij een MSR krijg je alle
 
 ## Gemeenten
 
-De kaart en het zoeken beslaan het Liander-gebied: 131 gemeenten, plus 54 buurten met Liander-trafo's in 12 gemeenten aan de rand (`profielen/liander.json`, gemaakt met `tools/liander_gebied.py`). Alle 143 gemeenten zijn doorgerekend: 5.846 buurten met gebouwen, trafo's en verbruik, en 31.993 stations op de kaart.
+De kaart en het zoeken beslaan het Liander-gebied: 131 gemeenten, plus 51 buurten met Liander-trafo's in 11 gemeenten aan de rand (`profielen/liander.json`, gemaakt met `tools/liander_gebied.py`). Alle 142 gemeenten zijn doorgerekend: 5.843 buurten met gebouwen, trafo's en verbruik, en 31.989 stations op de kaart. Nesselande (Rotterdam), Industrieterrein (Deventer) en Dammekant (Bodegraven-Reeuwijk) doen niet mee: er staan wel een paar Liander-trafo's, maar de meeste gebouwen zitten op het net van een andere netbeheerder.
 
 De keuzelijst komt uit `buurtlab-data/gebieden.json`. Een gemeente toevoegen:
 1. Bouw de buurtpakketten in `buurtlab-data` (Actions, *Buurtpakketten bouwen*).
@@ -64,7 +64,7 @@ Vergelijking van de planningspiek met Liander (alleen stations in de lijst; perc
 
 | Gebied | Stations | Gemiddelde afwijking | Binnen 25% | Som, Liander = 1 | Laadpalen op het juiste station |
 |---|---|---|---|---|---|
-| Alle 143 gemeenten | 29.276 | 52 kW | 52% | 1,02 | 89% (steekproef van 8) |
+| Alle 142 gemeenten | 29.271 | 51 kW | 52% | 1,02 | 89% (steekproef van 8) |
 | Amsterdam | 2.189 | 86 kW | 47% | 0,85 | 88% |
 | Almere | 732 | 51 kW | 61% | 1,05 | 94% |
 | Nijmegen | 675 | 59 kW | 51% | 0,96 | 91% |
@@ -129,8 +129,8 @@ python3 tools/zonnepanelen.py --tl terugleverdata-kv-2026.csv --pakketten ../buu
 
 `tools/zonnepanelen.py` schat per pand hoeveel zonnepanelen er nu liggen. Bron: Liander, *Terugleverdata kleine aansluitingen* 2026, de verwachte teruglevering per jaar van alle kleine aansluitingen (hooguit 3x80 A), per postcode-6. Postcodes met minder dan 10 aansluitingen zijn samengevoegd. Per postcode of groep postcodes:
 1. Het eigen gebruik erbij, want dat meet Liander niet: een derde van de opbrengst, dus de helft van de teruglevering, en hooguit 60% van het verbruik van het net.
-2. Gedeeld door 900 kWh per kWp geeft dat het vermogen. In het hele gebied is het 5.421 MWp op 1,1 miljoen panden. Zijn in een postcode minder dan de helft van de aansluitingen teruggevonden (vaak nieuwbouw), dan telt de teruglevering naar verhouding mee.
-3. Welk dak panelen heeft, is niet bekend. Het vermogen gaat over de daken naar rato van het deel van het geschikte dak dat in alle 143 gemeenten samen gemiddeld benut is:
+2. Gedeeld door 900 kWh per kWp geeft dat het vermogen. In het hele gebied is het 5.415 MWp op 1,1 miljoen panden. Zijn in een postcode minder dan de helft van de aansluitingen teruggevonden (vaak nieuwbouw), dan telt de teruglevering naar verhouding mee.
+3. Welk dak panelen heeft, is niet bekend. Het vermogen gaat over de daken naar rato van het deel van het geschikte dak dat in het hele gebied gemiddeld benut is:
 
    | Soort pand | Hooguit 1 belemmering (RVO) | 2 of meer |
    |---|---|---|
@@ -182,7 +182,7 @@ Een openbare laadpaal heeft twee laadpunten op één aansluiting van 3x25 A. Sam
 
 De profielen zijn gemiddelden van veel aansluitingen. Bij weinig aansluitingen valt de echte piek hoger uit. V is het jaarverbruik van een trafo in kWh, zonder laden.
 - **Verwachte piek** = (kwartierreeks + max(0; 0,055·√V − 0,0000318·V)) × 1,02. De toeslag vult aan tot de gemeten piek van groepen huishoudens (kwartiermetingen van 64 huishoudens, Zonnedael, Liander 2013). De 2% is het geschatte verlies in kabels en trafo bij de piek.
-- **Planningspiek** = kwartierreeks + 0,04·√V, en nooit lager dan de verwachte piek. De 0,04 is geijkt op de pieken van Liander voor 27.482 stations met een piek vanaf 20 kW, in 142 gemeenten. Bij 0,035 is de som van alle stations 0,99 en bij 0,045 1,03 maal die van Liander; de gemiddelde afwijking per station verschilt dan ongeveer 1 kW.
+- **Planningspiek** = kwartierreeks + 0,04·√V, en nooit lager dan de verwachte piek. De 0,04 is geijkt op de pieken van Liander voor 27.477 stations met een piek vanaf 20 kW, in 141 gemeenten. Bij 0,035 is de som van alle stations 0,99 en bij 0,045 1,03 maal die van Liander; de gemiddelde afwijking per station verschilt dan ongeveer 1 kW.
 
 De piek in de open data van Liander is geen meting, maar een waarde die Liander uit de aansluitingen berekent, volgens de beschrijving van de dataset met "de methodiek die gebruikt wordt voor netinpassing". Hij ligt ongeveer 15% boven wat gemeten huishoudprofielen geven. Vergelijk hem daarom met de planningspiek. De uitkomst per gebied staat onder *Gemeenten*. Per trafo blijft de onzekerheid groot. De grootste restfouten zijn grote klanten en stations waar het net anders openstaat dan geschat.
 
@@ -230,7 +230,7 @@ De rekenwaarde is niet op Liander geijkt. In 140 gemeten woonbuurten ligt hij zo
 - **Kabelmodel:** de goedkoopste route langs de laagspanningskabels, met 100 m toeslag per kast en een voorkeur voor grotere trafo's. Bekende laadpalen tellen mee als extra vertrekpunt.
 - **Correctie met laadpalen:** hebben alle laadpalen op een kabelstuk (tussen kasten en stations) dezelfde trafo, en ligt de dichtstbijzijnde binnen 100 m, dan geldt die trafo.
 - **Geen kabelroute** (ongeveer 6% van de adrespunten): het dichtstbijzijnde station.
-- **Stations buiten de lijst:** de knelpuntenlijst van Liander is niet compleet. Een station op de kabelkaart zonder station uit de lijst binnen 15 m en met minstens 5 laagspanningskabels doet ook mee. In de 143 gemeenten voeden 2.670 van die stations samen ongeveer 346.000 woningen. Hun nummer volgt waar dat kan uit de laadpuntenlijst. Capaciteit en piek zijn niet bekend; in de netcapaciteit van een buurt tellen ze mee met 500 kW.
+- **Stations buiten de lijst:** de knelpuntenlijst van Liander is niet compleet. Een station op de kabelkaart zonder station uit de lijst binnen 15 m en met minstens 5 laagspanningskabels doet ook mee. In de 142 gemeenten voeden 2.670 van die stations samen ongeveer 346.000 woningen. Hun nummer volgt waar dat kan uit de laadpuntenlijst. Capaciteit en piek zijn niet bekend; in de netcapaciteit van een buurt tellen ze mee met 500 kW.
 
 Score op 2.952 laadpalen in Amsterdam die niet waren meegenomen: 88% juist; bij stations die niet in de lijst staan 83%. Voor gebouwen zelf is er geen controle. De grootste foutbron zijn de open punten in het net; die staan niet op de kaart. Voor een buurt zonder bestand in `buurtlab-data/koppeling/` geldt het dichtstbijzijnde adrespunt uit SlimLaden.
 
@@ -258,7 +258,7 @@ De knop *Stroom afspelen* staat bij de grafiek en in het 3D-beeld. De tijd loopt
 - **Stroom per kabel:** de som van de gebouwen achter dat punt, met dezelfde kwartierreeksen als de grafiek. De som bij het station is precies de nettolijn van die trafo in de grafiek, dus zonder toeslag voor toeval en zonder netverlies. Tussen twee kwartieren loopt de waarde in een rechte lijn. Een blok van meer panden is gelijk over zijn panden verdeeld.
 - **Van kabel naar gebouw:** een rechte lijn, want huisaansluitingen staan niet op de kabelkaart.
 - **Zonnepanelen:** welk dak in een blok panelen heeft, is niet bekend. De panelen liggen op de grootste kansrijke daken, bij huizen eerst 4 kWp per woning, tot het vermogen van het blok op is. Het gekleurde vlak op het dak is het oppervlak dat bij het vermogen hoort (0,2 kWp per m²).
-- **Route onbekend:** ligt een pand verder dan 100 m van de kabels van zijn trafo, dan staat het niet in beeld. Het telt wel mee bij de trafo. Dat is 4,6% van de panden in de 143 gemeenten: 0,8% in Amsterdam, en veel meer in het buitengebied, waar kleine stations in het model ontbreken.
+- **Route onbekend:** ligt een pand verder dan 100 m van de kabels van zijn trafo, dan staat het niet in beeld. Het telt wel mee bij de trafo. Dat is 4,6% van de panden in de 142 gemeenten: 0,8% in Amsterdam, en veel meer in het buitengebied, waar kleine stations in het model ontbreken.
 - **Eigen ontwerp:** zonder kabelkaart loopt er een getekende hoofdkabel door de straten van het kavelgrid.
 
 De kabel laat zien wat het model berekent, het is geen meting. Hoe het net geschakeld is, is niet openbaar. De app zegt niet of een kabel vol zit, want het type kabel staat niet in de open data.

@@ -1,12 +1,15 @@
 """Verzorgingsgebied van Liander voor de kaart: profielen/liander.json = {rep, box, gm, bu, rand}.
 Gemeenten waar minstens 80% van de huishoudens in een buurt met Liander-trafo's woont tellen helemaal mee (gm).
-Van de andere gemeenten alleen de buurten met trafo's (bu). rand = grenslijn, vereenvoudigd tot ~100 m.
+Van de andere gemeenten alleen de buurten met trafo's (bu), behalve de buurten in ANDER_NET. rand = grenslijn, vereenvoudigd tot ~100 m.
 Buurten komen van het CBS via PDOK, trafo's uit profielen/trafos_liander.json."""
 import json, os, pickle, sys, urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from shapely.geometry import shape, box
 from shapely.ops import unary_union
-T = json.load(open('profielen/trafos_liander.json')); URL = 'https://api.pdok.nl/cbs/wijken-en-buurten-2025/ogc/v1/collections/buurten/items?f=json&limit=1000&gemeentecode='
+# Er staan een paar Liander-trafo's, maar de meeste gebouwen hangen aan het net van een andere netbeheerder: met alle gebouwen erop komt het model
+# op 7 tot 15 keer de piek van Liander. Nesselande (Rotterdam), Industrieterrein (Deventer) en Dammekant (Bodegraven-Reeuwijk).
+ANDER_NET = {'BU05991468', 'BU01500704', 'BU19010201'}
+T = {k: v for k, v in json.load(open('profielen/trafos_liander.json')).items() if k not in ANDER_NET}; URL = 'https://api.pdok.nl/cbs/wijken-en-buurten-2025/ogc/v1/collections/buurten/items?f=json&limit=1000&gemeentecode='
 
 
 def haal(gm):
@@ -31,7 +34,8 @@ P = list(V.geoms) if V.geom_type == 'MultiPolygon' else [V]
 P = [p for p in P if p.area > 2e-5]
 rond = lambda r: [[round(y, 4), round(x, 4)] for x, y in r.coords]
 x0, y0, x1, y1 = V.bounds
-rep = json.load(open('profielen/liander.json')).get('rep', {}) if os.path.exists('profielen/liander.json') else {}   # gemeente -> datarepo, blijft staan
+rep = json.load(open('profielen/liander.json')).get('rep', {}) if os.path.exists('profielen/liander.json') else {}   # gemeente -> datarepo, blijft staan zolang de gemeente meedoet
+mee = {g[2:] for g in gm} | {b[2:6] for b in bu}; rep = {g: r for g, r in rep.items() if g in mee}
 uit = dict(rep=rep, box=[[round(y0, 3), round(x0, 3)], [round(y1, 3), round(x1, 3)]], gm=[g[2:] for g in gm], bu=bu,
            rand=[[rond(p.exterior)] + [rond(r) for r in p.interiors if box(*r.bounds).area > 1e-4] for p in P])
 json.dump(uit, open('profielen/liander.json', 'w'), separators=(',', ':'))
