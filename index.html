@@ -91,9 +91,9 @@ hr{border:0;border-top:1px solid var(--line);margin:18px 0}
 .charts{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);gap:28px}
 .charts h2,.who h2{font-size:clamp(22px,2.4vw,28px);margin-bottom:6px}
 .leg{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13px;color:var(--mute);margin:6px 0 10px}.leg i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px}
-#g-klant[aria-pressed=true]{background:var(--hva);color:var(--opm);border-color:var(--hva)}
-.vgl{width:100%;border-collapse:collapse;margin:8px 0}.vgl th,.vgl td{text-align:left;vertical-align:top;padding:7px 14px 7px 0;border-top:1px solid var(--line)}.vgl thead th,.vgl thead td{border-top:0}.vgl th{color:var(--ink);font-weight:600}.vgl tbody th{width:7.5em}.vgl i{display:inline-block;width:14px;height:3px;margin-right:7px;vertical-align:middle}
-@media(max-width:600px){.vgl tr{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:2px 12px;padding:8px 0;border-top:1px solid var(--line)}.vgl thead tr{border-top:0}.vgl th,.vgl td{border:0;padding:0}.vgl tbody th{grid-column:1/-1;width:auto}.vgl thead td{display:none}}
+#g-reken[aria-pressed=true]{background:var(--hva);color:var(--opm);border-color:var(--hva)}
+.vb{border-collapse:collapse;margin:8px 0}.vb caption{text-align:left;font-weight:600;padding-bottom:4px}.vb th,.vb td{text-align:left;vertical-align:top;padding:6px 18px 6px 0;border-top:1px solid var(--line)}.vb thead th,.vb thead td{border-top:0}.vb th{color:var(--ink);font-weight:600}.vb td{font-variant-numeric:tabular-nums}.vb td:not(:last-child){white-space:nowrap}#reken-uit ul{padding-left:20px;max-width:80ch}#reken-uit li{margin:4px 0}#reken-uit details{padding:8px 0 0}
+@media(max-width:600px){.vb th,.vb td{padding-right:10px}}
 .leg i.ln{height:3px;vertical-align:3px;border-radius:0}
 .who{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:28px;padding-top:0}
 .cb{display:grid;grid-template-columns:minmax(0,11em) minmax(0,1fr) 5.5em;gap:10px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line);font-size:15px;cursor:pointer}
@@ -203,7 +203,7 @@ table.tt{width:100%;border-collapse:collapse;font-size:15px;margin:8px 0}.tt th{
     <p class="note uitleg" id="grid-info" hidden></p>
     <dl class="mini">
       <dt>Jaarafname</dt><dd id="k-yr"></dd>
-      <dt id="k-km-t" hidden>Piek klantmodel</dt><dd id="k-km" hidden></dd>
+      <dt id="k-rw-t" hidden>Rekenwaarde</dt><dd id="k-rw" hidden></dd>
       <dt>Piek teruglevering</dt><dd id="k-exp"></dd>
       <dt>Kwartieren boven capaciteit</dt><dd id="k-hrs"></dd>
       <dt>Gelijktijdigheid</dt><dd id="k-gf"></dd>
@@ -254,22 +254,26 @@ table.tt{width:100%;border-collapse:collapse;font-size:15px;margin:8px 0}.tt th{
     <div class="gbar">
       <div class="seg" role="group" aria-label="Periode"><button data-zoom="dag" aria-pressed="false">Dag</button><button data-zoom="week" aria-pressed="true">Week</button><button data-zoom="maand" aria-pressed="false">Maand</button></div>
       <div class="gnav"><button class="btn" id="g-prev" aria-label="Vorige periode">◀</button><input id="g-datum" type="date" min="2024-01-01" max="2024-12-30" aria-label="Datum"><button class="btn" id="g-next" aria-label="Volgende periode">▶</button></div>
-      <button class="btn" id="g-piek">Naar de piek</button><button class="btn" id="g-tl" aria-pressed="false">Stroom afspelen</button><button type="button" class="ib" data-i="tl-uit" aria-expanded="false" aria-label="Uitleg over de stroom in beeld">i</button><button class="btn" id="g-klant" aria-pressed="false">Klantmodel</button><button type="button" class="ib" data-i="klant-uit" aria-expanded="false" aria-label="Uitleg: het verschil tussen het 2024-profiel en het klantmodel">i</button><button class="btn" id="g-buurt" hidden>Toon hele buurt</button>
+      <button class="btn" id="g-piek">Naar de piek</button><button class="btn" id="g-tl" aria-pressed="false">Stroom afspelen</button><button type="button" class="ib" data-i="tl-uit" aria-expanded="false" aria-label="Uitleg over de stroom in beeld">i</button><button class="btn" id="g-reken" aria-pressed="false">Rekenwaarde</button><button type="button" class="ib" data-i="reken-uit" aria-expanded="false" aria-label="Uitleg over de rekenwaarde">i</button><button class="btn" id="g-buurt" hidden>Toon hele buurt</button>
     </div>
     <p class="note" id="g-lab" style="margin:8px 0 0"></p>
-    <div class="leg"><span><i style="background:var(--base)"></i>Basisverbruik</span><span><i style="background:var(--heat)"></i>Warmte</span><span><i style="background:var(--blue)"></i>Laden</span><span><i style="background:var(--bat)"></i>Batterij</span><span><i style="background:var(--pv)"></i>Zon</span><span><i class="ln" style="background:var(--ink)"></i><span id="g-net">Netto</span></span><span id="g-ref"><i class="ln" style="background:var(--mute)"></i>Zonder sturing</span><span id="g-km" hidden><i style="background:var(--accent);opacity:.5"></i>Klantmodel, 90% van de gevallen</span><button type="button" class="ib" data-i="week-uit" aria-expanded="false" aria-label="Uitleg over de grafiek">i</button></div>
+    <div class="leg"><span><i style="background:var(--base)"></i>Basisverbruik</span><span><i style="background:var(--heat)"></i>Warmte</span><span><i style="background:var(--blue)"></i>Laden</span><span><i style="background:var(--bat)"></i>Batterij</span><span><i style="background:var(--pv)"></i>Zon</span><span><i class="ln" style="background:var(--ink)"></i><span id="g-net">Netto</span></span><span id="g-ref"><i class="ln" style="background:var(--mute)"></i>Zonder sturing</span><span id="g-rw" hidden><i style="background:var(--accent);opacity:.5"></i>Rekenwaarde, 90% van de gevallen</span><button type="button" class="ib" data-i="week-uit" aria-expanded="false" aria-label="Uitleg over de grafiek">i</button></div>
     <div class="note uitleg" id="tl-uit"></div>
-    <div class="note uitleg" id="klant-uit"><p>Met de knop Klantmodel toont de grafiek twee berekeningen naast elkaar. Beide gebruiken hetzelfde jaarverbruik per gebouw; bij woningen met zonnepanelen telt de zonnestroom die ze zelf gebruiken mee. Laden, warmte, zon en batterij zijn ook gelijk. Ze verschillen in hoe ze het gewone stroomverbruik over het jaar verdelen.</p>
-    <table class="vgl"><thead><tr><td></td><th scope="col"><i style="background:var(--ink)"></i>2024-profiel</th><th scope="col"><i style="background:var(--accent);height:10px;opacity:.5"></i>Klantmodel</th></tr></thead><tbody>
-    <tr><th scope="row">Idee</th><td>Alle gebouwen met dezelfde functie volgen hetzelfde gemiddelde profiel.</td><td>Telt losse klanten op, elk met een eigen patroon. Gebaseerd op ANDES van Alliander en Gaia van Phase to Phase.</td></tr>
-    <tr><th scope="row">Berekening</th><td>Jaarverbruik maal het profiel, voor alle gebouwen opgeteld.</td><td>Jaarverbruik maal het verwachte profiel van zo'n klant, plus de spreiding tussen klanten. Beide worden opgeteld.</td></tr>
-    <tr><th scope="row">Woningen</th><td>Eén gemiddeld profiel: NEDU 2024, voor woningen zonder teruglevering. Het komt uit slimme meters.</td><td>Metingen van 64 huishoudens uit 2013, van Liander.</td></tr>
-    <tr><th scope="row">Bedrijven</th><td>Eén gemiddeld profiel per functie, zoals winkel of kantoor, uit de LIEV-dataset.</td><td>Nagemaakte profielen per branche van TU Delft en Alliander, geleerd van meters van Liander-klanten.</td></tr>
-    <tr><th scope="row">Toeval</th><td>Zit niet in de lijn. Het komt er als toeslag bij in de verwachte piek en de planningspiek.</td><td>Zit in de band. Per kwartier valt 90% van de uitkomsten erbinnen. Hoe minder klanten, hoe breder de band naar verhouding.</td></tr>
-    <tr><th scope="row">Jaarpiek</th><td>Het hoogste kwartier van de lijn.</td><td>De stippellijn: de hoogste waarde die je in een jaar verwacht.</td></tr>
-    <tr><th scope="row">Zwakke plek</th><td>Is 's nachts wat te laag.</td><td>Is 's nachts te laag, en te hoog bij trafo's met vooral bedrijven.</td></tr>
-    <tr><th scope="row">Gebruik</th><td>Voor de belasting per trafo. De toeslag van de planningspiek is afgesteld op de pieken van Liander.</td><td>Als controle. Het is niet afgesteld op Liander, en het is niet ANDES zelf: de klantgegevens van Liander zijn niet openbaar.</td></tr>
-    </tbody></table><p>Meer hierover staat in de verantwoording, paragraaf 11.2 en 12.3.</p></div>
+    <div class="note uitleg" id="reken-uit"><p>De grafiek kan twee vragen beantwoorden.</p>
+    <ul><li><b>Jaar 2024</b> (zwarte lijn): hoe loopt een gewoon jaar? Elke woning volgt hetzelfde gemiddelde patroon, met het weer van 2024.</li>
+    <li><b>Rekenwaarde</b> (roze): wat moet het net aankunnen? Dezelfde gebouwen, met twee dingen erbij. <b>Toeval:</b> soms koken er net wat meer mensen tegelijk. <b>Kou:</b> één week is het dag en nacht −10 °C, en alle warmtepompen draaien tegelijk.</li></ul>
+    <table class="vb"><caption>Voorbeeld: de piek van 100 rijwoningen</caption><thead><tr><td></td><th scope="col">Jaar 2024</th><th scope="col">Rekenwaarde</th><th scope="col">Verschil door</th></tr></thead><tbody>
+    <tr><th scope="row">Met een cv-ketel</th><td>63 kW</td><td>81 kW</td><td>toeval</td></tr>
+    <tr><th scope="row">Met een warmtepomp</th><td>180 kW</td><td>245 kW</td><td>toeval en kou</td></tr></tbody></table>
+    <p><b>Welke gebruik je wanneer?</b> De belasting per trafo hieronder gaat uit van het jaar 2024 met een vaste toeslag, omdat dat past bij de cijfers van Liander. Gebruik de rekenwaarde om te zien of het net ook een strenge winter aankan, vooral met meer warmtepompen.</p>
+    <details><summary>Technische details</summary><ul>
+    <li><b>Stippellijn:</b> de rekenwaarde zelf. De kans dat de piek in een jaar hoger uitkomt, is 5%. Er zit 2% netverlies in.</li>
+    <li><b>Roze band:</b> per kwartier valt 90% van de uitkomsten erbinnen. Hoe minder woningen, hoe breder de band.</li>
+    <li><b>Toeval:</b> de verschillen tussen klanten komen uit metingen van 64 huishoudens uit 2013 (Liander) en, voor kleine bedrijven, uit nagemaakte profielen van TU Delft en Alliander. Grote aansluitingen krijgen geen toeval, want hun verbruik is al een ruwe schatting.</li>
+    <li><b>Koude week:</b> 8 tot en met 14 januari. Zo rekent Liander ook op het laagspanningsnet: genoeg vermogen om een woning bij −10 °C warm te houden, en alle warmtepompen tegelijk (Investeringsplan 2026).</li>
+    <li><b>Gelijk aan het jaar 2024:</b> jaarverbruik, laden, zon en batterij. De batterij reageert dus niet op de extra kou.</li>
+    <li><b>Voorbeeld:</b> woningen van 110 m² met 2.500 kWh per jaar; de warmtepomp is een lucht/water-warmtepomp bij energielabel A.</li></ul>
+    <p>Meer hierover staat in de verantwoording, paragraaf 11.2 en 12.3.</p></details></div>
     <p class="note uitleg" id="week-uit">Kwartierwaarden zonder toeslag voor toeval en zonder netverlies. Klik op een dag om erop in te zoomen.</p>
     <div class="fig" id="f-week"><svg role="img" aria-label="Netbelasting in de gekozen periode"></svg><div class="cur" hidden><b></b></div></div>
   </div>
@@ -281,10 +285,10 @@ table.tt{width:100%;border-collapse:collapse;font-size:15px;margin:8px 0}.tt th{
   </div>
 </section>
 <section class="band trf" id="trafos" hidden>
-  <div class="kop-i"><h2>Belasting per trafo</h2><button type="button" class="ib" data-i="trafo-uit" aria-expanded="false" aria-label="Uitleg belasting per trafo">i</button></div><div class="note uitleg" id="trafo-uit"><p><b>Verwacht:</b> schatting van de piek die je op deze trafo zou meten, inclusief 2% netverlies. <b>Planning:</b> dezelfde reeks met een toeslag die is afgesteld op de pieken van Liander, en nooit lager dan verwacht. Vergelijk die met de piek van Liander, want dat is ook een berekende waarde. <b>Klantmodel:</b> de jaarpiek volgens de tweede rekenwijze, zichtbaar als je die bij de grafiek aanzet. De belasting is de planningspiek (of de teruglevering) ten opzichte van de capaciteit.</p>
+  <div class="kop-i"><h2>Belasting per trafo</h2><button type="button" class="ib" data-i="trafo-uit" aria-expanded="false" aria-label="Uitleg belasting per trafo">i</button></div><div class="note uitleg" id="trafo-uit"><p><b>Verwacht:</b> schatting van de piek die je op deze trafo zou meten, inclusief 2% netverlies. <b>Planning:</b> dezelfde reeks met een toeslag die is afgesteld op de pieken van Liander, en nooit lager dan verwacht. Vergelijk die met de piek van Liander, want dat is ook een berekende waarde. <b>Rekenwaarde:</b> de piek met toeval en een week van −10 °C, zichtbaar als je die bij de grafiek aanzet. Zonder warmtepompen ligt die dicht bij de planning. De belasting is de planningspiek (of de teruglevering) ten opzichte van de capaciteit.</p>
   <p>De trafo per gebouw is geschat met de kabelkaart van Liander, en overgenomen van laadpalen op dezelfde kabel waar dat kan. Bij laadpalen die niet waren meegenomen klopt de trafo in 88% van de gevallen. Capaciteit, NBL-limiet en piek komen uit de open data van Liander. Klik op een trafo om zijn gebouwen in 3D te kleuren en hem aan te passen. Nog een keer klikken of Esc heft de selectie op.</p><p><b>Eigen klanttrafo:</b> grote gebouwen vanaf deze grens krijgen een eigen trafo (0 = nooit). Eindigt er een middenspanningskabel bij het pand, dan geldt de helft.</p></div><p class="note" id="trafo-sub"></p>
   <label class="fld" style="max-width:420px"><span>Eigen klanttrafo voor grote gebouwen vanaf (kW)</span><input id="kgrens" type="number" min="0" max="10000" step="10"></label>
-  <div class="scroll"><table class="tt"><thead><tr><th>Trafo</th><th>Objecten / woningen</th><th>Verwacht (kW)</th><th>Planning (kW)</th><th id="th-km" hidden>Klantmodel (kW)</th><th>Liander (kW)</th><th>Capaciteit (kW)</th><th>Terug (kW)</th><th>Belasting</th></tr></thead><tbody id="trafo-rows"></tbody></table></div>
+  <div class="scroll"><table class="tt"><thead><tr><th>Trafo</th><th>Objecten / woningen</th><th>Verwacht (kW)</th><th>Planning (kW)</th><th id="th-rw" hidden>Rekenwaarde (kW)</th><th>Liander (kW)</th><th>Capaciteit (kW)</th><th>Terug (kW)</th><th>Belasting</th></tr></thead><tbody id="trafo-rows"></tbody></table></div>
 </section>
 <section class="band who">
   <div><div class="kop-i"><h2>Wie bepaalt de piek?</h2><button type="button" class="ib" data-i="who-sub" aria-expanded="false" aria-label="Uitleg wie de piek bepaalt">i</button></div><p class="note uitleg" id="who-sub"></p><div id="contrib"></div></div>

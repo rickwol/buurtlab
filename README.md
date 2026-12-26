@@ -186,37 +186,43 @@ De profielen zijn gemiddelden van veel aansluitingen. Bij weinig aansluitingen v
 
 De piek in de open data van Liander is geen meting, maar een waarde die Liander uit de aansluitingen berekent, volgens de beschrijving van de dataset met "de methodiek die gebruikt wordt voor netinpassing". Hij ligt ongeveer 15% boven wat gemeten huishoudprofielen geven. Vergelijk hem daarom met de planningspiek. De uitkomst per gebied staat onder *Gemeenten*. Per trafo blijft de onzekerheid groot. De grootste restfouten zijn grote klanten en stations waar het net anders openstaat dan geschat.
 
-### Klantmodel (naar ANDES en Gaia)
+### Rekenwaarde (toeval en een koude week)
 
-Een tweede rekenwijze voor het basisverbruik, om naast de gewone te leggen (knop *Klantmodel* onder de kaart). In plaats van één gemiddeld jaarprofiel van 2024 per functie rekent het met losse klanten, zoals ANDES van Alliander en Gaia van Phase to Phase: jaarverbruik maal een profiel uit een verzameling van dezelfde soort klanten. Laden, warmte, zon en batterijen zijn gelijk aan de gewone berekening.
+De verwachte piek en de planningspiek gaan uit van het jaar 2024 met een vaste toeslag. De rekenwaarde (knop *Rekenwaarde* onder de kaart) beantwoordt een andere vraag: wat moet het net aankunnen? Gebouwen, jaarverbruik en profielen zijn gelijk; er komen twee dingen bij.
 
-- **Woningen:** 64 gemeten huishoudens (Zonnedael, Liander 2013). **Zakelijk:** [GLASS v1.1](https://huggingface.co/datasets/OpenSynth/tud-glass) van TU Delft en Alliander (CDLA-Permissive-2.0), nagemaakte kwartierprofielen, geleerd van meters van Liander-klanten met een aansluiting van 60 tot 160 kW.
-- `tools/klantmodel.py` bewaart per functie de verwachting en de spreiding per kwartier in `profielen/klantmodel.bin` (1 MB, wordt pas geladen als je het klantmodel aanzet).
-- De band in de grafiek is 5 tot 95% per kwartier. De jaarpiek is de waarde waar met 50% kans geen enkel kwartier boven komt (gammaverdeling). Tegen 40 trekkingen per station op 239 stations in vier gemeenten: mediaan 1,00, bij woningen 0,96 tot 1,01, bij zakelijk mediaan 1,10.
+- **Toeval tussen klanten,** naar ANDES van Alliander en Gaia van Phase to Phase. `tools/spreiding.py` bewaart per functie en per kwartier hoe sterk klanten van elkaar verschillen (`profielen/spreiding.bin`, wordt pas geladen als je de rekenwaarde aanzet). Woningen: 64 gemeten huishoudens (Zonnedael, Liander 2013). Kleine bedrijven: [GLASS v1.1](https://huggingface.co/datasets/OpenSynth/tud-glass) van TU Delft en Alliander (CDLA-Permissive-2.0), nagemaakte kwartierprofielen, geleerd van meters van Liander-klanten met een aansluiting van 60 tot 160 kW. Het gemiddelde blijft het gewone profiel. Grote aansluitingen krijgen geen toeval: hun verbruik is geschat en waarschijnlijk te hoog, en met toeval erbij zou een trafo met vooral bedrijven op 1,7 keer Liander uitkomen.
+- **Een week van −10 °C** (8 tot en met 14 januari, de koudste week van 2024), dag en nacht. De warmtevraag is het warmteverlies bij 20 °C binnen, zonder nachtverlaging en zonder warmte van zon, mensen en apparaten. Alle warmtepompen draaien tegelijk. Dat is ook het uitgangspunt van Liander op het laagspanningsnet (Investeringsplan 2026, ISSO 51). Laden en zon veranderen niet, en een batterij reageert er niet op.
 
-| 8.867 stations in 12 gemeenten | Reeks 2024 | Verwacht | Planning | Klantmodel |
-|---|---|---|---|---|
-| Som, Liander = 1 | 0,80 | 0,93 | 0,96 | 1,07 |
-| Meer dan 80% wonen | 0,82 | 0,95 | 0,97 | 0,97 |
-| Gemengd | 0,78 | 0,90 | 0,94 | 1,03 |
-| Minder dan 10% wonen | 0,85 | 0,99 | 1,04 | 1,45 |
-| Gemiddelde afwijking | 66 kW | 61 kW | 62 kW | 71 kW |
-| Binnen 25% | 44% | 49% | 49% | 46% |
+De rekenwaarde is de waarde waar de piek in een jaar met 95% kans onder blijft, plus 2% netverlies. De band in de grafiek is 5 tot 95% per kwartier (gammaverdeling). Vergeleken met echt klanten trekken: 0 tot 3% verschil bij 10 tot 250 woningen, hooguit 6% bij tien of meer kleine bedrijven.
 
-Het klantmodel is niet op Liander geijkt en vervangt de planningspiek niet: per station is het niet beter en bij vooral bedrijven te hoog.
+| 100 rijwoningen, 110 m², 2.500 kWh | Reeks 2024 | Planning | Rekenwaarde |
+|---|---|---|---|
+| Met een cv-ketel | 63 kW | 84 kW | 81 kW |
+| Met een lucht/water-warmtepomp, label A | 180 kW | 207 kW | 245 kW |
+
+| 8.867 stations in 12 gemeenten | Reeks 2024 | Verwacht | Planning | Rekenwaarde zonder koude week | Rekenwaarde |
+|---|---|---|---|---|---|
+| Som, Liander = 1 | 0,80 | 0,93 | 0,96 | 0,94 | 0,95 |
+| Meer dan 80% wonen | 0,82 | 0,95 | 0,97 | 0,96 | 0,97 |
+| Gemengd | 0,78 | 0,90 | 0,94 | 0,92 | 0,94 |
+| Minder dan 10% wonen | 0,85 | 0,99 | 1,04 | 0,97 | 0,97 |
+| Gemiddelde afwijking | 66 kW | 61 kW | 62 kW | 62 kW | 64 kW |
+| Binnen 25% | 44% | 49% | 49% | 47% | 46% |
+
+De rekenwaarde is niet op Liander geijkt. In 140 gemeten woonbuurten ligt hij zonder de koude week mediaan 11% boven de gemeten jaarpiek; bij 1 buurt was de gemeten piek hoger. De belasting per trafo gebruikt de planningspiek, niet de rekenwaarde.
 
 ### Woonprofiel tegenover metingen
 
 `tools/woonprofiel.py` maakt het woonprofiel uit de standaardprofielen 2024 van NEDU (E1A, E1B en E1C, zonder teruglevering). LIEV WP4 heeft ook een woonprofiel; dat staat als `woon_liev` in de csv en wordt niet gebruikt. Vergeleken met het gemeten profiel van 140 Amsterdamse woonbuurten (oktober 2025 tot en met september 2026), bij hetzelfde jaarverbruik:
 
-| | Gemeten | NEDU 2024 | LIEV WP4 | Klantmodel |
-|---|---|---|---|---|
-| Avond op een werkdag in januari, jaargemiddelde = 1 | 1,81 | 1,80 | 1,68 | 2,01 |
-| Avond in het weekend, werkdag = 1 | 0,98 | 1,01 | 1,16 | 1,03 |
-| Avond met Kerst, werkdag in januari = 1 | 0,92 | 1,08 | 1,25 | 1,01 |
-| Nacht op een werkdag in januari, jaargemiddelde = 1 | 0,70 | 0,60 | 0,65 | 0,51 |
-| Jaarpiek te hoog (mediaan) | | 4% | 14% | 14% |
-| Buurten met een jaarpiek binnen 10% | | 81% | 26% | 24% |
+| | Gemeten | NEDU 2024 | LIEV WP4 |
+|---|---|---|---|
+| Avond op een werkdag in januari, jaargemiddelde = 1 | 1,81 | 1,80 | 1,68 |
+| Avond in het weekend, werkdag = 1 | 0,98 | 1,01 | 1,16 |
+| Avond met Kerst, werkdag in januari = 1 | 0,92 | 1,08 | 1,25 |
+| Nacht op een werkdag in januari, jaargemiddelde = 1 | 0,70 | 0,60 | 0,65 |
+| Jaarpiek te hoog (mediaan) | | 4% | 14% |
+| Buurten met een jaarpiek binnen 10% | | 81% | 26% |
 
 ## Trafo per gebouw
 
@@ -286,7 +292,7 @@ De app zelf staat in deze repo. Alles per buurt, MSR en gemeente staat in [buurt
 - `buurtlab-data/kabels/<buurtcode>.json`: `o` = punt in de buurt `[lon·1e6, lat·1e6]`, `t` = per station `[x, y, tak, tak, …]` in stappen van 2e-6 graad vanaf `o`. Een tak is `[begin, dx, dy, dx, dy, …]`: `begin` is het nummer van het punt waar hij begint (0 = het station), en elk volgend punt krijgt het volgende nummer
 - `buurtlab-data/verbruik/<buurtcode>.json`: `w` = kWh per woning per pand, `u` = per pand en functie `[kWh kleine aansluitingen, kWh grote aansluitingen, m² grote aansluitingen, kWh eigen zonnestroom kleine aansluitingen]` (het laatste getal alleen als het er is), `z` = kWp zonnepanelen per pand, `e` = kWh eigen zonnestroom per woning per pand
 - `buurtlab-data/msr/{lon*20}_{lat*20}.json`: MSR's per kaarttegel `[id, lon·1e5, lat·1e5, capaciteit kW, NBL kW, piek kW, naam, aantal transformatoren, adrespunten als offsets]`, uit SlimLaden gekoppeld aan het dichtstbijzijnde Liander-station (≤200 m); alleen nog gebruikt zonder koppelbestand
-- `profielen/klantmodel.bin` en `.json`: verwachting en spreiding per functie voor het klantmodel, uint16 per kwartier (`tools/klantmodel.py`)
+- `profielen/spreiding.bin` en `.json`: per functie hoe sterk klanten van elkaar verschillen, voor de rekenwaarde, uint16 per kwartier (`tools/spreiding.py`)
 - `profielen/trafos_liander.json`: per buurtcode `[aantal trafo's, capaciteit kW, NBL kW, som van de pieken kW]`, geteld op ligging binnen de CBS-buurten 2025 (de buurtcodes in het Liander-bestand zijn deels verouderd)
 
 ## Lokaal draaien

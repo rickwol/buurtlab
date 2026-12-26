@@ -1,14 +1,15 @@
-"""Maakt profielen/klantmodel.bin en .json: per functie de verwachting en de spreiding van losse klanten, per kwartier van 2024.
+"""Maakt profielen/spreiding.bin en .json: per functie hoe sterk losse klanten van elkaar verschillen, per kwartier van 2024.
 
-Tweede rekenwijze voor het basisverbruik, naar ANDES (Alliander) en Gaia (Phase to Phase): elke klant krijgt zijn jaarverbruik
-maal een profiel uit een verzameling van dezelfde soort klanten. In plaats van te trekken bewaren we het gemiddelde en de variantie.
+Voor de rekenwaarde in de app, naar ANDES (Alliander) en Gaia (Phase to Phase): elke klant krijgt zijn jaarverbruik maal een eigen profiel. In plaats van
+te trekken telt de app de spreiding van alle klanten op. Het gemiddelde profiel komt uit profielen_2024.csv; hier staat alleen de standaardafwijking,
+voor een klant met gemiddeld 1 kW.
 
 Bronnen (niet in de repo):
 - Zonnedael, slimme meter dataset 2013 - Levering (Liander, open data): kwartierwaarden van huishoudens.
 - GLASS v1.1 (TU Delft en Alliander, doi 10.4121/b18de4df-0f67-4a6f-aa84-6634cdd63991, CDLA-Permissive-2.0): nagemaakte kwartierprofielen
   van zakelijke klanten met een aansluiting van 60 tot 160 kW, geleerd van meters van Liander. Wordt van Hugging Face gelezen.
 
-Gebruik: python3 tools/klantmodel.py "Zonnedael - slimme meter dataset - 2013 - Levering.csv" [map voor tussenbestanden]
+Gebruik: python3 tools/spreiding.py "Zonnedael - slimme meter dataset - 2013 - Levering.csv" [map voor tussenbestanden]
 Nodig: numpy, pandas, pyarrow, fsspec, aiohttp"""
 import json,os,sys
 import numpy as np,pandas as pd
@@ -21,11 +22,11 @@ TREK=60       # trekkingen per maand en niveau
 
 def huishoudens(pad):
     """64 huishoudens met vrijwel volledige metingen. 1 jan 2013 is een dinsdag: dag d van 2024 krijgt dag d-1 van 2013, rondlopend over 52 weken.
-    Elke reeks doet ook mee met 1 tot 3 weken verschuiving, zodat één toevallige avond niet in het gemiddelde blijft staan."""
+    Elke reeks doet ook mee met 1 tot 3 weken verschuiving, zodat één toevallige avond niet blijft staan."""
     D=pd.read_csv(pad,sep=';',decimal=',',low_memory=False);t=pd.to_datetime(D.iloc[:,0],dayfirst=True,errors='coerce');X=D[D.columns[2:]].apply(pd.to_numeric,errors='coerce')
     X=X[t.notna()].copy();X.index=t[t.notna()];X=X[~X.index.duplicated()].reindex(pd.date_range('2013-01-01',periods=364*96,freq='15min')).values/1000*4
     X=np.nan_to_num(X[:,np.isfinite(X).mean(0)>.98]);V=X.mean(0)*8760;k=(V>500)&(V<12000);X=(X[:,k]/V[k]).reshape(364,96,-1);print('huishoudens',X.shape[2],'gemiddeld',round(V[k].mean()),'kWh')
-    d=np.arange(365)-1;Y=np.stack([X[(d+7*w)%364].reshape(Q,-1) for w in range(-3,4)],2).reshape(Q,-1);return Y.mean(1),Y.var(1)
+    d=np.arange(365)-1;Y=np.stack([X[(d+7*w)%364].reshape(Q,-1) for w in range(-3,4)],2).reshape(Q,-1);return Y.std(1)
 
 def branche(c,cache):
     """Jaarreeksen [niveau, trekking, kwartier] in kW per kWh per jaar: twaalf maandtrekkingen achter elkaar."""
@@ -47,10 +48,9 @@ def branche(c,cache):
 if __name__=='__main__':
     cache=sys.argv[2] if len(sys.argv)>2 else 'glass';os.makedirs(cache,exist_ok=True);uit={'woon':huishoudens(sys.argv[1])}
     for f,B in FUNCTIES.items():
-        X=np.concatenate([branche(c,cache)[list(NIVEAUS)].reshape(-1,Q) for c in B]);uit[f]=(X.mean(0),X.var(0))
+        X=np.concatenate([branche(c,cache)[list(NIVEAUS)].reshape(-1,Q) for c in B]);uit[f]=X.std(0)
     d=os.path.join(os.path.dirname(os.path.abspath(__file__)),'..','profielen');kol=[];buf=b''
-    for f,(m,v) in uit.items():
-        for s,a in(('m',m*8760),('s',np.sqrt(v)*8760)): # gemiddeld 1, net als profielen_2024
-            lo,hi=float(a.min()),float(a.max());kol.append({'n':f,'s':s,'lo':round(lo,6),'hi':round(hi,6)});buf+=np.round((a-kol[-1]['lo'])/(kol[-1]['hi']-kol[-1]['lo'])*65535).clip(0,65535).astype('<u2').tobytes()
-        print(f.ljust(10),'piek van de verwachting %.3f, van de spreiding %.3f kW per 1000 kWh'%(m.max()*1000,np.sqrt(v).max()*1000))
-    open(os.path.join(d,'klantmodel.bin'),'wb').write(buf);json.dump({'q':Q,'cols':kol},open(os.path.join(d,'klantmodel.json'),'w'));print(len(buf),'bytes')
+    for f,v in uit.items():
+        a=v*8760;lo,hi=round(float(a.min()),6),round(float(a.max()),6);kol.append({'n':f,'lo':lo,'hi':hi});buf+=np.round((a-lo)/(hi-lo)*65535).clip(0,65535).astype('<u2').tobytes()
+        print(f.ljust(10),'grootste spreiding %.2f, gemiddeld %.2f keer het gemiddelde vermogen'%(a.max(),a.mean()))
+    open(os.path.join(d,'spreiding.bin'),'wb').write(buf);json.dump({'q':Q,'cols':kol},open(os.path.join(d,'spreiding.json'),'w'));print(len(buf),'bytes')
