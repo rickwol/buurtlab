@@ -302,5 +302,3 @@ De profielen worden met `fetch` geladen, dus open de app via een webserver: `pyt
 ## Status
 
 Dit is een prototype voor onderwijs en verkenning. Alle kentallen zijn indicatief; ze staan in de verantwoording (`verantwoording/verantwoording-buurtlab.pdf`), die je onderaan de app kunt downloaden. Bijwerken: pas `verantwoording/bron/` aan en draai daar `python3 figs.py && python3 render.py`.
-
-Hogeschool van Amsterdam, Centre of Expertise City Net Zero.

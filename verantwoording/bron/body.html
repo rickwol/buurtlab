@@ -5,11 +5,10 @@
 @font-face{font-family:"Open Sans";src:url("file:///usr/share/fonts/truetype/google-fonts/ofl/opensans/OpenSans-Italic[wdth,wght].ttf");font-weight:300 800;font-style:italic}
 @page{size:A4;margin:22mm 20mm 20mm 24mm;@bottom-left{content:"Verantwoording rekenmodel Energie Buurtlab · concept";font:7.5pt "Open Sans",Arial;color:#5b5870}@bottom-right{content:counter(page);font:700 7.5pt "Open Sans",Arial;color:#25167A}}
 @page omslag{margin:0;@bottom-left{content:none}@bottom-right{content:none}}
-/* Omslag volgens het HvA-huisstijlhandboek: raster over de volle breedte (210 x 242,5 mm), erboven en eronder 27,257 mm voor logo en payoff,
-   drie liggende gelijkzijdige driehoeken op het raster (50%, 25%, 12,5%): HvA-paars, zwart en een accentkleur */
+/* Omslag: raster over de volle breedte (210 x 242,5 mm), erboven en eronder 27,257 mm wit,
+   drie liggende gelijkzijdige driehoeken op het raster (50%, 25%, 12,5%): paars, zwart en een accentkleur */
 .omslag{page:omslag;break-after:page;position:relative;width:210mm;height:296.9mm;overflow:hidden;background:#fff}
 .ras{position:absolute;inset:0;width:210mm;height:297mm}
-.strook{position:absolute;right:0;left:0;height:27.257mm;display:flex;justify-content:flex-end;align-items:center;padding-right:10mm}.strook.boven{top:0}.strook.onder{bottom:0}.strook img{max-height:100%}
 .titel{position:absolute;left:24mm;right:24mm;top:183mm}.omslag h1{font-size:29pt;font-weight:800;line-height:1.1;color:#25167A;margin:0 0 4mm;max-width:150mm}
 .soort{font-weight:700;color:#000;margin:0 0 3mm}.sub{font-size:12.5pt;line-height:1.4;color:#000;margin:0 0 7mm;max-width:130mm}.meta{font-size:9.5pt;line-height:1.5;color:#000;margin:0}
 :root{--dark:#25167A;--pur:#25167A;--pink:#F35279;--ink:#1e1b2e;--mut:#5b5870;--line:#dcd8ea;--soft:#f3f1fa}
@@ -59,10 +58,9 @@ p:has(+ .fiche),h2:has(+ .fiche){break-after:avoid}
 .tag.ok{background:#fff;color:#000;outline:.25mm solid #000}.tag.mid{background:#5b5870}
 </style></head><body>
 <section class="omslag"><svg class="ras" viewBox="0 0 210 297" aria-hidden="true"><polygon points="210.0,27.26 210.0,148.5 105.0,87.88" fill="#25167A"/><polygon points="157.5,118.19 157.5,178.81 210.0,148.5" fill="#F35279"/><polygon points="78.75,72.72 78.75,103.03 105.0,87.88" fill="#000000"/></svg>
-<div class="strook boven"><!--LOGO--></div>
 <div class="titel"><p class="soort">Verantwoording · concept</p><h1>Hoe Energie Buurtlab de netbelasting van een buurt opbouwt</h1><p class="sub">Per onderdeel: welke data het model gebruikt, welke bewerking wel en niet is gedaan, en hoe goed de uitkomsten kloppen</p>
-<p class="meta"><b>Rick Wolbertus</b><br>Hogeschool van Amsterdam, Centre of Expertise City Net Zero<br>Lectoraat Smart Energy Systems<br>26 december 2026<br>rickwol.github.io/buurtlab</p></div>
-<div class="strook onder"><!--PAYOFF--></div></section>
+<p class="meta"><b>Rick Wolbertus</b><br>26 december 2026<br>rickwol.github.io/buurtlab</p></div>
+</section>
 
 
 <section class="ch"><h1>Inhoud</h1><ol class="toc"><li><b>–</b>Samenvatting</li><li><b>1</b>Doel en afbakening</li><li><b>2</b>Modelopzet</li><li><b>3</b>Data in één overzicht</li><li><b>4</b>Gebouwen</li><li><b>5</b>Basisverbruik</li><li><b>6</b>Verwarming</li><li><b>7</b>Elektrisch laden</li><li><b>8</b>Zonnepanelen</li><li><b>9</b>Batterijen</li><li><b>10</b>Trafo's</li><li><b>11</b>Van kwartierreeks naar piek</li><li><b>12</b>Toetsing</li><li><b>13</b>Beperkingen en vervolg</li><li><b>–</b>Literatuur en bronnen</li><li><b>A</b>Bijlage: parameteroverzicht</li></ol></section>
@@ -78,7 +76,7 @@ p:has(+ .fiche),h2:has(+ .fiche){break-after:avoid}
 </ul></div>
 <p>De uitkomsten zijn bedoeld om varianten te vergelijken en mechanismen te laten zien. Voor dimensionering of besluiten over het net blijven de gegevens van de netbeheerder leidend.</p></section>
 <section class="ch pb"><h1><span class="n">1</span>Doel en afbakening</h1>
-<p>Gemeenten, netbeheerders, ontwikkelaars en studenten willen vooraf verkennen wat een ontwerpkeuze betekent voor de piek op het laagspanningsnet en de middenspanningsruimte (MSR). Energie Buurtlab is daarvoor ontwikkeld door het Centre of Expertise City Net Zero van de Hogeschool van Amsterdam: een 3D-ontwerpomgeving in de browser waarin je een buurt bouwt of importeert.</p>
+<p>Gemeenten, netbeheerders, ontwikkelaars en studenten willen vooraf verkennen wat een ontwerpkeuze betekent voor de piek op het laagspanningsnet en de middenspanningsruimte (MSR). Energie Buurtlab is daarvoor ontwikkeld: een 3D-ontwerpomgeving in de browser waarin je een buurt bouwt of importeert.</p>
 <p>Energie Buurtlab is de ontwerptegenhanger van het SlimLaden-dashboard. SlimLaden analyseert bestaande MSR's met één gemiddeld profiel per verbruikssoort. Energie Buurtlab rekent per gebouw en per laadpunt. Voor bedrijven, zon en laden gebruiken beide dezelfde bron (LIEV, werkpakket 4).</p>
 <ul><li>Het model berekent <b>kwartiergemiddelde vermogens</b> (kW) per object, per trafo en per buurt. Hoe vol een kabel zit, spanningskwaliteit en fasebalans vallen erbuiten.</li>
 <li>Het rekenjaar is <b>2024</b>: 35.040 kwartieren van 1 januari tot en met 30 december.</li>
@@ -167,7 +165,7 @@ p:has(+ .fiche),h2:has(+ .fiche){break-after:avoid}
 <table class="fiche"><tr><th scope="row">Data</th><td><ul><li>Woningen: CBS-verbruik per postcode (2023) en de BAG, voor 412.690 woningen in 15.356 postcodes in Amsterdam.</li><li>Andere functies: CBS-kentallen (2012), CBS-leveringen per postcode (2022) en het register van Liander (2026), zie tabel 3.</li></ul></td></tr>
 <tr><th scope="row">Bewerking</th><td><ul><li>Woningen: het verband tussen oppervlakte, type, bouwjaar en verbruik is zo gekozen dat het de postcodegemiddelden het best benadert. Buurten met 10% of meer elektrisch verwarmde woningen deden niet mee.</li><li>Getoetst op wijken die niet meededen: gemiddeld 221 kWh afwijking per postcode, tegen 450 kWh met één vast getal per type. Het bouwjaar scheelt hooguit 6%.</li><li>Heeft een buurt geen registerbestand, dan wordt het verbruik geschaald op het CBS-gemiddelde van de buurt, plus de eigen zonnestroom. De zonnepanelen volgen dan uit het percentage woningen met panelen (CBS 2024), met 3,5 kWp per huis en 1 kWp per appartement.</li></ul></td></tr>
 <tr><th scope="row">Niet gedaan</th><td><ul><li>Huishoudgrootte en inkomen zitten er niet in.</li><li>Er zijn geen aparte kentallen voor andere steden of voor het platteland.</li><li>Bedrijven krijgen geen kental per branche. De BAG kent bijvoorbeeld geen horeca, en productiebedrijven gebruiken vaak veel meer dan het kental.</li></ul></td></tr></table>
-<figure><img src="fig/f6_woningverbruik.png" alt="Figuur 1. Basisverbruik per woning naar oppervlakte en type, zonder correctie voor bouwjaar. Bron: CBS en BAG; bewerking HvA."><figcaption><b>Figuur 1.</b> Basisverbruik per woning naar oppervlakte en type, zonder correctie voor bouwjaar. Bron: CBS en BAG; bewerking HvA.</figcaption></figure>
+<figure><img src="fig/f6_woningverbruik.png" alt="Figuur 1. Basisverbruik per woning naar oppervlakte en type, zonder correctie voor bouwjaar. Bron: CBS en BAG; eigen bewerking."><figcaption><b>Figuur 1.</b> Basisverbruik per woning naar oppervlakte en type, zonder correctie voor bouwjaar. Bron: CBS en BAG; eigen bewerking.</figcaption></figure>
 <table><caption><b>Tabel 3.</b> Functies in de BAG: profiel en kental</caption><tr><th style="width:27%">Functie in de BAG</th><th style="width:15%">Profiel</th><th class="r" style="width:16%">kWh/m² per jaar</th><th>Herkomst van het kental</th></tr>
 <tr><td>Kantoor, gezondheidszorg</td><td>kantoor</td><td class="r">65</td><td>CBS 83374NED, gemeten in 2012</td></tr>
 <tr><td>Industrie</td><td>industrie</td><td class="r">50</td><td>CBS 83374NED, groothandel zonder koeling</td></tr>
@@ -186,7 +184,7 @@ p:has(+ .fiche),h2:has(+ .fiche){break-after:avoid}
 <li>Het woonprofiel is vastgesteld in november 2023. Het echte weer van 2024 zit er niet in.</li>
 <li>De sprongen om 7 en 23 uur in het winkelprofiel staan zo in de bron en zijn niet gladgestreken.</li>
 <li>Toeval zit niet in de reeks. Daarvoor komt er een toeslag bij (hoofdstuk 11).</li></ul></td></tr></table>
-<figure><img src="fig/f1_functies.png" alt="Figuur 2. Gemiddelde werkdag per gebruiksfunctie, als veelvoud van het jaargemiddelde. Bron: NEDU 2024 (wonen) en LIEV WP4 (andere functies); bewerking HvA."><figcaption><b>Figuur 2.</b> Gemiddelde werkdag per gebruiksfunctie, als veelvoud van het jaargemiddelde. Bron: NEDU 2024 (wonen) en LIEV WP4 (andere functies); bewerking HvA.</figcaption></figure>
+<figure><img src="fig/f1_functies.png" alt="Figuur 2. Gemiddelde werkdag per gebruiksfunctie, als veelvoud van het jaargemiddelde. Bron: NEDU 2024 (wonen) en LIEV WP4 (andere functies); eigen bewerking."><figcaption><b>Figuur 2.</b> Gemiddelde werkdag per gebruiksfunctie, als veelvoud van het jaargemiddelde. Bron: NEDU 2024 (wonen) en LIEV WP4 (andere functies); eigen bewerking.</figcaption></figure>
 <p>Wonen heeft een avondpiek rond 17:45 uur, op een werkdag in de winter ongeveer 2,0 keer het jaargemiddelde en in de zomer 1,3 keer. Het hoogste kwartier van het jaar is 2,21 keer het gemiddelde. Onderwijs en industrie zijn doordeweeks het hoogst en vallen in het weekend terug.</p>
 <p>LIEV heeft ook een woonprofiel. Dat past minder goed bij metingen van woonbuurten: de piek komt hoger uit en valt vaker op zondag en met Kerst. Paragraaf 12.2 zet beide naast de metingen.</p></section>
 <section class="ch"><h1><span class="n">6</span>Verwarming</h1>
@@ -209,7 +207,7 @@ p:has(+ .fiche),h2:has(+ .fiche){break-after:avoid}
 <div class="eq"><i>h</i>(<i>q</i>) = max(0; 15,5 − <i>T</i>(<i>q</i>)) × <i>r</i>(uur), &nbsp; genormaliseerd zodat Σ<sub>q</sub> <i>h</i>(<i>q</i>) = 1
 <small>Wonen: r = 1,25 van 6 tot 9 uur (opwarmen), 1,0 van 9 tot 23 uur en 0,75 's nachts. Andere gebouwen: r = 1,0 binnen de openingstijden, 0,4 daarbuiten en 1,4 in het eerste uur na opening.</small></div>
 <p>Tapwater volgt een vast uurpatroon met ochtend- en avondpiek, met een seizoensvariatie van ±10% (meer in de winter). Over 2024 zijn er in De Bilt 42.101 graaduren ten opzichte van 15,5 °C, ofwel ongeveer 1.754 graaddagen. Het koudste kwartier was −7,3 °C.</p>
-<figure><img src="fig/f2_temp_cop.png" alt="Figuur 3. Links: daggemiddelde temperatuur in De Bilt in 2024 met de stookgrens. Rechts: COP van een lucht/water-warmtepomp volgens het model, voor drie labels. Bron: KNMI; bewerking HvA."><figcaption><b>Figuur 3.</b> Links: daggemiddelde temperatuur in De Bilt in 2024 met de stookgrens. Rechts: COP van een lucht/water-warmtepomp volgens het model, voor drie labels. Bron: KNMI; bewerking HvA.</figcaption></figure>
+<figure><img src="fig/f2_temp_cop.png" alt="Figuur 3. Links: daggemiddelde temperatuur in De Bilt in 2024 met de stookgrens. Rechts: COP van een lucht/water-warmtepomp volgens het model, voor drie labels. Bron: KNMI; eigen bewerking."><figcaption><b>Figuur 3.</b> Links: daggemiddelde temperatuur in De Bilt in 2024 met de stookgrens. Rechts: COP van een lucht/water-warmtepomp volgens het model, voor drie labels. Bron: KNMI; eigen bewerking.</figcaption></figure>
 <h2>Omrekening naar elektriciteit</h2>
 <p>Het elektrisch vermogen hangt af van het verwarmingssysteem (tabel 4). Voor een lucht/water-warmtepomp is de COP lineair in de buitentemperatuur, gecorrigeerd voor het label als maat voor de aanvoertemperatuur:</p>
 <div class="eq">COP(<i>T</i>) = min(5,2; max(1,5; (3,1 + 0,09 × <i>T</i>) × <i>f</i><sub>label</sub>))
@@ -265,7 +263,7 @@ p:has(+ .fiche),h2:has(+ .fiche){break-after:avoid}
 <tr><td>Thuis</td><td>profiel thuis</td><td>0,42 sessie per dag, 11 kW</td><td>na 15 uur: volgende ochtend rond 7:20; overdag na 3 tot 8 uur</td></tr>
 <tr><td>Werk</td><td>profiel werk</td><td>0,43 sessie per dag, gemiddeld over de week, 11 kW</td><td>na ongeveer 8,5 uur; bij aankomst na 10 uur rond 17:30</td></tr>
 <tr><td>Bezoek</td><td>profiel publiek</td><td>1,1 sessies per dag, 11 kW</td><td>na 1,5 tot 5 uur</td></tr></table>
-<figure><img src="fig/f7_laadpatronen.png" alt="Figuur 4. Gemiddelde werkdag per laadplek: ongestuurd laden in Energie Buurtlab (600 laadpunten) en het LIEV-profiel. Bron: ElaadNL via LIEV WP4; bewerking HvA."><figcaption><b>Figuur 4.</b> Gemiddelde werkdag per laadplek: ongestuurd laden in Energie Buurtlab (600 laadpunten) en het LIEV-profiel. Bron: ElaadNL via LIEV WP4; bewerking HvA.</figcaption></figure>
+<figure><img src="fig/f7_laadpatronen.png" alt="Figuur 4. Gemiddelde werkdag per laadplek: ongestuurd laden in Energie Buurtlab (600 laadpunten) en het LIEV-profiel. Bron: ElaadNL via LIEV WP4; eigen bewerking."><figcaption><b>Figuur 4.</b> Gemiddelde werkdag per laadplek: ongestuurd laden in Energie Buurtlab (600 laadpunten) en het LIEV-profiel. Bron: ElaadNL via LIEV WP4; eigen bewerking.</figcaption></figure>
 <p>Het aantal sessies en de energie per sessie bepalen hoe grillig de piek van een kleine groep is. De verblijfsduur bepaalt hoeveel er te verschuiven valt bij slim laden. Het profiel voor thuis is grillig, wat op een kleine onderliggende groep wijst.</p>
 <h2>7.5 Gelijktijdigheid</h2><figure><img src="fig/f5_gelijktijdigheid.png" alt="Figuur 5. Jaarpiek per laadpunt van 11 kW naar het aantal laadpunten: gemiddelde van zes trekkingen tot en met 20 laadpunten, twee trekkingen daarboven. Berekend met Energie Buurtlab."><figcaption><b>Figuur 5.</b> Jaarpiek per laadpunt van 11 kW naar het aantal laadpunten: gemiddelde van zes trekkingen tot en met 20 laadpunten, twee trekkingen daarboven. Berekend met Energie Buurtlab.</figcaption></figure>
 <p>Bij één laadpunt is de piek gelijk aan het volle vermogen. Bij 10 openbare laadpunten is de piek 6,4 kW per laadpunt, bij 100 nog 3,5 kW. Het gemiddelde ElaadNL-profiel geeft altijd 3,6 kW. Dat is te laag voor een kleine groep en klopt bij ongeveer 100 laadpunten. Bij thuisladen blijft het sessiemodel ook voor grote groepen boven het gemiddelde profiel.</p>
@@ -274,7 +272,7 @@ p:has(+ .fiche),h2:has(+ .fiche){break-after:avoid}
 <li><b>Netbewust:</b> tussen 16 en 21 uur is het vermogen begrensd (standaard 4 kW). Daarna laden alle auto's tegelijk verder op vol vermogen. De piek na 21 uur is een gevolg van dit beleid en staat er bewust in.</li>
 <li><b>Dynamisch:</b> elke sessie kiest de kwartieren met de laagste buurtbelasting binnen de verblijfsduur. Dit is een bovengrens, want het model kent de belasting vooraf.</li>
 <li><b>ElaadNL-profielen</b> (ongestuurd, netbewust, capaciteitspooling, V2G): één gemiddeld profiel voor alle laadpunten, ongeacht het gebouw. Zo rekent SlimLaden. De profielen zijn alleen op gemiddelde 1 en in lokale tijd gezet.</li></ul>
-<figure><img src="fig/f4_ev.png" alt="Figuur 6. Gemiddelde dag van de vier ElaadNL-profielen, als veelvoud van het jaargemiddelde. Bron: ElaadNL via LIEV WP4; bewerking HvA."><figcaption><b>Figuur 6.</b> Gemiddelde dag van de vier ElaadNL-profielen, als veelvoud van het jaargemiddelde. Bron: ElaadNL via LIEV WP4; bewerking HvA.</figcaption></figure>
+<figure><img src="fig/f4_ev.png" alt="Figuur 6. Gemiddelde dag van de vier ElaadNL-profielen, als veelvoud van het jaargemiddelde. Bron: ElaadNL via LIEV WP4; eigen bewerking."><figcaption><b>Figuur 6.</b> Gemiddelde dag van de vier ElaadNL-profielen, als veelvoud van het jaargemiddelde. Bron: ElaadNL via LIEV WP4; eigen bewerking.</figcaption></figure>
 <p>Ongestuurd en capaciteitspooling vallen op een gemiddelde dag vrijwel samen. Bij netbewust laden schuift het laden naar de late avond en nacht. Het V2G-profiel laadt vooral tussen 0 en 4 uur en levert tussen 16 en 21 uur terug.</p></section>
 <section class="ch"><h1><span class="n">8</span>Zonnepanelen</h1>
 <h2>8.1 Panelen die er nu liggen</h2>
@@ -296,7 +294,7 @@ p:has(+ .fiche),h2:has(+ .fiche){break-after:avoid}
 <li>De schuif voor zonnepanelen begint bij de panelen van nu. Erboven krijgt elk gebouw hetzelfde deel van zijn vrije kansrijke dak erbij, eronder gaat er overal evenveel af. Wat er nu ligt, blijft liggen, ook op een dak met meer belemmeringen.</li></ul></td></tr>
 <tr><th scope="row">Niet gedaan</th><td><ul><li>Ligging, helling en schaduw per dak zijn niet meegenomen. Alle panelen volgen hetzelfde profiel.</li>
 <li>Omvormers die kleiner zijn dan de panelen, uitval bij te hoge spanning en afschakelen bij negatieve prijzen zitten er niet in.</li></ul></td></tr></table>
-<figure><img src="fig/f3_pv.png" alt="Figuur 7. Gemiddeld dagprofiel van zon-PV in juni tot en met augustus, in de bron en in Energie Buurtlab, met de zonnestand in Amsterdam half juli. Bewerking HvA."><figcaption><b>Figuur 7.</b> Gemiddeld dagprofiel van zon-PV in juni tot en met augustus, in de bron en in Energie Buurtlab, met de zonnestand in Amsterdam half juli. Bewerking HvA.</figcaption></figure>
+<figure><img src="fig/f3_pv.png" alt="Figuur 7. Gemiddeld dagprofiel van zon-PV in juni tot en met augustus, in de bron en in Energie Buurtlab, met de zonnestand in Amsterdam half juli. Eigen bewerking."><figcaption><b>Figuur 7.</b> Gemiddeld dagprofiel van zon-PV in juni tot en met augustus, in de bron en in Energie Buurtlab, met de zonnestand in Amsterdam half juli. Eigen bewerking.</figcaption></figure>
 <p>Na de omzetting ligt het zwaartepunt van de zonnestroom in de zomer op 13:33 uur. De zon staat in Amsterdam dan rond 13:45 uur op haar hoogst.</p></section>
 <section class="ch"><h1><span class="n">9</span>Batterijen</h1>
 <table class="fiche"><tr><th scope="row">Data</th><td><ul><li>De capaciteit en het vermogen die je zelf invoert.</li><li>De day-ahead-prijs in Nederland in 2024, per uur.</li><li>Aannames: de batterij gebruikt 10 tot 90% van zijn capaciteit, met 96% rendement bij laden en bij ontladen.</li></ul></td></tr>
@@ -417,7 +415,7 @@ p:has(+ .fiche),h2:has(+ .fiche){break-after:avoid}
 <p>RVO (2024). <i>Kansrijke daken voor zonnestroom</i>.</p>
 <p>RVO (2025). <i>Nationaal Laadonderzoek 2025</i>. https://www.rvo.nl/sites/default/files/2025-09/Nationaal%20Laadonderzoek%202025.pdf</p>
 <p>Van de Sande, P., Danes, M., &amp; Dekker, T. (2017). ANDES: grid capacity planning using a bottom-up, profile-based load forecasting approach. <i>CIRED – Open Access Proceedings Journal</i>, 2017(1), 2097–2100.</p>
-<p>Wolbertus, R. e.a. (2026). <i>Energie Buurtlab</i> (broncode en profielen). Hogeschool van Amsterdam, Centre of Expertise City Net Zero. https://github.com/rickwol/buurtlab</p></section>
+<p>Wolbertus, R. e.a. (2026). <i>Energie Buurtlab</i> (broncode en profielen). https://github.com/rickwol/buurtlab</p></section>
 <section class="ch pb">
 <h1><span class="n">A</span>Bijlage: parameteroverzicht</h1>
 <table class="long"><caption><b>Tabel A1.</b> Parameters in Energie Buurtlab (stand december 2026)</caption>
