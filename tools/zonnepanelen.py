@@ -15,7 +15,7 @@ Per postcode (of groep postcodes):
 2. Vermogen: (teruglevering + eigen gebruik) / 900 kWh per kWp. Is minder dan de helft van de aansluitingen teruggevonden (nieuwbouw), dan telt
    de teruglevering naar verhouding mee.
 3. Welk dak panelen heeft, is niet bekend. Bedrijven met alleen een grote aansluiting vallen af, want die staan niet in het bestand. Het
-   vermogen gaat naar rato van BENUT over de daken: het deel van het geschikte dak dat in alle 143 gemeenten samen gemiddeld benut is (kleinste
+   vermogen gaat naar rato van BENUT over de daken: het deel van het geschikte dak dat in het hele gebied gemiddeld benut is (kleinste
    kwadraten, per postcode). Op een kleine aansluiting past hooguit 80 kWp. Binnen huizen, flats en bedrijven komt het daarna als hele
    installaties op een deel van de daken, langs de straat, zodat elk stuk straat op zijn eigen deel uitkomt.
 4. Het eigen gebruik telt op bij het verbruik van alle woningen of kleine bedrijven in de postcode, naar rato van hun verbruik.
