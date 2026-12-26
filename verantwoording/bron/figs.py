@@ -29,8 +29,8 @@ ax[0].set_ylabel('vermogen / jaargemiddelde (–)');fig.legend(*ax[0].get_legend
 fig.savefig('fig/f1_functies.png');plt.close()
 # F2 temperatuur + COP
 T=d.temp.values
-fig,ax=plt.subplots(1,2,figsize=(7.2,2.5),gridspec_kw={'width_ratios':[1.5,1]})
-dm=T.reshape(-1,96).mean(1);ax[0].plot(np.arange(365),dm,color=PUR,lw=1);ax[0].axhline(15.5,color=PINK,lw=1,ls='--');ax[0].text(5,17.6,'stookgrens 15,5 °C',color=DARK,fontsize=8)
+fig,ax=plt.subplots(1,2,figsize=(7.2,2.5),gridspec_kw={'width_ratios':[1.5,1],'wspace':.42})
+dm=T.reshape(-1,96).mean(1);ax[0].plot(np.arange(365),dm,color=PUR,lw=1);ax[0].axhline(15.5,color=PINK,lw=1,ls='--');ax[0].set_xlim(-5,366);ax[0].text(371,15.5,'stookgrens\n15,5 °C',color=DARK,fontsize=7.5,va='center')
 ax[0].set_title('Daggemiddelde temperatuur De Bilt, 2024',loc='left');ax[0].set_ylabel('°C');ax[0].set_xticks([0,91,182,274,364]);ax[0].set_xticklabels(['jan','apr','jul','okt','dec'])
 tt=np.linspace(-10,20,100)
 for lab,lf,col in [('A+',1.15,PUR),('C',1.0,TEAL),('E–G',.85,PINK)]:

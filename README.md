@@ -61,13 +61,13 @@ Vergelijking van de planningspiek met Liander (alleen stations in de lijst; perc
 
 | Gebied | Stations | Gemiddelde afwijking | Binnen 25% | Som, Liander = 1 | Laadpalen op het juiste station |
 |---|---|---|---|---|---|
-| Alle 143 gemeenten | 29.276 | 52 kW | 52% | 1,01 | 89% (steekproef van 8) |
-| Amsterdam | 2.189 | 85 kW | 46% | 0,85 | 88% |
-| Almere | 732 | 50 kW | 62% | 1,04 | 94% |
-| Nijmegen | 675 | 57 kW | 51% | 0,95 | 91% |
-| Haarlem | 334 | 79 kW | 52% | 0,91 | 86% |
+| Alle 143 gemeenten | 29.276 | 51 kW | 52% | 1,02 | 89% (steekproef van 8) |
+| Amsterdam | 2.189 | 85 kW | 46% | 0,86 | 88% |
+| Almere | 732 | 50 kW | 62% | 1,05 | 94% |
+| Nijmegen | 675 | 59 kW | 51% | 0,97 | 91% |
+| Haarlem | 334 | 80 kW | 52% | 0,93 | 86% |
 
-Per type station verschilt het sterk. Bij stations met meer dan 80% woningen ligt 72% binnen 25% van Liander, bij stations met vrijwel alleen bedrijven 25%. Het laden op het werk is 9,3 kWh per m²; de ElaadNL Outlook komt voor het hele Liander-gebied op 9,7. Het raster is hooguit 700 vakken van 12 m; oudere pakketten met 160 vakken houden hun raster.
+Per type station verschilt het sterk. Bij stations met meer dan 80% woningen ligt 74% binnen 25% van Liander, bij stations met vrijwel alleen bedrijven 25%. Het laden op het werk is 9,3 kWh per m²; de ElaadNL Outlook komt voor het hele Liander-gebied op 9,7. Het raster is hooguit 700 vakken van 12 m; oudere pakketten met 160 vakken houden hun raster.
 
 ## Startsituatie volgens het CBS
 
@@ -151,7 +151,7 @@ Een openbare laadpaal heeft twee laadpunten op één aansluiting van 3x25 A. Sam
 
 De profielen zijn gemiddelden van veel aansluitingen. Bij weinig aansluitingen valt de echte piek hoger uit. V is het jaarverbruik van een trafo in kWh, zonder laden.
 - **Verwachte piek** = (kwartierreeks + max(0; 0,055·√V − 0,0000318·V)) × 1,02. De toeslag vult aan tot de gemeten piek van groepen huishoudens (kwartiermetingen van 64 huishoudens, Zonnedael, Liander 2013). De 2% is het geschatte verlies in kabels en trafo bij de piek.
-- **Planningspiek** = kwartierreeks + 0,045·√V, en nooit lager dan de verwachte piek. De 0,045 is geijkt op de pieken van Liander voor 27.426 stations in 142 gemeenten. Bij 0,04 is de som van alle stations 0,985 en bij 0,05 1,026 maal die van Liander; de gemiddelde afwijking per station verschilt dan minder dan 1 kW.
+- **Planningspiek** = kwartierreeks + 0,045·√V, en nooit lager dan de verwachte piek. De 0,045 is geijkt op de pieken van Liander voor 27.426 stations met een piek vanaf 20 kW, in 142 gemeenten. Bij 0,04 is de som van alle stations 0,99 en bij 0,05 1,03 maal die van Liander; de gemiddelde afwijking per station verschilt dan ongeveer 1 kW.
 
 De piek in de open data van Liander is geen meting, maar een waarde die Liander uit de aansluitingen berekent, volgens de beschrijving van de dataset met "de methodiek die gebruikt wordt voor netinpassing". Hij ligt ongeveer 15% boven wat gemeten huishoudprofielen geven. Vergelijk hem daarom met de planningspiek. De uitkomst per gebied staat onder *Gemeenten*. Per trafo blijft de onzekerheid groot. De grootste restfouten zijn grote klanten en stations waar het net anders openstaat dan geschat.
 
