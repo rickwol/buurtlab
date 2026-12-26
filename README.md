@@ -25,12 +25,12 @@ De [verantwoording](verantwoording/verantwoording-buurtlab.pdf) werkt dit per on
 | Onderdeel | Data | Bewerking | Niet gedaan |
 |---|---|---|---|
 | Gebouwen | BAG via PDOK, december 2026 | Vervallen adressen eruit; samengevoegd tot rijen, flats en een blok per functie | Leegstand; controle van functie en oppervlakte |
-| Basisverbruik, hoeveel | Liander, verbruik kleine aansluitingen per postcode, 1 januari 2026; CBS-verbruik per woning, 2023; kentallen per m² | Laadpalen en warmtepompen eraf, rest verdeeld over bedrijven en woningen; eigen zonnestroom erbij | Meting per pand; verbruik van grote klanten; correctie voor weer of jaar |
+| Basisverbruik, hoeveel | Liander, verbruik en teruglevering van kleine aansluitingen per postcode, 1 januari 2026; CBS-verbruik per woning, 2023; kentallen per m² | Laadpalen en warmtepompen eraf, rest verdeeld over bedrijven en woningen; eigen zonnestroom erbij | Meting per pand; verbruik van grote klanten; correctie voor weer of jaar |
 | Basisverbruik, wanneer | Woningen: standaardprofielen NEDU 2024 (nu MFFBAS). Andere functies: LIEV WP4 | Drie NEDU-profielen gewogen samengevoegd; alles op gemiddelde 1 en in lokale tijd | Verschil binnen een functie; het echte weer van 2024 |
 | Verwarming | Labels (EP-Online via RIVM), CBS Kerncijfers 2024, temperatuur De Bilt 2024 | Warmtevraag naar label en oppervlakte, geschaald op het gasverbruik in de buurt; COP naar temperatuur | Gemeten warmteprofielen; regeling en ontdooien; warmtepompen die er nu al in bedrijven staan |
 | Laden, nu | Liander, laadpuntenlijst januari 2026; aandeel elektrisch uit SlimLaden; auto's van het CBS | Elke laadpaal hetzelfde gemiddelde verbruik, op zijn eigen trafo | Echt verbruik per laadpaal; thuisladen van nu apart |
 | Laden, extra auto's | Nationaal Laadonderzoek 2025; ElaadNL Outlook Mobiliteit 2026; laadprofielen ElaadNL (LIEV WP4) | Laadplek naar type gebouw; aankomstkansen uit de profielen; losse sessies | Gemeten laadsessies; snelladers, depots |
-| Zonnepanelen | CBS, aandeel woningen met panelen 2024; zonprofiel LIEV WP4; 3DBAG; RVO Kansrijke daken 2024 | 3,5 kWp per huis en 1 kWp per appartement; dakoppervlak naar kWp | Ligging en schaduw per dak; panelen die nu op bedrijven liggen |
+| Zonnepanelen | Liander, teruglevering van kleine aansluitingen per postcode, 1 januari 2026; zonprofiel LIEV WP4; 3DBAG; RVO Kansrijke daken 2024 | Teruglevering plus eigen gebruik naar kWp; binnen de postcode verdeeld naar geschikt dak en belemmeringen | Panelen achter grote aansluitingen; ligging en schaduw per dak |
 | Batterijen | Day-ahead-prijs 2024 | Geen | Batterijen die er nu al staan; veroudering, tarieven |
 | Trafo's | Liander, knelpuntenlijst en laadpuntenlijst januari 2026, kabelkaart december 2026 | Goedkoopste kabelroute per pand, laadpalen als houvast | Open punten in het net; netberekening |
 | Stroom in beeld | Liander, kabelkaart december 2026; de trafo per gebouw; dakvormen uit 3DBAG | Per trafo de kortste route langs de kabels naar elk pand; per kabel de som van de gebouwen erachter | Huisaansluitingen; spanning, verlies en hoe vol een kabel zit |
@@ -55,20 +55,20 @@ De kaart en het zoeken beslaan het Liander-gebied: 131 gemeenten, plus 54 buurte
 
 De keuzelijst komt uit `buurtlab-data/gebieden.json`. Een gemeente toevoegen:
 1. Bouw de buurtpakketten in `buurtlab-data` (Actions, *Buurtpakketten bouwen*).
-2. Draai per gemeente, met de bestanden van Liander en de datarepo van die gemeente: `tools/koppel_trafos.py --gemeente GM0268 --pakketten ../buurtlab-data/pakketten --uit ../buurtlab-data/koppeling …` en `tools/registerverbruik.py --gemeente GM0268 --pakketten ../buurtlab-data/pakketten --uit ../buurtlab-data/verbruik …`.
+2. Draai per gemeente, met de bestanden van Liander en de datarepo van die gemeente: `tools/koppel_trafos.py --gemeente GM0268 --pakketten ../buurtlab-data/pakketten --uit ../buurtlab-data/koppeling …` en `tools/registerverbruik.py --gemeente GM0268 --pakketten ../buurtlab-data/pakketten --uit ../buurtlab-data/verbruik …`, en daarna `tools/zonnepanelen.py` met dezelfde `--gemeente`, `--pakketten`, `--uit` en `--cache`.
 3. Draai `tools/kabelroutes.py --gemeente GM0268 --koppeling ../buurtlab-data/koppeling --pakketten ../buurtlab-data/pakketten --uit ../buurtlab-data/kabels --cache …`, met dezelfde cache als bij `koppel_trafos.py`. Doe dat opnieuw als de koppeling verandert.
 4. Draai daarna `tools/msr_gebieden.py --gemeente GM0268`, ook voor de buurgemeenten. Een station dat panden in twee gemeenten voedt, staat alleen bij de gemeente met de meeste panden. Amsterdam vraagt ongeveer 6 GB geheugen.
 5. Draai `tools/gebieden.py`.
 
-Vergelijking van de planningspiek met Liander (alleen stations in de lijst; percentages vanaf 20 kW):
+Vergelijking van de planningspiek met Liander (alleen stations in de lijst; percentages vanaf 20 kW). Liander geeft de piek van de levering door het net; teruglevering telt dus niet mee:
 
 | Gebied | Stations | Gemiddelde afwijking | Binnen 25% | Som, Liander = 1 | Laadpalen op het juiste station |
 |---|---|---|---|---|---|
-| Alle 143 gemeenten | 29.276 | 51 kW | 52% | 1,02 | 89% (steekproef van 8) |
-| Amsterdam | 2.189 | 85 kW | 46% | 0,86 | 88% |
-| Almere | 732 | 50 kW | 62% | 1,05 | 94% |
-| Nijmegen | 675 | 59 kW | 51% | 0,97 | 91% |
-| Haarlem | 334 | 80 kW | 52% | 0,93 | 86% |
+| Alle 143 gemeenten | 29.276 | 52 kW | 52% | 1,02 | 89% (steekproef van 8) |
+| Amsterdam | 2.189 | 86 kW | 47% | 0,85 | 88% |
+| Almere | 732 | 51 kW | 61% | 1,05 | 94% |
+| Nijmegen | 675 | 59 kW | 51% | 0,96 | 91% |
+| Haarlem | 334 | 80 kW | 51% | 0,92 | 86% |
 
 Per type station verschilt het sterk. Bij stations met meer dan 80% woningen ligt 74% binnen 25% van Liander, bij stations met vrijwel alleen bedrijven 25%. Het laden op het werk is 9,3 kWh per m²; de ElaadNL Outlook komt voor het hele Liander-gebied op 9,7. Het raster is hooguit 700 vakken van 12 m; oudere pakketten met 160 vakken houden hun raster.
 
@@ -91,7 +91,8 @@ Bij het importeren zet Energie Buurtlab de woningen op de CBS Kerncijfers wijken
 
   De specifieke warmtevraag per label, het warme water en de sessieparameters van het laden zijn ook aannames.
 - Warmtevraag: geschaald op het gasverbruik per gaswoning (8,8 kWh per m³, 95% rendement, 37 m³ voor koken), alleen als 20% of meer op gas zit.
-- Zonnepanelen en auto's per woning.
+- Auto's per woning.
+- Zonnepanelen, alleen als een buurt geen registerbestand heeft: het percentage woningen met panelen, met 3,5 kWp per huis en 1 kWp per appartement.
 
 Ontbreekt een cijfer, dan gelden de kentallen. Netbewust laden toont bewust de piek die ontstaat als alle auto's na 21 uur hervatten.
 
@@ -100,7 +101,7 @@ Ontbreekt een cijfer, dan gelden de kentallen. Netbewust laden toont bewust de p
 Schuifjes die de hele buurt aanpassen. Bij het inladen staan ze op de huidige situatie.
 - **Elektrische auto's:** aandeel van de auto's per woning.
 - **Verwarming van de woningen:** een schuifje per optie (cv-ketel, hybride, lucht/water, bodem, warmtenet, elektrisch), samen altijd 100%. De cv-ketel vangt het verschil op; staat die op 0%, dan passen de andere opties zich naar verhouding aan. Alleen wat nodig is gaat over, per blok in zijn geheel: een warmtenet eerst in de grootste flats, warmtepompen eerst in de best geïsoleerde en nieuwste woningen. Winkels, kantoren en bedrijven pas je per gebouw aan.
-- **Zonnepanelen:** aandeel van het geschikte of kansrijke dak.
+- **Zonnepanelen:** deel van het kansrijke dak. De schuif begint bij de panelen van nu. Schuif je omhoog, dan krijgt elk gebouw hetzelfde deel van zijn vrije kansrijke dak erbij; wat er ligt, blijft liggen, ook op een dak met meer belemmeringen. Schuif je omlaag, dan gaat er overal evenveel af. Een dak is kansrijk bij hooguit één belemmering volgens RVO; die grens kun je aanpassen.
 - **Buurtbatterij:** schuif de capaciteit omhoog en de batterij staat er, bij de zwaarst belaste trafo. Bij peak shaving zonder eigen doel zoekt de app het laagste vermogen waaronder de batterij de buurtpiek het hele jaar kan houden. Dat is met kennis van het hele jaar vooraf, dus een bovengrens.
 
 ## Stroom per pand (aansluitingenregister)
@@ -110,15 +111,42 @@ Schuifjes die de hele buurt aanpassen. Bij het inladen staan ze op de huidige si
 2. Wat na de woningen (CBS 2023, per postcode-6) overblijft, is voor de bedrijven. Past hun geschatte verbruik daar niet in, dan krijgt het grootste adres een grote aansluiting, tot de rest past.
 3. De rest gaat naar de woningen, naar rato van hun geschatte verbruik. Daar zit ook het gezamenlijke verbruik van woongebouwen in.
 
-**Zonnestroom die woningen zelf gebruiken.** Het register geeft het verbruik van het net. Stroom van het eigen dak zit daar niet in. Volgens de standaardprofielen van NEDU vragen woningen met teruglevering op winteravonden en 's nachts per kWh van het net ongeveer 1,4 keer zoveel als andere woningen. Dat past bij een eigen gebruik van een derde van de opbrengst. De app telt daarom bij het verbruik per woning op: 1/3 x 900 kWh per kWp x het aandeel woningen met zonnepanelen (CBS), met 3,5 kWp per huis en 1 kWp per appartement (`eigenZon` in `app.js`). Alle woningen kunnen dan hetzelfde profiel gebruiken, en de zon in de app haalt het eigen gebruik er overdag weer af.
+**Zonnestroom die mensen zelf gebruiken.** Het register geeft het verbruik van het net. Stroom van het eigen dak zit daar niet in. Bij het verbruik komt daarom een derde van de opbrengst van de panelen die er nu liggen (zie *Zonnepanelen van nu*). Alle woningen kunnen dan hetzelfde profiel gebruiken, en de zon in de app haalt het eigen gebruik er overdag weer af. Drie bronnen wijzen op ongeveer een derde:
+- **Standaardprofielen van NEDU:** woningen met teruglevering vragen op winteravonden en 's nachts per kWh van het net ongeveer 1,4 keer zoveel als andere woningen.
+- **Gemeten buurtprofielen:** in 129 Amsterdamse woonbuurten (oktober 2025 tot en met september 2026) is de afname overdag 0,46 kWh lager per kWh teruglevering, met een standaardfout van 0,03. Bij een derde van de opbrengst hoort 0,50.
+- **Kwartiermetingen van 64 huishoudens** (Zonnedael 2013) met het zonprofiel van de app: 34% als de panelen evenveel opwekken als het huishouden verbruikt.
 
 Grote aansluitingen staan niet in het register; hun verbruik blijft een schatting met de kentallen hierboven. Het verbruik per pand is een verdeling van een postcodetotaal, geen meting. De stroom voor warmtepompen zit in het register en gaat er in de app weer af, omdat het model warmte apart rekent.
 
-Verversen (het bestand staat op de open-datapagina van Liander; dit en de laadpuntenlijst niet in de repo zetten):
+Verversen (de bestanden staan op de open-datapagina van Liander; zet ze niet in de repo, en de laadpuntenlijst ook niet):
 ```
 pip install numpy pandas shapely
 python3 tools/registerverbruik.py --kv verbruiksdata-kv-2026.csv --laadpaal laadpaal.csv --pakketten ../buurtlab-data/pakketten
+python3 tools/zonnepanelen.py --tl terugleverdata-kv-2026.csv --pakketten ../buurtlab-data/pakketten
 ```
+
+## Zonnepanelen van nu
+
+`tools/zonnepanelen.py` schat per pand hoeveel zonnepanelen er nu liggen. Bron: Liander, *Terugleverdata kleine aansluitingen* 2026, de verwachte teruglevering per jaar van alle kleine aansluitingen (hooguit 3x80 A), per postcode-6. Postcodes met minder dan 10 aansluitingen zijn samengevoegd. Per postcode of groep postcodes:
+1. Het eigen gebruik erbij, want dat meet Liander niet: een derde van de opbrengst, dus de helft van de teruglevering, en hooguit 60% van het verbruik van het net.
+2. Gedeeld door 900 kWh per kWp geeft dat het vermogen. In het hele gebied is het 5.421 MWp op 1,1 miljoen panden. Zijn in een postcode minder dan de helft van de aansluitingen teruggevonden (vaak nieuwbouw), dan telt de teruglevering naar verhouding mee.
+3. Welk dak panelen heeft, is niet bekend. Het vermogen gaat over de daken naar rato van het deel van het geschikte dak dat in alle 143 gemeenten samen gemiddeld benut is:
+
+   | Soort pand | Hooguit 1 belemmering (RVO) | 2 of meer |
+   |---|---|---|
+   | Huis, tot 8 kWp per woning | 31% | 11% |
+   | Flat, tot 1,5 kWp per woning | 12% | 6% |
+   | Bedrijf, tot 55 kWp per adres | 9% | 9% |
+
+4. Binnen huizen, flats en bedrijven komt het als hele installaties op een deel van de daken, verspreid langs de straat: 4 kWp per woning in een huis, 1 kWp per woning in een flat en 30 kWp op een bedrijf, of minder als het dak kleiner is.
+5. Het eigen gebruik telt op bij het verbruik van alle woningen of kleine bedrijven in die postcode.
+
+Op een adres komt hooguit 80 kWp, ongeveer wat een kleine aansluiting aankan. Bedrijven met alleen een grote aansluiting staan niet in het bestand; hun panelen ontbreken. Adressen zonder postcode in het bestand (ongeveer 1%) krijgen het gemiddelde voor hun soort dak. Welk huis panelen heeft, is dus een schatting; het totaal per postcode volgt uit Liander.
+
+Toetsen:
+- **Teruglevering per buurt:** in 114 Amsterdamse woonbuurten is de teruglevering in het model mediaan 2% hoger dan gemeten (Energiegebiedsprofielen, oktober 2025 tot en met september 2026). Bij 80% van de buurten ligt de teruglevering in het model tussen 28% onder en 12% boven de meting.
+- **Verdeling over de daken:** verdeel je vijf postcodegroepen samen met deze percentages, dan komt 20% van het vermogen bij de verkeerde postcode terecht. Gelijk verdelen over de woningen geeft 23%.
+- **Hoogste teruglevering:** in 25 woonbuurten met een gemeten netto teruglevering vanaf 50 kW komt het model mediaan 20% te hoog uit, en opgeteld 10%. Alle panelen volgen hetzelfde zonprofiel, terwijl ze in het echt in verschillende richtingen liggen.
 
 ## Openbare laadpalen
 
@@ -154,7 +182,7 @@ Een openbare laadpaal heeft twee laadpunten op één aansluiting van 3x25 A. Sam
 
 De profielen zijn gemiddelden van veel aansluitingen. Bij weinig aansluitingen valt de echte piek hoger uit. V is het jaarverbruik van een trafo in kWh, zonder laden.
 - **Verwachte piek** = (kwartierreeks + max(0; 0,055·√V − 0,0000318·V)) × 1,02. De toeslag vult aan tot de gemeten piek van groepen huishoudens (kwartiermetingen van 64 huishoudens, Zonnedael, Liander 2013). De 2% is het geschatte verlies in kabels en trafo bij de piek.
-- **Planningspiek** = kwartierreeks + 0,045·√V, en nooit lager dan de verwachte piek. De 0,045 is geijkt op de pieken van Liander voor 27.426 stations met een piek vanaf 20 kW, in 142 gemeenten. Bij 0,04 is de som van alle stations 0,99 en bij 0,05 1,03 maal die van Liander; de gemiddelde afwijking per station verschilt dan ongeveer 1 kW.
+- **Planningspiek** = kwartierreeks + 0,04·√V, en nooit lager dan de verwachte piek. De 0,04 is geijkt op de pieken van Liander voor 27.482 stations met een piek vanaf 20 kW, in 142 gemeenten. Bij 0,035 is de som van alle stations 0,99 en bij 0,045 1,03 maal die van Liander; de gemiddelde afwijking per station verschilt dan ongeveer 1 kW.
 
 De piek in de open data van Liander is geen meting, maar een waarde die Liander uit de aansluitingen berekent, volgens de beschrijving van de dataset met "de methodiek die gebruikt wordt voor netinpassing". Hij ligt ongeveer 15% boven wat gemeten huishoudprofielen geven. Vergelijk hem daarom met de planningspiek. De uitkomst per gebied staat onder *Gemeenten*. Per trafo blijft de onzekerheid groot. De grootste restfouten zijn grote klanten en stations waar het net anders openstaat dan geschat.
 
@@ -166,14 +194,14 @@ Een tweede rekenwijze voor het basisverbruik, om naast de gewone te leggen (knop
 - `tools/klantmodel.py` bewaart per functie de verwachting en de spreiding per kwartier in `profielen/klantmodel.bin` (1 MB, wordt pas geladen als je het klantmodel aanzet).
 - De band in de grafiek is 5 tot 95% per kwartier. De jaarpiek is de waarde waar met 50% kans geen enkel kwartier boven komt (gammaverdeling). Tegen 40 trekkingen per station op 239 stations in vier gemeenten: mediaan 1,00, bij woningen 0,96 tot 1,01, bij zakelijk mediaan 1,10.
 
-| 8.405 stations in 12 gemeenten | Reeks 2024 | Verwacht | Planning | Klantmodel |
+| 8.867 stations in 12 gemeenten | Reeks 2024 | Verwacht | Planning | Klantmodel |
 |---|---|---|---|---|
-| Som, Liander = 1 | 0,78 | 0,90 | 0,95 | 1,04 |
-| Meer dan 80% wonen | 0,81 | 0,94 | 0,98 | 0,95 |
-| Gemengd | 0,75 | 0,87 | 0,92 | 0,99 |
-| Minder dan 10% wonen | 0,81 | 0,95 | 1,00 | 1,38 |
-| Gemiddelde afwijking | 68 kW | 61 kW | 61 kW | 69 kW |
-| Binnen 25% | 44% | 51% | 51% | 49% |
+| Som, Liander = 1 | 0,80 | 0,93 | 0,96 | 1,07 |
+| Meer dan 80% wonen | 0,82 | 0,95 | 0,97 | 0,97 |
+| Gemengd | 0,78 | 0,90 | 0,94 | 1,03 |
+| Minder dan 10% wonen | 0,85 | 0,99 | 1,04 | 1,45 |
+| Gemiddelde afwijking | 66 kW | 61 kW | 62 kW | 71 kW |
+| Binnen 25% | 44% | 49% | 49% | 46% |
 
 Het klantmodel is niet op Liander geijkt en vervangt de planningspiek niet: per station is het niet beter en bij vooral bedrijven te hoog.
 
@@ -187,8 +215,8 @@ Het klantmodel is niet op Liander geijkt en vervangt de planningspiek niet: per 
 | Avond in het weekend, werkdag = 1 | 0,98 | 1,01 | 1,16 | 1,03 |
 | Avond met Kerst, werkdag in januari = 1 | 0,92 | 1,08 | 1,25 | 1,01 |
 | Nacht op een werkdag in januari, jaargemiddelde = 1 | 0,70 | 0,60 | 0,65 | 0,51 |
-| Jaarpiek te hoog (mediaan) | | 4% | 13% | 13% |
-| Buurten met een jaarpiek binnen 10% | | 84% | 40% | 31% |
+| Jaarpiek te hoog (mediaan) | | 4% | 14% | 14% |
+| Buurten met een jaarpiek binnen 10% | | 81% | 26% | 24% |
 
 ## Trafo per gebouw
 
@@ -223,7 +251,7 @@ De knop *Stroom afspelen* staat bij de grafiek en in het 3D-beeld. De tijd loopt
 - **Kabels:** `tools/kabelroutes.py` zoekt per station de goedkoopste route langs de laagspanningskabels van Liander (open data, CC BY 4.0) naar elk pand en elke laadpaal, met dezelfde kosten als `koppel_trafos.py`. Alle routes van een station samen vormen een boom. Bochten kleiner dan 0,7 m vervallen.
 - **Stroom per kabel:** de som van de gebouwen achter dat punt, met dezelfde kwartierreeksen als de grafiek. De som bij het station is precies de nettolijn van die trafo in de grafiek, dus zonder toeslag voor toeval en zonder netverlies. Tussen twee kwartieren loopt de waarde in een rechte lijn. Een blok van meer panden is gelijk over zijn panden verdeeld.
 - **Van kabel naar gebouw:** een rechte lijn, want huisaansluitingen staan niet op de kabelkaart.
-- **Zonnepanelen:** welk dak in een blok panelen heeft, is niet bekend. De panelen liggen op de grootste geschikte daken, tot het vermogen op is. Het gekleurde vlak op het dak is het oppervlak dat bij het vermogen hoort (0,2 kWp per m²).
+- **Zonnepanelen:** welk dak in een blok panelen heeft, is niet bekend. De panelen liggen op de grootste kansrijke daken, bij huizen eerst 4 kWp per woning, tot het vermogen van het blok op is. Het gekleurde vlak op het dak is het oppervlak dat bij het vermogen hoort (0,2 kWp per m²).
 - **Route onbekend:** ligt een pand verder dan 100 m van de kabels van zijn trafo, dan staat het niet in beeld. Het telt wel mee bij de trafo. Dat is 4,6% van de panden in de 143 gemeenten: 0,8% in Amsterdam, en veel meer in het buitengebied, waar kleine stations in het model ontbreken.
 - **Eigen ontwerp:** zonder kabelkaart loopt er een getekende hoofdkabel door de straten van het kavelgrid.
 
@@ -256,7 +284,7 @@ De app zelf staat in deze repo. Alles per buurt, MSR en gemeente staat in [buurt
 - `profielen/ev_msr.json`: per MSR uit SlimLaden `[lon, lat, adrespunten (max 100), EV's, personenauto's]`
 - `buurtlab-data/koppeling/<buurtcode>.json`: `t` = trafo's `[stationsnummer, lon·1e5, lat·1e5, capaciteit kW, NBL kW, jaarpiek kW, naam, aantal transformatoren]`, `p` = per pand het volgnummer in `t`; negatief (−1 = nummer 0) als de trafo uit laadpaaldata volgt, `k` = panden waar een middenspanningskabel eindigt, `n` = nieuwbouw zonder bekende trafo, `l` = openbare laadpalen `[volgnummer in t, lon·1e5, lat·1e5]`. Stations buiten de lijst hebben capaciteit, piek en aantal 0
 - `buurtlab-data/kabels/<buurtcode>.json`: `o` = punt in de buurt `[lon·1e6, lat·1e6]`, `t` = per station `[x, y, tak, tak, …]` in stappen van 2e-6 graad vanaf `o`. Een tak is `[begin, dx, dy, dx, dy, …]`: `begin` is het nummer van het punt waar hij begint (0 = het station), en elk volgend punt krijgt het volgende nummer
-- `buurtlab-data/verbruik/<buurtcode>.json`: `w` = kWh per woning per pand, `u` = per pand en functie `[kWh kleine aansluitingen, kWh grote aansluitingen, m² grote aansluitingen]`
+- `buurtlab-data/verbruik/<buurtcode>.json`: `w` = kWh per woning per pand, `u` = per pand en functie `[kWh kleine aansluitingen, kWh grote aansluitingen, m² grote aansluitingen, kWh eigen zonnestroom kleine aansluitingen]` (het laatste getal alleen als het er is), `z` = kWp zonnepanelen per pand, `e` = kWh eigen zonnestroom per woning per pand
 - `buurtlab-data/msr/{lon*20}_{lat*20}.json`: MSR's per kaarttegel `[id, lon·1e5, lat·1e5, capaciteit kW, NBL kW, piek kW, naam, aantal transformatoren, adrespunten als offsets]`, uit SlimLaden gekoppeld aan het dichtstbijzijnde Liander-station (≤200 m); alleen nog gebruikt zonder koppelbestand
 - `profielen/klantmodel.bin` en `.json`: verwachting en spreiding per functie voor het klantmodel, uint16 per kwartier (`tools/klantmodel.py`)
 - `profielen/trafos_liander.json`: per buurtcode `[aantal trafo's, capaciteit kW, NBL kW, som van de pieken kW]`, geteld op ligging binnen de CBS-buurten 2025 (de buurtcodes in het Liander-bestand zijn deels verouderd)
