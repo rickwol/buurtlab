@@ -168,7 +168,7 @@ function sessions(o,idx){
    else{for(let j=0;j<2;j++)if(r()<.5625*w){const a=komt(L,d,r);s.push([a,a+1.5+r()*3.5,m*kwhY/(365*1.125)])}s.sort((x,y)=>x[0]-y[0])}
    for(const [a,dp,e0,ks] of s){let aq=Math.max(d*QD+Math.round(a*4),busy);const dq=Math.min(Q,d*QD+Math.round(dp*4));if(aq>=dq)continue;
     const vd=d*QD+Math.round(dp*4); // sessies die over de jaargrens lopen: alleen het deel binnen het rekenjaar
-    const k=ks||kw,e=Math.min((ks?e0:e0*(.5+r()))*(vd>Q?(Q-aq)/(vd-aq):1),k*(dq-aq)*DT);out.push([aq,dq,e,k,idx]);busy=dq}}
+    const k=ks||kw,e=Math.min((ks?e0:e0*(.5+r()))*(vd>Q?(Q-aq)/(vd-aq):1),k*(dq-aq)*DT);out.push([aq,dq,e,k,straat?p>>1:-1]);busy=dq}}
   if(straat)for(let z=0,L=out.slice(i0);z<4;z++){const f=kwhY/L.reduce((t,x)=>t+x[2],0);for(const x of L)x[2]=Math.min(x[2]*f,x[3]*(x[1]-x[0])*DT)}}
  return out}
 /* Grote utiliteit heeft meestal een eigen klanttrafo op het middenspanningsnet en belast de buurttrafo dan niet.
@@ -187,13 +187,20 @@ const NIEUW='nieuw'; // verzamelpunt voor nieuwbouw waarvan de trafo nog niet in
 let SES=new Map(),SES2=null;
 const sesKey=o=>[o.id,o.type,o.lp,o.lpkw,o.evkwh,o.gebruik,o.lpo].join('|');
 function sessies(o){const k=sesKey(o);let v=SES.get(k);if(!v){v=sessions(o,0);SES.set(k,v)}if(SES2)SES2.set(k,v);return v}
-function chargeDirect(s,arr,capFn){let[aq,dq,e,kw]=s;for(let q=aq;q<dq&&e>1e-9;q++){const p=capFn?capFn(q,kw):kw,add=Math.min(e,p*DT);arr[q]+=add/DT;e-=add}}
+/* Een openbare laadpaal heeft twee laadpunten op één aansluiting van 3x25 A. Samen kunnen ze dus 17,25 kW leveren, niet 2 x 11 kW.
+   Het vijfde veld van een sessie is het nummer van de paal binnen het object (-1: geen gedeelde aansluiting). De sessies staan op volgorde van
+   laadpunt: het eerste laadpunt van een paal krijgt zijn vermogen, het tweede wat er over is, en laadt dan langer door. */
+const PAAL_KW=3*230*25/1000,pbuf=new Float32Array(35040);
+function chargeDirect(ss,arr,capFn){let van=0,nr=-1;const wis=t=>{for(let k=van;k<t;k++)pbuf.fill(0,ss[k][0],ss[k][1]);van=t};
+ for(let k=0;k<ss.length;k++){let[aq,dq,e,kw,paal]=ss[k];if(paal!==nr){wis(k);nr=paal}
+  for(let q=aq;q<dq&&e>1e-9;q++){let p=capFn?capFn(q,kw):kw;if(paal>=0)p=Math.min(p,PAAL_KW-pbuf[q]);const add=Math.min(e,p*DT);arr[q]+=add/DT;if(paal>=0)pbuf[q]+=add/DT;e-=add}}
+ wis(ss.length)}
 // valley filling: neem steeds het kwartier met de laagste buurtbelasting (bij gelijke stand het vroegste). Een sessie heeft
 // maar enkele kwartieren nodig, dus telkens het minimum zoeken is sneller dan alles sorteren
 const gebruikt=new Uint8Array(400);
-function chargeValley(s,put,L){const[aq,dq,e0,kw]=s,n=dq-aq;let e=e0;gebruikt.fill(0,0,n);
+function chargeValley(s,put,L,U){const[aq,dq,e0,kw]=s,n=dq-aq;let e=e0;gebruikt.fill(0,0,n);
  for(let k=0;k<n&&e>1e-9;k++){let b=-1,m=Infinity;for(let i=0;i<n;i++)if(!gebruikt[i]&&L[aq+i]<m){m=L[aq+i];b=i}if(b<0)break;
-  gebruikt[b]=1;const add=Math.min(e,kw*DT);put(aq+b,add/DT);L[aq+b]+=add/DT;e-=add}}
+  gebruikt[b]=1;const add=Math.min(e,(U?Math.min(kw,PAAL_KW-U[aq+b]):kw)*DT);if(add<=0)continue;if(U)U[aq+b]+=add/DT;put(aq+b,add/DT);L[aq+b]+=add/DT;e-=add}}
 function battery(b,L){
  const kwh=Math.max(1,+b.kwh),pmax=Math.max(0,+b.kw),smin=kwh*.1,smax=kwh*.9,E=.96,out=new Float32Array(Q);
  const doel=+b.doel>0?+b.doel:(state.trafo||400)*.9,chg=doel*.8;let soc=kwh*.5;
@@ -244,7 +251,7 @@ function syncControls(){$('#trafo').value=state.trafo;$('#strat').value=state.st
    voor basis en warmte. Verwacht: aangevuld tot de gemeten piek van groepen huishoudens, 0,00022·V + 0,055·√V (64 woningen, Zonnedael,
    Liander 2013), plus 2% verlies in kabels en trafo.
    Planning: een ruimere toeslag, zo gekozen dat de uitkomst past bij de pieken die Liander zelf per station berekent. */
-const VERLIES=1.02,CPLAN=.07;
+const VERLIES=1.02,CPLAN=.05; // geijkt op 27.426 stations van Liander in 142 gemeenten
 const toeval=V=>Math.max(0,.055*Math.sqrt(V)-.0000544*V),verwacht=(pk,V)=>(pk+toeval(V))*VERLIES,planning=(pk,V)=>pk+CPLAN*Math.sqrt(V);
 const nbCap=()=>{const nb=+state.nbkw||0;return(q,kw)=>{const h=(q%QD)>>2;return h>=16&&h<21?Math.min(kw,nb):kw}};
 let somT;
@@ -259,11 +266,11 @@ function recompute(){
  for(const g of all){if(!g.no)continue;const{b,h,p}=g;for(let q=0;q<Q;q++){T.base[q]+=b[q];T.heat[q]+=h[q];T.pv[q]+=p[q]}}
  const L0=F();for(let q=0;q<Q;q++)L0[q]=T.base[q]+T.heat[q]-T.pv[q];
  // 2. laden
- SES2=new Map();const evo=objs.filter(o=>o.lp>0),evRef=F(),dyn=st==='dynamisch'?new Map():null;for(const o of evo){const l=sessies(o);if(!kset.has(o.id))for(const s of l)chargeDirect(s,evRef)}SES=SES2;SES2=null;
+ SES2=new Map();const evo=objs.filter(o=>o.lp>0),evRef=F(),dyn=st==='dynamisch'?new Map():null;for(const o of evo){const l=sessies(o);if(!kset.has(o.id))chargeDirect(l,evRef)}SES=SES2;SES2=null;
  if(prof){for(const g of alk)g.k=0;for(const o of evo)grp(o).k+=o.lp*o.evkwh/8760;for(const g of alk)if(g.k)for(let q=0;q<Q;q++)g.e[q]=g.k*prof[q]}
- else if(dyn){const ss=[];for(const o of evo){dyn.set(o.id,[]);for(const s of sessies(o))ss.push([s,o])}ss.sort((a,b)=>a[0][0]-b[0][0]);const L=L0.slice(),LK=KL.b.map((v,q)=>v+KL.h[q]-KL.p[q]);
-  for(const[s,o]of ss){const e=grp(o).e,d=dyn.get(o.id);chargeValley(s,(q,p)=>{e[q]+=p;d.push(q,p)},kset.has(o.id)?LK:L)}}
- else for(const o of evo){const e=grp(o).e;for(const s of sessies(o))chargeDirect(s,e,capFn)}
+ else if(dyn){const ss=[];for(const o of evo){dyn.set(o.id,[]);for(const s of sessies(o))ss.push([s,o])}ss.sort((a,b)=>a[0][0]-b[0][0]);const L=L0.slice(),LK=KL.b.map((v,q)=>v+KL.h[q]-KL.p[q]),PU=new Map(); // PU: belasting per laadpaal
+  for(const[s,o]of ss){const e=grp(o).e,d=dyn.get(o.id),pn=s[4]<0?null:o.id+'|'+s[4];if(pn&&!PU.has(pn))PU.set(pn,F());chargeValley(s,(q,p)=>{e[q]+=p;d.push(q,p)},kset.has(o.id)?LK:L,pn&&PU.get(pn))}}
+ else for(const o of evo){chargeDirect(sessies(o),grp(o).e,capFn)}
  for(const g of all)if(g.no)for(let q=0;q<Q;q++)T.ev[q]+=g.e[q];
  const L=F();for(let q=0;q<Q;q++)L[q]=L0[q]+T.ev[q];
  // 3. batterijen
@@ -284,14 +291,14 @@ function recompute(){
 // netto vermogen van één gebouw op kwartier i
 function objAt(o,i,c){let v=0;for(const[k,u,f]of termen(o))v+=(k==='p'?-f:f)*unit(u)[i];
  if(o.lp>0){if(c.prof)v+=o.lp*o.evkwh/8760*c.prof[i];else if(c.dyn){const d=c.dyn.get(o.id);for(let k=0;k<d.length;k+=2)if(d[k]===i)v+=d[k+1]}
-  else for(const[aq,dq,e0,kw]of sessies(o)){if(i<aq||i>=dq)continue;let e=e0;for(let q=aq;q<=i&&e>1e-9;q++){const a=Math.min(e,(c.capFn?c.capFn(q,kw):kw)*DT);if(q===i)v+=a/DT;e-=a}}}
+  else{const ss=sessies(o).filter(s=>s[0]<=i&&s[1]>i-3*QD);for(const s of ss)obuf.fill(0,s[0],s[1]);chargeDirect(ss,obuf,c.capFn);v+=obuf[i]}} // sessies van de laatste dagen bepalen wat de paal nu levert
  const b=c.bat.get(o.id);return b?v+b[i]:v}
 // eigen piek, afname en teruglevering van één gebouw; pas berekend als ze nodig zijn en onthouden tot het gebouw verandert
 let OST=new Map();const obuf=new Float32Array(35040);
 function objStat(o,res=R){const p=res.per[o.id],c=res.ctx;if(!p||p.pk!==undefined)return p;
  const vast=!(o.type==='batterij'||o.lp>0&&c.dyn),key=vast?JSON.stringify([termen(o),o.lp>0?[sesKey(o),c.st,c.nb]:0]):null,h=key&&OST.get(key);if(h)return Object.assign(p,h);
  const a=obuf.fill(0);for(const[k,u,f]of termen(o)){const w=unit(u),g=k==='p'?-f:f;for(let q=0;q<Q;q++)a[q]+=g*w[q]}
- if(o.lp>0){if(c.prof){const k=o.lp*o.evkwh/8760;for(let q=0;q<Q;q++)a[q]+=k*c.prof[q]}else if(c.dyn){const d=c.dyn.get(o.id);for(let k=0;k<d.length;k+=2)a[d[k]]+=d[k+1]}else for(const s of sessies(o))chargeDirect(s,a,c.capFn)}
+ if(o.lp>0){if(c.prof){const k=o.lp*o.evkwh/8760;for(let q=0;q<Q;q++)a[q]+=k*c.prof[q]}else if(c.dyn){const d=c.dyn.get(o.id);for(let k=0;k<d.length;k+=2)a[d[k]]+=d[k+1]}else chargeDirect(sessies(o),a,c.capFn)}
  const b=c.bat.get(o.id);if(b)for(let q=0;q<Q;q++)a[q]+=b[q];
  let pk=0,yr=0,ex=0;for(let q=0;q<Q;q++){const v=a[q];if(v>pk)pk=v;if(v>0)yr+=v*DT;else ex-=v*DT}
  const w={pk,yr,ex};if(key){if(OST.size>4000)OST=new Map();OST.set(key,w)}return Object.assign(p,w)}

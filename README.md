@@ -40,16 +40,19 @@ De keuzelijst komt uit `buurtlab-data/gebieden.json`. Een gemeente toevoegen:
 3. Draai daarna `tools/msr_gebieden.py --gemeente GM0268`, ook voor de buurgemeenten. Een station dat panden in twee gemeenten voedt, staat alleen bij de gemeente met de meeste panden. Amsterdam vraagt ongeveer 6 GB geheugen.
 4. Draai `tools/gebieden.py`.
 
-Vergelijking van de planningspiek met Liander (alleen trafo's in de lijst; percentages vanaf 20 kW):
+Vergelijking van de planningspiek met Liander (alleen stations in de lijst; percentages vanaf 20 kW):
 
-| Gemeente | Trafo's | Gemiddelde afwijking | Binnen 25% | Som, Liander = 1 | Laadpalen op de juiste trafo |
+| Gebied | Stations | Gemiddelde afwijking | Binnen 25% | Som, Liander = 1 | Laadpalen op het juiste station |
 |---|---|---|---|---|---|
-| Amsterdam | 2.178 | 85 kW | 46% | 0,95 | 88% |
-| Almere | 737 | 56 kW | 56% | 1,12 | 94% |
-| Nijmegen | 688 | 62 kW | 48% | 1,03 | 91% |
-| Opsterland | 212 | 46 kW | 37% | 1,28 | 97% |
+| Alle 143 gemeenten* | 29.276 | 51 kW | 52% | 1,02 | 89% (steekproef van 8) |
+| Amsterdam | 2.189 | 85 kW | 46% | 0,88 | 88% |
+| Almere | 732 | 49 kW | 65% | 1,04 | 94% |
+| Nijmegen | 675 | 59 kW | 52% | 0,96 | 91% |
+| Haarlem | 334 | 79 kW | 50% | 0,93 | 86% |
 
-De factor 0,07 in de planningspiek is op Amsterdam gekozen en is voor Almere en Opsterland te hoog. Over de vier gemeenten samen past ongeveer 0,05 beter. Het verbruik per laadpaal (15.950 kWh) past in alle vier. Het laden op het werk (9,3 kWh per m²) is buiten Amsterdam te laag: daar komt dezelfde berekening op 14 tot 16. Het raster is hooguit 700 vakken van 12 m; oudere pakketten met 160 vakken houden hun raster.
+\* Doorgerekend zonder de grens van 17,25 kW per laadpaal. Die verlaagt de kwartierreeks in Amsterdam, Almere, Nijmegen en Haarlem samen met 0,7%.
+
+Per type station verschilt het sterk. Bij stations met meer dan 80% woningen ligt 73 tot 75% binnen 25% van Liander, bij stations met vrijwel alleen bedrijven 25%. Het laden op het werk (9,3 kWh per m²) blijft staan: de ElaadNL Outlook komt voor het hele Liander-gebied op 9,7. Het raster is hooguit 700 vakken van 12 m; oudere pakketten met 160 vakken houden hun raster.
 
 ## Startsituatie volgens het CBS
 
@@ -125,13 +128,15 @@ Onder de EV-schuif staat een keuze voor scenario (laag, midden, hoog) en jaar (2
 
 De losse sessies volgen de LIEV WP4-profielen (ElaadNL) voor thuis, publiek en werk. `tools/laadpatroon.py` zet die om naar lokale tijd en berekent per kwartier van een typische week de aankomstkans waarbij ongestuurd laden het profiel oplevert (`profielen/laadpatroon.json`). Bezoek bij winkels volgt het publieke profiel. Aantal sessies, energie, vermogen en verblijfsduur zijn aannames.
 
+Een openbare laadpaal heeft twee laadpunten op één aansluiting van 3x25 A. Samen leveren ze hooguit 17,25 kW (`PAAL_KW`), bij elke laadstrategie met losse sessies. Eerder rekende de app met 2 x 11 kW.
+
 ## Verwachte piek en planningspiek
 
 De profielen zijn gemiddelden van veel aansluitingen. Bij weinig aansluitingen valt de echte piek hoger uit. V is het jaarverbruik van een trafo in kWh, zonder laden.
 - **Verwachte piek** = (kwartierreeks + max(0; 0,055·√V − 0,0000544·V)) × 1,02. De toeslag vult aan tot de gemeten piek van groepen huishoudens (kwartiermetingen van 64 huishoudens, Zonnedael, Liander 2013). De 2% is het geschatte verlies in kabels en trafo bij de piek.
-- **Planningspiek** = kwartierreeks + 0,07·√V. De 0,07 is geijkt op de pieken van Liander. Tussen 0,05 en 0,08 maakt de keuze voor de afwijking per trafo minder dan 1 kW uit.
+- **Planningspiek** = kwartierreeks + 0,05·√V. De 0,05 is geijkt op de pieken van Liander voor 27.426 stations in 142 gemeenten (eerder 0,07, alleen op Amsterdam). Bij 0,04 is de afwijking per station het kleinst, bij 0,05 klopt de som; het verschil is 0,4 kW per station.
 
-De piek in de open data van Liander is geen meting, maar een waarde die Liander uit de aansluitingen berekent. Hij ligt ongeveer 15% boven wat gemeten huishoudprofielen geven. Vergelijk hem daarom met de planningspiek. Resultaat voor 2.178 trafo's in Amsterdam, met de planningspiek:
+De piek in de open data van Liander is geen meting, maar een waarde die Liander uit de aansluitingen berekent. Hij ligt ongeveer 15% boven wat gemeten huishoudprofielen geven. Vergelijk hem daarom met de planningspiek. Eerder resultaat voor 2.178 trafo's in Amsterdam, met factor 0,07 (de huidige cijfers staan onder *Gemeenten*):
 
 | | Vorige versie | Nu |
 |---|---|---|
