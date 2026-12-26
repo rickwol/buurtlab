@@ -1,4 +1,4 @@
-/* Energie Buurtlab — 3D buurtmodel met kwartierprofielen 2024. HvA Centre of Expertise City Net Zero. */
+/* Energie Buurtlab: 3D buurtmodel met kwartierprofielen 2024. */
 {
 const $=s=>document.querySelector(s);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
