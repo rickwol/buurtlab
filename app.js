@@ -325,7 +325,7 @@ function recompute(){
 // netto vermogen van één gebouw op kwartier i
 function objAt(o,i,c){let v=0;for(const[k,u,f]of termen(o))v+=(k==='p'?-f:f)*unit(u)[i];
  if(o.lp>0){if(c.prof)v+=o.lp*o.evkwh/8760*c.prof[i];else if(c.dyn){const d=c.dyn.get(o.id);for(let k=0;k<d.length;k+=2)if(d[k]===i)v+=d[k+1]}
-  else{const ss=sessies(o).filter(s=>s[0]<=i&&s[1]>i-3*QD);for(const s of ss)obuf.fill(0,s[0],s[1]);chargeDirect(ss,obuf,c.capFn);v+=obuf[i]}} // sessies van de laatste dagen bepalen wat de paal nu levert
+  else{const ss=sessies(o).filter(s=>s[0]<=i&&s[1]>i-3*QD);obuf[i]=0;for(const s of ss)obuf.fill(0,s[0],s[1]);chargeDirect(ss,obuf,c.capFn);v+=obuf[i]}} // sessies van de laatste dagen bepalen wat de paal nu levert
  const b=c.bat.get(o.id);return b?v+b[i]:v}
 // eigen piek, afname en teruglevering van één gebouw; pas berekend als ze nodig zijn en onthouden tot het gebouw verandert
 let OST=new Map();const obuf=new Float32Array(35040);
@@ -958,12 +958,14 @@ function buildFromBag({polys,vbos,pands,labels,evl,msrs,kop,reg,code,naam,gemeen
  const vmap=new Map();single.forEach((s,k)=>{if(!s.ring)return;const seen=new Set();for(const[x,y]of s.ring){const key=x.toFixed(6)+','+y.toFixed(6);if(seen.has(key))continue;seen.add(key);const l=vmap.get(key);if(l)l.push(k);else vmap.set(key,[k])}});
  const pairs=new Map();for(const l of vmap.values())for(let a=0;a<l.length;a++)for(let b=a+1;b<l.length;b++){const key=l[a]<l[b]?l[a]+'|'+l[b]:l[b]+'|'+l[a];pairs.set(key,(pairs.get(key)||0)+1)}
  for(const[key,c]of pairs)if(c>=2){const[a,b]=key.split('|').map(Number);parent[find(a)]=find(b)}
+ // type volgt uit de hele rij, ook als die over meer trafo's of over blokken van tien panden is verdeeld
+ const rijen={};single.forEach((s,k)=>{const r=find(k);s.rij=rijen[r]=rijen[r]||{w:0,n:0};s.rij.w+=s.w;s.rij.n++});
  const cl={};single.forEach((s,k)=>{const c=find(k)+'|'+(s.msr||'');(cl[c]=cl[c]||[]).push(s)}); // per trafo apart
  for(const k in cl){let m=cl[k];const xs=m.map(s=>s.x),ys=m.map(s=>s.y);const ax=Math.max(...xs)-Math.min(...xs)>=Math.max(...ys)-Math.min(...ys)?'x':'y';m.sort((a,b)=>a[ax]-b[ax]);
   for(let c=0;c<m.length;c+=10){const ch=m.slice(c,c+10),w=ch.reduce((s,a)=>s+a.w,0),m2=ch.reduce((s,a)=>s+a.m2,0),bj=Math.round(ch.reduce((s,a)=>s+a.bj*a.w,0)/w);
    const st={},lv={};ch.forEach(a=>{if(a.street)st[a.street]=(st[a.street]||0)+a.w;lv[a.lab]=(lv[a.lab]||0)+a.w});const street=Object.entries(st).sort((a,b)=>b[1]-a[1])[0];
    const lab=Object.entries(lv).sort((a,b)=>b[1]-a[1])[0][0],real=ch.reduce((s,a)=>s+a.real,0);
-   blocks.push({type:w<=2&&ch.length<=2?'vrij':'rij',rk:ch.reduce((s,a)=>s+a.rk*a.w,0)/w,...(ch[0].msr?{msr:ch[0].msr,lpk:ch.every(a=>a.lpk)?1:0}:{}),pids:ch.map(a=>a.id),aantal:w,m2:m2/w,bj,lab,real,x:ch.reduce((s,a)=>s+a.x,0)/ch.length,y:ch.reduce((s,a)=>s+a.y,0)/ch.length,street:street&&street[0]})}}
+   blocks.push({type:ch[0].rij.w<=2&&ch[0].rij.n<=2?'vrij':'rij',rk:ch.reduce((s,a)=>s+a.rk*a.w,0)/w,...(ch[0].msr?{msr:ch[0].msr,lpk:ch.every(a=>a.lpk)?1:0}:{}),pids:ch.map(a=>a.id),aantal:w,m2:m2/w,bj,lab,real,x:ch.reduce((s,a)=>s+a.x,0)/ch.length,y:ch.reduce((s,a)=>s+a.y,0)/ch.length,street:street&&street[0]})}}
  if(!blocks.length)throw new Error('geen gebouwen gevonden in deze buurt.');
  let M=[];
  if(kop){M=kop.t.map(t=>({id:t[0],loc:XY([t[1]/1e5,t[2]/1e5]),pts:[],cap:t[3],nbl:t[4],pk:t[5],name:t[6],ntr:t[7]}));if(NW.size)M.push({id:NIEUW,loc:[0,0],pts:[],cap:0,nbl:0,pk:0,name:'',ntr:0});
