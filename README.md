@@ -113,7 +113,7 @@ Schuifjes die de hele buurt aanpassen. Bij het inladen staan ze op de huidige si
 
 **Zonnestroom die mensen zelf gebruiken.** Het register geeft het verbruik van het net. Stroom van het eigen dak zit daar niet in. Bij het verbruik komt daarom een derde van de opbrengst van de panelen die er nu liggen (zie *Zonnepanelen van nu*). Alle woningen kunnen dan hetzelfde profiel gebruiken, en de zon in de app haalt het eigen gebruik er overdag weer af. Drie bronnen wijzen op ongeveer een derde:
 - **Standaardprofielen van NEDU:** woningen met teruglevering vragen op winteravonden en 's nachts per kWh van het net ongeveer 1,4 keer zoveel als andere woningen.
-- **Gemeten buurtprofielen:** in 129 Amsterdamse woonbuurten (oktober 2025 tot en met september 2026) is de afname overdag 0,46 kWh lager per kWh teruglevering, met een standaardfout van 0,03. Bij een derde van de opbrengst hoort 0,50.
+- **Gebiedsprofielen van de netbeheerders** (Amsterdam, oktober 2025 tot en met september 2026): in 129 woonbuurten is de afname overdag 0,46 kWh lager per kWh teruglevering. Bij een derde van de opbrengst hoort 0,50. De vorm komt uit een steekproef van slimme meters voor het hele netgebied (zie *Woonprofiel naast de gebiedsprofielen*), dus dit telt als één waarneming.
 - **Kwartiermetingen van 64 huishoudens** (Zonnedael 2013) met het zonprofiel van de app: 34% als de panelen evenveel opwekken als het huishouden verbruikt.
 
 Grote aansluitingen staan niet in het register; hun verbruik blijft een schatting met de kentallen hierboven. Het verbruik per pand is een verdeling van een postcodetotaal, geen meting. De stroom voor warmtepompen zit in het register en gaat er in de app weer af, omdat het model warmte apart rekent.
@@ -144,9 +144,9 @@ python3 tools/zonnepanelen.py --tl terugleverdata-kv-2026.csv --pakketten ../buu
 Op een adres komt hooguit 80 kWp, ongeveer wat een kleine aansluiting aankan. Bedrijven met alleen een grote aansluiting staan niet in het bestand; hun panelen ontbreken. Adressen zonder postcode in het bestand (ongeveer 1%) krijgen het gemiddelde voor hun soort dak. Welk huis panelen heeft, is dus een schatting; het totaal per postcode volgt uit Liander.
 
 Toetsen:
-- **Teruglevering per buurt:** in 114 Amsterdamse woonbuurten is de teruglevering in het model mediaan 2% hoger dan gemeten (Energiegebiedsprofielen, oktober 2025 tot en met september 2026). Bij 80% van de buurten ligt de teruglevering in het model tussen 28% onder en 12% boven de meting.
+- **Teruglevering per buurt:** in 114 Amsterdamse woonbuurten ligt de teruglevering in het model mediaan 2% boven de gebiedsprofielen van de netbeheerders, en bij 80% van de buurten tussen 28% eronder en 12% erboven. Dit controleert vooral de verwerking, want beide komen uit dezelfde meterstanden.
 - **Verdeling over de daken:** verdeel je vijf postcodegroepen samen met deze percentages, dan komt 20% van het vermogen bij de verkeerde postcode terecht. Gelijk verdelen over de woningen geeft 23%.
-- **Hoogste teruglevering:** in 25 woonbuurten met een gemeten netto teruglevering vanaf 50 kW komt het model mediaan 20% te hoog uit, en opgeteld 10%. Alle panelen volgen hetzelfde zonprofiel, terwijl ze in het echt in verschillende richtingen liggen.
+- **Hoogste teruglevering:** in 25 woonbuurten met volgens de gebiedsprofielen een netto teruglevering vanaf 50 kW komt het model mediaan 20% hoger uit, en opgeteld 10%. Alle panelen volgen hetzelfde zonprofiel, terwijl ze in het echt in verschillende richtingen liggen.
 
 ## Openbare laadpalen
 
@@ -209,13 +209,13 @@ De rekenwaarde is de waarde waar de piek in een jaar met 95% kans onder blijft, 
 | Gemiddelde afwijking | 66 kW | 61 kW | 62 kW | 62 kW | 64 kW |
 | Binnen 25% | 44% | 49% | 49% | 47% | 46% |
 
-De rekenwaarde is niet op Liander geijkt. In 140 gemeten woonbuurten ligt hij zonder de koude week mediaan 11% boven de gemeten jaarpiek; bij 1 buurt was de gemeten piek hoger. De belasting per trafo gebruikt de planningspiek, niet de rekenwaarde.
+De rekenwaarde is niet op Liander geijkt. Bij 140 Amsterdamse woonbuurten ligt hij zonder de koude week mediaan 11% boven de jaarpiek in de gebiedsprofielen. In die profielen zit geen toeval per buurt, dus dit bewijst niet dat de marge groot genoeg is. De belasting per trafo gebruikt de planningspiek, niet de rekenwaarde.
 
-### Woonprofiel tegenover metingen
+### Woonprofiel naast de gebiedsprofielen
 
-`tools/woonprofiel.py` maakt het woonprofiel uit de standaardprofielen 2024 van NEDU (E1A, E1B en E1C, zonder teruglevering). LIEV WP4 heeft ook een woonprofiel; dat staat als `woon_liev` in de csv en wordt niet gebruikt. Vergeleken met het gemeten profiel van 140 Amsterdamse woonbuurten (oktober 2025 tot en met september 2026), bij hetzelfde jaarverbruik:
+`tools/woonprofiel.py` maakt het woonprofiel uit de standaardprofielen 2024 van NEDU (E1A, E1B en E1C, zonder teruglevering). LIEV WP4 heeft ook een woonprofiel; dat staat als `woon_liev` in de csv en wordt niet gebruikt. Vergeleken met de Energiegebiedsprofielen van 140 Amsterdamse woonbuurten (oktober 2025 tot en met september 2026), bij hetzelfde jaarverbruik. Grote aansluitingen zijn daarin gemeten. Kleine aansluitingen zijn berekend: het jaarverbruik van elke aansluiting maal een profiel uit een steekproef van slimme meters in het netgebied. De tabel zet het woonprofiel dus naast slimme meters uit het hele netgebied, niet naast 140 losse metingen:
 
-| | Gemeten | NEDU 2024 | LIEV WP4 |
+| | Gebiedsprofiel | NEDU 2024 | LIEV WP4 |
 |---|---|---|---|
 | Avond op een werkdag in januari, jaargemiddelde = 1 | 1,81 | 1,80 | 1,68 |
 | Avond in het weekend, werkdag = 1 | 0,98 | 1,01 | 1,16 |
