@@ -75,3 +75,15 @@ for l,f,c in [('Vrijstaand',1.38,ORA),('Rijwoning',1.09,PINK),('Appartement',1.0
 ax.set_xlabel('oppervlakte (m²)');ax.set_ylabel('kWh per jaar');ax.set_ylim(0,6000);ax.set_xticks([25,50,75,100,150,200,250]);ax.legend(fontsize=8)
 ax.yaxis.set_major_formatter(FuncFormatter(lambda v,p:f'{v:,.0f}'.replace(',','.')))
 _sf(fig,'fig/f6_woningverbruik.png');plt.close()
+# F8 gemeten verloop van grote aansluitingen in vier buurten: het veld g.p in verbruik/<buurt>.json van de datarepo's (12 maanden x 3 soorten dagen x 24 uur)
+import base64,glob,os
+VB=os.environ.get('DATA','../../..')+'/buurtlab-data*/verbruik/'
+G={c:json.load(open(f[0])).get('g') for c in ('BU0363KP01','BU03940674','BU03940782','BU01840004') if (f:=glob.glob(VB+c+'.json'))};gw=np.array([5,1,1.2])/7.2
+if len(G)==4 and all(G.values()):
+ fig,ax=plt.subplots(1,2,figsize=(7.2,2.7),sharey=True)
+ for a,(m,tt) in zip(ax,[(0,'Werkdag, januari'),(6,'Werkdag, juli')]):
+  for c,col,l in [('BU0363KP01',PUR,'Zuidas-Noord (kantoren)'),('BU03940674',PINK,'Schiphol-Rijk (datacenters)'),('BU03940782',TEAL,'Rijsenhout (kassen)'),('BU01840004',ORA,'Haven en industrieterrein Urk')]:
+   p=np.frombuffer(base64.b64decode(G[c]['p']),np.uint8).reshape(12,3,24).astype(float);a.plot(np.arange(24)+.5,p[m,0]/(p*gw[None,:,None]).sum(1).mean(),color=col,lw=1.6,label=l)
+  a.set_title(tt,loc='left');a.set_xticks([0,6,12,18,24]);a.set_xlabel('uur van de dag');a.set_ylim(0)
+ ax[0].set_ylabel('vermogen / jaargemiddelde (–)');fig.legend(*ax[0].get_legend_handles_labels(),fontsize=8,loc='upper center',bbox_to_anchor=(.5,-.06),ncol=2)
+ fig.savefig('fig/f8_groteklanten.png');plt.close()
