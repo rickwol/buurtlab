@@ -12,7 +12,7 @@ Energie Buurtlab is de ontwerptegenhanger van [SlimLadenStreamlit](https://githu
 - Basisverbruik: jaarverbruik maal een profiel per gebruiksfunctie. Het verbruik per pand komt uit het aansluitingenregister van Liander.
 - Warmte: label, verwarmingstype en de KNMI-temperatuur van De Bilt in 2024. De COP hangt af van de temperatuur.
 - Laden met losse sessies per laadpunt, zodat de gelijktijdigheid ook bij kleine aantallen klopt. De ElaadNL-gemiddelde profielen kun je kiezen om te vergelijken met SlimLaden.
-- Laadstrategieën: ongestuurd, netbewust (begrensd tussen 16 en 21 uur), dynamisch (valley filling op de buurtbelasting) en de vier ElaadNL-profielen.
+- Laadstrategieën: ongestuurd, netbewust (begrensd tussen 16 en 21 uur), dynamisch (valley filling op de buurtbelasting) en de vier ElaadNL-profielen. Een deel van de thuisladers kan een eigen strategie krijgen (zie *Slim laden aan de thuislader*).
 - Batterij: peak shaving op een doelvermogen, eigen verbruik van zonnestroom, of sturen op de day-ahead-prijs.
 - Per trafo een verwachte piek en een planningspiek (zie *Verwachte piek en planningspiek*).
 - Grafiek van de netbelasting per dag, week of maand, op een zelf gekozen datum. Klik je een trafo aan, dan toont de grafiek die trafo in plaats van de hele buurt.
@@ -29,7 +29,7 @@ De [verantwoording](verantwoording/verantwoording-buurtlab.pdf) werkt dit per on
 | Basisverbruik, wanneer | Woningen: standaardprofielen NEDU 2024 (nu MFFBAS). Andere functies: LIEV WP4 | Drie NEDU-profielen gewogen samengevoegd; alles op gemiddelde 1 en in lokale tijd | Verschil binnen een functie; het echte weer van 2024 |
 | Verwarming | Labels (EP-Online via RIVM), CBS Kerncijfers 2024, temperatuur De Bilt 2024 | Warmtevraag naar label en oppervlakte, geschaald op het gasverbruik in de buurt; COP naar temperatuur | Gemeten warmteprofielen; regeling en ontdooien; warmtepompen die er nu al in bedrijven staan |
 | Laden, nu | Liander, laadpuntenlijst januari 2026; aandeel elektrisch uit SlimLaden; auto's van het CBS | Elke laadpaal hetzelfde gemiddelde verbruik, op zijn eigen trafo | Echt verbruik per laadpaal; thuisladen van nu apart |
-| Laden, extra auto's | Nationaal Laadonderzoek 2025; ElaadNL Outlook Mobiliteit 2026; laadprofielen ElaadNL (LIEV WP4) | Laadplek naar type gebouw; aankomstkansen uit de profielen; losse sessies | Gemeten laadsessies; snelladers, depots |
+| Laden, extra auto's | Nationaal Laadonderzoek 2025; ElaadNL Outlook Mobiliteit 2026; laadprofielen ElaadNL (LIEV WP4) | Laadplek naar type gebouw; aankomstkansen uit de profielen, voor thuis een half uur uitgesmeerd; losse sessies | Gemeten laadsessies; snelladers, depots |
 | Zonnepanelen | Liander, teruglevering van kleine aansluitingen per postcode, 1 januari 2026; zonprofiel LIEV WP4; 3DBAG; RVO Kansrijke daken 2024 | Teruglevering plus eigen gebruik naar kWp; binnen de postcode verdeeld naar geschikt dak en belemmeringen | Panelen achter grote aansluitingen; ligging en schaduw per dak |
 | Batterijen | Day-ahead-prijs 2024 | Geen | Batterijen die er nu al staan; veroudering, tarieven |
 | Trafo's | Liander, knelpuntenlijst en laadpuntenlijst januari 2026, kabelkaart december 2026 | Goedkoopste kabelroute per pand, laadpalen als houvast | Open punten in het net; netberekening |
@@ -176,7 +176,26 @@ Onder de EV-schuif staat een keuze voor scenario (laag, midden, hoog) en jaar (2
 
 De losse sessies volgen de LIEV WP4-profielen (ElaadNL) voor thuis, publiek en werk. `tools/laadpatroon.py` zet die om naar lokale tijd en berekent per kwartier van een typische week de aankomstkans waarbij ongestuurd laden het profiel oplevert (`profielen/laadpatroon.json`). Bezoek bij winkels volgt het publieke profiel. Aantal sessies, energie, vermogen en verblijfsduur zijn aannames.
 
+Het profiel voor thuis is grillig: de vijf werkdagen lijken weinig op elkaar (gemiddelde correlatie per uur 0,50, tegen 0,91 bij publiek). Dat wijst op een kleine groep auto's. De aankomstkansen voor thuis zijn daarom gemiddeld over de werkdagen en over de weekenddagen, en uitgesmeerd met een standaardafwijking van een half uur. Met die breedte voorspellen de andere dagen een werkdag of weekenddag het best (`breedte()`). Publiek en werk krijgen die stap niet.
+
 Een openbare laadpaal heeft twee laadpunten op één aansluiting van 3x25 A. Samen leveren ze hooguit 17,25 kW (`PAAL_KW`), bij elke laadstrategie met losse sessies.
+
+### Slim laden aan de thuislader
+
+Met `state.ths` (0 tot en met 100%, standaard 0) laadt een deel van de eigen laadpunten bij woningen slim, volgens `state.thst`: `netbewust`, `dynamisch`, `e_netbewust` of `e_v2g`. De andere laadpunten volgen de gewone laadstrategie (`state.strat`). `slimDeel` in `app.js` kiest de laadpunten in een vaste volgorde: bij een hoger aandeel komen er laadpunten bij en blijven de andere wat ze waren. Bij dynamisch laden kiezen de thuisladers hun uren nadat al het andere laden is opgeteld.
+
+In het Nationaal Laadonderzoek 2026 gebruikt [90% van de thuisladers](https://www.rvo.nl/nieuws/onderzoek-enthousiasme-voor-elektrisch-rijden-groeit-door-benzineprijzen) een vorm van slim laden. Daar horen ook laden op stroomprijs en op eigen zonnestroom bij. Die twee zitten niet in het model.
+
+Verwachte piek in kW voor 100 rijwoningen met cv-ketel en elk een thuislader, naar het deel dat slim laadt (gemiddelde van 40 trekkingen). Zonder auto's is de piek 84 kW.
+
+| Zo laden de slimme thuisladers | 0% | 25% | 50% | 75% | 100% |
+|---|---|---|---|---|---|
+| Netbewust | 284 | 265 | 270 | 303 | 337 |
+| Dynamisch | 284 | 242 | 206 | 159 | 140 |
+| ElaadNL-profiel netbewust | 284 | 250 | 223 | 192 | 173 |
+| ElaadNL-profiel V2G | 284 | 222 | 194 | 196 | 226 |
+
+Netbewust laden verlaagt de piek alleen als hooguit ongeveer de helft meedoet: de slimme laders beginnen om 21 uur allemaal tegelijk. Dynamisch laden is een bovengrens. De ElaadNL-profielen zijn gemiddelden zonder toeval: volgen alle thuisladers het ongestuurde ElaadNL-profiel, dan is de piek al 193 kW in plaats van 284 kW.
 
 ## Verwachte piek en planningspiek
 
@@ -301,4 +320,4 @@ De profielen worden met `fetch` geladen, dus open de app via een webserver: `pyt
 
 ## Status
 
-Dit is een prototype voor onderwijs en verkenning. Alle kentallen zijn indicatief; ze staan in de verantwoording (`verantwoording/verantwoording-buurtlab.pdf`), die je onderaan de app kunt downloaden. Bijwerken: pas `verantwoording/bron/` aan en draai daar `python3 figs.py && python3 render.py`.
+Dit is een prototype voor onderwijs en verkenning. Alle kentallen zijn indicatief; ze staan in de verantwoording (`verantwoording/verantwoording-buurtlab.pdf`), die je onderaan de app kunt downloaden. Bijwerken: pas `verantwoording/bron/` aan en draai daar `python3 figs.py && python3 render.py`. De gegevens van de laadfiguren komen uit de app zelf (`laden.py`).
