@@ -52,11 +52,11 @@ for c,col,l in [('ev_normaal',PUR,'ongestuurd'),('ev_netbewust',TEAL,'netbewust'
   ax.plot(t,d[c].values.reshape(-1,96).mean(0),color=col,lw=1.6,label=l)
 ax.axhline(0,color=GREY,lw=.6);ax.set_xticks([0,4,8,12,16,20,24]);ax.set_xlabel('uur van de dag');ax.set_ylabel('vermogen / jaargemiddelde (–)');ax.legend(fontsize=8,ncol=4,loc='lower center',bbox_to_anchor=(.5,1.02));ax.set_title('',loc='left')
 fig.savefig('fig/f4_ev.png');plt.close()
-# F5 gelijktijdigheid en F7 dagpatronen: uitkomsten van de app zelf (laden.json)
+# F5 gelijktijdigheid en F7 dagpatronen: uitkomsten van de app zelf (laden.json, gemaakt met laden.py)
 import json
 D=json.load(open('laden.json'));Ns=[n for n,_ in D['pk']['straat']]
 fig,ax=plt.subplots(1,2,figsize=(7.2,2.7),sharey=True)
-for a,(k,kwh,tt) in zip(ax,[('straat',7975,'Openbaar (7.975 kWh per laadpunt)'),('thuis',3500,'Thuis (3.500 kWh per laadpunt)')]):
+for a,(k,kwh,tt) in zip(ax,[('straat',7975,'Openbaar (7.975 kWh per laadpunt)'),('thuis',2835,'Thuis (2.835 kWh per laadpunt)')]):
   y=[v for _,v in D['pk'][k]];a.plot(Ns,y,'o-',color=PUR,lw=1.8,ms=4,label='losse sessies');a.plot(Ns,[d.ev_normaal.max()*kwh/8760]*len(Ns),'--',color=PINK,lw=1.6,label='gemiddeld ElaadNL-profiel')
   a.set_xscale('log');a.set_xticks(Ns);a.set_xticklabels(Ns);a.minorticks_off();a.set_xlabel('aantal laadpunten');a.set_title(tt,loc='left')
   for n,v in zip(Ns,y):a.annotate(f'{v:.1f}'.replace('.',','),(n,v),textcoords='offset points',xytext=(4,5),fontsize=7,color=PUR)
@@ -66,7 +66,7 @@ W=json.load(open('liev_week.json')) # LIEV-profielen, typische week in lokale ti
 fig,ax=plt.subplots(1,3,figsize=(7.2,2.5))
 for a,(k,l,c) in zip(ax,[('straat','Openbaar',PUR),('thuis','Thuis',PINK),('werk','Werk',TEAL)]):
   v=np.array(W[k]).reshape(7,96)[:5].mean(0);a.plot(t,D['dag'][k][0],color=c,lw=1.8,label='Energie Buurtlab');a.plot(t,v,color=DARK,lw=1,ls='--',label='LIEV')
-  a.set_title(l,loc='left');a.set_xticks([0,6,12,18,24]);a.set_xlabel('uur van de dag');a.legend(fontsize=7.5)
+  a.set_title(l,loc='left');a.set_xticks([0,6,12,18,24]);a.set_xlabel('uur van de dag');a.legend(fontsize=7.5,handlelength=1,handletextpad=.4,borderaxespad=0,loc='upper right' if k=='werk' else 'upper left')
 ax[0].set_ylabel('vermogen / jaargemiddelde (–)');fig.tight_layout()
 fig.savefig('fig/f7_laadpatronen.png');plt.close()
 # F6 verbruik per woning naar oppervlakte
