@@ -226,6 +226,12 @@ p:has(+ .fiche),h2:has(+ .fiche){break-after:avoid}
 <p>In het buurtscenario kies je het label dat gebouwen minstens krijgen en welk deel van de slechtere gebouwen meedoet. De slechtst geïsoleerde en oudste gebouwen gaan eerst. Van E–G naar B daalt de warmtevraag 32%, van D naar B 25% en van C naar B 16%. Een warmtepomp werkt dan ook zuiniger. Voor het net telt isolatie alleen bij een warmtepomp of elektrische verwarming. Na het isoleren worden de warmtepompen opnieuw verdeeld.</p>
 <table><caption><b>Rekenvoorbeeld.</b> Verwachte piek van 100 rijwoningen van 110 m², allemaal met een lucht/water-warmtepomp (kW)</caption><tr><th style="width:40%">Label</th><th class="r">E–G</th><th class="r">D</th><th class="r">C</th><th class="r">B</th><th class="r">A</th><th class="r">Nieuwbouw</th></tr><tr><td>Verwachte piek (met cv-ketels 84)</td><td class="r">328</td><td class="r">293</td><td class="r">259</td><td class="r">230</td><td class="r">214</td><td class="r">173</td></tr></table>
 <p>In het buurtscenario heeft elke optie een eigen schuifje, samen altijd 100%. Een warmtenet komt eerst in de grootste flats. Warmtepompen komen eerst in de best geïsoleerde en nieuwste woningen. Een blok gaat in zijn geheel over.</p>
+<h2>Elektrisch koken in een scenario</h2>
+<p>Elektrisch koken heeft een eigen schuif, los van de verwarming. Veel woningen met gas koken al elektrisch, en dat zit in het stroomverbruik van nu. Alleen overstappers tellen daarom extra.</p>
+<ul><li><b>Startpunt:</b> 55% van de woningen met gas kookt al elektrisch, en alle woningen zonder gas. Per buurt zijn er geen cijfers. In enquêtes kookt landelijk ongeveer 40% op gas (Energysense, 2024; KeukenDiscounters, 2026).</li>
+<li><b>Verbruik:</b> 175 kWh per overstapper per jaar, voor inductie (Milieu Centraal).</li>
+<li><b>Dagverloop (aanname):</b> 75% rond 18:00, 15% rond 12:30 en 10% rond 8:00. Op het drukste moment is dat 0,3 kW per woning. Sommige netbeheerders rekenen met 0,8 kW.</li>
+<li><b>Niet gedaan:</b> er zijn geen gemeten kookprofielen gebruikt. De rekenwaarde krijgt geen extra toeval voor koken.</li></ul>
 <h2>Kanttekeningen</h2><ul>
 <li><b>Mild weerjaar.</b> Het koudste kwartier van 2024 was −7,3 °C. De verwachte piek en de planningspiek van warmtepompen zijn daardoor eerder een ondergrens. De rekenwaarde gaat uit van −10 °C (paragraaf 11.2), net als de provinciale norm voor netbewuste nieuwbouw.</li>
 <li><b>Labels.</b> Berekend verbruik per label verschilt sterk van het werkelijke verbruik (Majcen e.a., 2013). Daarom gebruikt het model het werkelijke gasverbruik. Dat vergelijkt verschillende woningen, niet dezelfde woning voor en na isoleren. Een label verbetert ook door zonnepanelen of een andere ketel.</li></ul></section>
@@ -408,6 +414,8 @@ p:has(+ .fiche),h2:has(+ .fiche){break-after:avoid}
 <p>CBS. <i>Kerncijfers wijken en buurten 2024</i>. Den Haag/Heerlen: Centraal Bureau voor de Statistiek, via PDOK.</p>
 <p>ElaadNL (2026). <i>Outlook Mobiliteit 2026</i>, met het databestand per buurt van 7 december 2026. Arnhem: ElaadNL. https://elaad.nl/wp-content/uploads/downloads/Outlook_Mobiliteit_2026.pdf</p>
 <p>ElaadNL. Laadprofielen ongestuurd, netbewust, capaciteitspooling en V2G, zoals opgenomen in de LIEV WP4-dataset. Arnhem: ElaadNL.</p>
+<p>Energysense. <i>Verwarmen, koken en van het gas af</i> (2024). https://energysense.nu/verwarmen-koken-en-van-het-gas-af/</p>
+<p>KeukenDiscounters (2026). Onderzoek onder 1.052 Nederlanders naar koken op gas en inductie. https://keukendiscounters.nl/keukennieuws</p>
 <p>Kadaster. Basisregistratie Adressen en Gebouwen (BAG), OGC API v2; Basisregistratie Grootschalige Topografie (BGT); Ruimtelijke plannen (PLU). Via PDOK, https://www.pdok.nl</p>
 <p>KNMI. Uurgegevens van het weer in Nederland, station De Bilt (260), 2024. De Bilt: Koninklijk Nederlands Meteorologisch Instituut.</p>
 <p>Liander (2013). <i>Slimme-meterdata Zonnedael</i>, kwartiermetingen.</p>
@@ -447,7 +455,7 @@ p:has(+ .fiche),h2:has(+ .fiche){break-after:avoid}
 <tr><td>COP lucht/water</td><td class="r">(3,1 + 0,09·T)·f, [1,5; 5,2]</td><td>aanname, getoetst aan productdata</td></tr>
 <tr><td>Labelfactor f (nieuwbouw … E–G)</td><td class="r">1,15 / 1,12 / 1,05 / 1,0 / 0,92 / 0,85</td><td>aanname (aanvoertemperatuur)</td></tr>
 <tr><td>COP bodem / tapwater lucht / tapwater bodem</td><td class="r">4,3·f / 2,6 / 3,0</td><td>aanname</td></tr>
-<tr><td>Hybride: elektrisch aandeel piek</td><td class="r">60% van de piekwarmtevraag</td><td>aanname</td></tr>
+<tr><td>Elektrisch koken: verbruik / piek per overstapper</td><td class="r">175 kWh / 0,3 kW</td><td>Milieu Centraal / aanname</td></tr><tr><td>Woningen met gas die al elektrisch koken</td><td class="r">55%</td><td>schatting uit enquêtes</td></tr><tr><td>Hybride: elektrisch aandeel piek</td><td class="r">60% van de piekwarmtevraag</td><td>aanname</td></tr>
 <tr><td>PV-opbrengst</td><td class="r">900 kWh/kWp</td><td>kental, gelijk aan SlimLaden</td></tr>
 <tr><td>Gewone installatie: huis / flat, per woning; bedrijf, per adres</td><td class="r">4 / 1 / 30 kWp</td><td>aanname; bepaalt alleen op hoeveel daken de panelen liggen</td></tr>
 <tr><td>Zonnestroom die mensen zelf gebruiken</td><td class="r">1/3 van de opbrengst, hooguit 60% van het verbruik van het net</td><td>NEDU, gebiedsprofielen en Zonnedael (paragraaf 5.1)</td></tr>
