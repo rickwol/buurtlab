@@ -29,7 +29,7 @@ zit van velden tot 55 kWp 70 tot 100% in de teruglevering van kleine aansluiting
 Uitvoer: z = kWp per pand; e = eigen zonnestroom in kWh per woning per pand; vierde getal in u = eigen zonnestroom van kleine bedrijven in kWh;
 f = kWp per pand op grote daken zonder woning, geteld op luchtfoto's (leeg als die er niet zijn, afwezig zonder --foto).
 """
-import argparse, bisect, collections, glob, gzip, json, os, sys
+import argparse, bisect, collections, glob, gzip, json, os, re, sys
 import numpy as np, pandas as pd, shapely
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from registerverbruik import WEG, adressen, postcodes
@@ -73,7 +73,7 @@ def installaties(x, gewoon, dak):
 
 def grote_daken(pad, V, buurten, weg):
     """kWp per pand voor velden vanaf MAX kWp op panden zonder woning: {buurt: {pand: kWp}}. Zonder adres telt de buurt uit het bestand.
-    weg = panden die volgens de BAG gesloopt of nooit gebouwd zijn; die staan ook niet in de app"""
+    weg = panden die volgens de BAG gesloopt of nooit gebouwd zijn, en panden met een woning erin"""
     U = pd.read_parquet(pad, columns=['pand_id', 'buurt_code', 'panelen', 'kwp']); U = U[(U.panelen == 'ja') & (U.kwp >= MAX) & ~U.pand_id.isin(V.pand[V.f == '']) & ~U.pand_id.isin(weg)]
     thuis = V[V.pand.isin(U.pand_id)].groupby('pand').buurt.agg(lambda b: b.mode()[0]); uit = collections.defaultdict(dict)
     for p, b, k in zip(U.pand_id, U.pand_id.map(thuis).fillna(U.buurt_code), U.kwp):
@@ -97,6 +97,8 @@ def main():
         c = os.path.basename(f)[:10]; pak = json.load(gzip.open(f)); geo = pak.get('geo') or {}; z = os.path.join(A.zon, c + '.json'); R[c] = json.load(open(os.path.join(A.uit, c + '.json')))
         dak.update({p[0]: p[3] * KWP_M2 for p in geo.get('p') or [] if p[3] is not None})
         weg |= {p['properties']['identificatie'] for p in pak['in']['pands'] if WEG.search(p['properties'].get('status') or '')}
+        # ook een pand met een woning naast een andere functie, zoals een boerderij, doet niet mee
+        weg |= {m[0] for v in pak['in']['vbos'] if 'woon' in (v['properties'].get('gebruiksdoel') or '') for p in v['properties'].get('pand') or [] if (m := re.search(r'\d{16}', str(p)))}
         if os.path.exists(z): belem.update({p: b[0] for p, b in json.load(open(z))['p'].items()})
     # een regel per pand en postcodegroep, met het verbruik van het net (woningen en kleine bedrijven)
     foto = grote_daken(A.foto, V, R, weg) if A.foto else {}; opfoto = {p for d in foto.values() for p in d}
