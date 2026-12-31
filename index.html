@@ -226,6 +226,10 @@ table.tt{width:100%;border-collapse:collapse;font-size:15px;margin:8px 0}.tt th{
       <label class="fld" id="thst-w" hidden><span>Zo laden die thuisladers</span><select id="thst"></select></label>
       <label class="fld" id="nb-wrap"><span>Maximaal laadvermogen tussen 16 en 21 uur (kW)</span><input id="nbkw" type="number" min="0" max="22" step="0.1"></label>
       <div data-buurt>
+      <div class="met-i"><label class="fld"><span>Isolatie</span><select id="sc-iso"><option value="">Zoals nu</option><option value="D">Minstens label D</option><option value="C">Minstens label C</option><option value="B">Minstens label B</option><option value="A">Minstens label A</option></select></label><button type="button" class="ib" data-i="sc-iso-note" aria-expanded="false" aria-label="Uitleg isolatie">i</button></div>
+      <p class="note uitleg" id="sc-iso-note"></p>
+      <label class="fld" id="sc-isp-w" hidden><span>Deel dat wordt geïsoleerd: <b id="sc-isp-o"></b></span><input id="sc-isp" type="range" min="0" max="100" step="5"></label>
+      <p class="note" id="sc-iso-uit" hidden></p>
       <div id="sc-mix" role="group" aria-labelledby="mx-kop">
         <div class="met-i"><p class="note" id="mx-kop" style="margin:0 0 6px">Verwarming van de woningen</p><button type="button" class="ib" data-i="mx-note" aria-expanded="false" aria-label="Uitleg verwarming">i</button></div>
         <p class="note uitleg" id="mx-note"></p>
@@ -234,6 +238,9 @@ table.tt{width:100%;border-collapse:collapse;font-size:15px;margin:8px 0}.tt th{
         <button class="btn" id="mx-0" style="margin-top:8px" hidden>Terug naar de huidige verdeling</button>
         <p class="note" id="mx-af" style="margin-top:8px"></p>
       </div>
+      <div class="met-i"><label class="fld"><span>Elektrisch koken bij woningen op gas: <b id="sc-kook-o"></b></span><input id="sc-kook" type="range" min="55" max="100" step="1"></label><button type="button" class="ib" data-i="sc-kook-note" aria-expanded="false" aria-label="Uitleg elektrisch koken">i</button></div>
+      <p class="note uitleg" id="sc-kook-note"></p>
+      <p class="note" id="sc-kook-uit"></p>
       <div id="sc-zk-wrap" hidden><div class="met-i"><label class="fld"><span>Welke daken tellen als kansrijk?</span><select id="sc-zk"><option value="0">Geen belemmeringen (RVO-definitie)</option><option value="1">Hooguit één belemmering</option><option value="9">Alle geschikte daken</option></select></label><button type="button" class="ib" data-i="sc-zk-note" aria-expanded="false" aria-label="Uitleg kansrijke daken">i</button></div>
       <p class="note uitleg" id="sc-zk-note"></p></div>
       <div class="met-i"><label class="fld"><span>Zonnepanelen: <b id="sc-pv-o"></b></span><input id="sc-pv" type="range" min="0" max="100" step="1"></label><button type="button" class="ib" data-i="sc-pv-note" aria-expanded="false" aria-label="Uitleg zonnepanelen">i</button></div>
@@ -267,7 +274,7 @@ table.tt{width:100%;border-collapse:collapse;font-size:15px;margin:8px 0}.tt th{
     <li><b>Rekenwaarde</b> (roze): wat moet het net aankunnen? Dezelfde gebouwen, met twee dingen erbij. <b>Toeval:</b> soms koken er net wat meer mensen tegelijk. <b>Kou:</b> één week is het dag en nacht −10 °C, en alle warmtepompen draaien tegelijk.</li></ul>
     <table class="vb"><caption>Voorbeeld: de piek van 100 rijwoningen</caption><thead><tr><td></td><th scope="col">Jaar 2024</th><th scope="col">Rekenwaarde</th><th scope="col">Verschil door</th></tr></thead><tbody>
     <tr><th scope="row">Met een cv-ketel</th><td>63 kW</td><td>81 kW</td><td>toeval</td></tr>
-    <tr><th scope="row">Met een warmtepomp</th><td>180 kW</td><td>245 kW</td><td>toeval en kou</td></tr></tbody></table>
+    <tr><th scope="row">Met een warmtepomp</th><td>188 kW</td><td>259 kW</td><td>toeval en kou</td></tr></tbody></table>
     <p><b>Welke gebruik je wanneer?</b> De belasting per trafo hieronder gaat uit van het jaar 2024 met een vaste toeslag, omdat dat past bij de cijfers van Liander. Gebruik de rekenwaarde om te zien of het net ook een strenge winter aankan, vooral met meer warmtepompen.</p>
     <details><summary>Technische details</summary><ul>
     <li><b>Stippellijn:</b> de rekenwaarde zelf. De kans dat de piek in een jaar hoger uitkomt, is 5%. Er zit 2% netverlies in.</li>
