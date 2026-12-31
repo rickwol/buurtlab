@@ -224,11 +224,12 @@ p:has(+ .fiche),h2:has(+ .fiche){break-after:avoid}
 </table>
 <h2>Isolatie en verwarming in een scenario</h2>
 <p>In het buurtscenario kies je het label dat gebouwen minstens krijgen en welk deel van de slechtere gebouwen meedoet. De slechtst geïsoleerde en oudste gebouwen gaan eerst. Van E–G naar B daalt de warmtevraag 32%, van D naar B 25% en van C naar B 16%. Een warmtepomp werkt dan ook zuiniger. Voor het net telt isolatie alleen bij een warmtepomp of elektrische verwarming. Na het isoleren worden de warmtepompen opnieuw verdeeld.</p>
-<table><caption><b>Rekenvoorbeeld.</b> Verwachte piek van 100 rijwoningen van 110 m², allemaal met een lucht/water-warmtepomp (kW)</caption><tr><th style="width:40%">Label</th><th class="r">E–G</th><th class="r">D</th><th class="r">C</th><th class="r">B</th><th class="r">A</th><th class="r">Nieuwbouw</th></tr><tr><td>Verwachte piek (met cv-ketels 84)</td><td class="r">328</td><td class="r">293</td><td class="r">259</td><td class="r">230</td><td class="r">214</td><td class="r">173</td></tr></table>
+<table><caption><b>Rekenvoorbeeld.</b> Verwachte piek van 100 rijwoningen van 110 m², allemaal met een lucht/water-warmtepomp, zonder extra elektrisch koken (kW)</caption><tr><th style="width:40%">Label</th><th class="r">E–G</th><th class="r">D</th><th class="r">C</th><th class="r">B</th><th class="r">A</th><th class="r">Nieuwbouw</th></tr><tr><td>Verwachte piek (met cv-ketels 84)</td><td class="r">328</td><td class="r">293</td><td class="r">259</td><td class="r">230</td><td class="r">214</td><td class="r">173</td></tr></table>
 <p>In het buurtscenario heeft elke optie een eigen schuifje, samen altijd 100%. Een warmtenet komt eerst in de grootste flats. Warmtepompen komen eerst in de best geïsoleerde en nieuwste woningen. Een blok gaat in zijn geheel over.</p>
 <h2>Elektrisch koken in een scenario</h2>
-<p>Elektrisch koken heeft een eigen schuif, los van de verwarming. Veel woningen met gas koken al elektrisch, en dat zit in het stroomverbruik van nu. Alleen overstappers tellen daarom extra.</p>
-<ul><li><b>Startpunt:</b> 55% van de woningen met gas kookt al elektrisch, en alle woningen zonder gas. Per buurt zijn er geen cijfers. In enquêtes kookt landelijk ongeveer 40% op gas (Energysense, 2024; KeukenDiscounters, 2026).</li>
+<p>Woningen zonder gasverwarming koken standaard elektrisch. Gaat een woning in een scenario van het gas af, dan komt elektrisch koken er vanzelf bij. Een eigen schuif bepaalt hoeveel woningen met een cv-ketel of hybride warmtepomp elektrisch koken. Wie dat nu al doet, zit in het stroomverbruik van nu. Alleen overstappers tellen daarom extra.</p>
+<ul><li><b>Startpunt:</b> 55% van de woningen met gasverwarming. Landelijk kookt 39,8% op gas (KeukenDiscounters, 2026) en gebruikt 87,7% van de woningen gas (Dashboard Klimaatbeleid, 2025). Van de woningen met gas kookt dus 45% op gas. Energysense (2024) komt met 39% en 88% op hetzelfde uit. Het aandeel is in elke buurt gelijk, want per buurt zijn er geen cijfers.</li>
+<li><b>Aanname:</b> een woning op een warmtenet heeft geen kookgas meer. Landelijk klopt dat voor 90% van die woningen (Dashboard Klimaatbeleid, 2025).</li>
 <li><b>Verbruik:</b> 175 kWh per overstapper per jaar, voor inductie (Milieu Centraal).</li>
 <li><b>Dagverloop (aanname):</b> 75% rond 18:00, 15% rond 12:30 en 10% rond 8:00. Op het drukste moment is dat 0,3 kW per woning. Sommige netbeheerders rekenen met 0,8 kW.</li>
 <li><b>Niet gedaan:</b> er zijn geen gemeten kookprofielen gebruikt. De rekenwaarde krijgt geen extra toeval voor koken.</li></ul>
@@ -414,6 +415,7 @@ p:has(+ .fiche),h2:has(+ .fiche){break-after:avoid}
 <p>CBS. <i>Kerncijfers wijken en buurten 2024</i>. Den Haag/Heerlen: Centraal Bureau voor de Statistiek, via PDOK.</p>
 <p>ElaadNL (2026). <i>Outlook Mobiliteit 2026</i>, met het databestand per buurt van 7 december 2026. Arnhem: ElaadNL. https://elaad.nl/wp-content/uploads/downloads/Outlook_Mobiliteit_2026.pdf</p>
 <p>ElaadNL. Laadprofielen ongestuurd, netbewust, capaciteitspooling en V2G, zoals opgenomen in de LIEV WP4-dataset. Arnhem: ElaadNL.</p>
+<p>Dashboard Klimaatbeleid (2025). <i>Individuele aanpak woningen</i>. https://dashboardklimaatbeleid.nl</p>
 <p>Energysense. <i>Verwarmen, koken en van het gas af</i> (2024). https://energysense.nu/verwarmen-koken-en-van-het-gas-af/</p>
 <p>KeukenDiscounters (2026). Onderzoek onder 1.052 Nederlanders naar koken op gas en inductie. https://keukendiscounters.nl/keukennieuws</p>
 <p>Kadaster. Basisregistratie Adressen en Gebouwen (BAG), OGC API v2; Basisregistratie Grootschalige Topografie (BGT); Ruimtelijke plannen (PLU). Via PDOK, https://www.pdok.nl</p>
