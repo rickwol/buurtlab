@@ -27,7 +27,7 @@ De [verantwoording](verantwoording/verantwoording-buurtlab.pdf) werkt dit per on
 | Gebouwen | BAG via PDOK, december 2026 | Vervallen adressen eruit; samengevoegd tot rijen, flats en een blok per functie | Leegstand; controle van functie en oppervlakte |
 | Basisverbruik, hoeveel | Liander, verbruik en teruglevering van kleine aansluitingen per postcode, 1 januari 2026; CBS-verbruik per woning, 2023; kentallen per m² | Laadpalen en warmtepompen eraf, rest verdeeld over bedrijven en woningen; eigen zonnestroom erbij | Meting per pand; verbruik van grote klanten; correctie voor weer of jaar |
 | Basisverbruik, wanneer | Woningen: standaardprofielen NEDU 2024 (nu MFFBAS). Andere functies: LIEV WP4 | Drie NEDU-profielen gewogen samengevoegd; alles op gemiddelde 1 en in lokale tijd | Verschil binnen een functie; het echte weer van 2024 |
-| Verwarming | Labels (EP-Online via RIVM), CBS Kerncijfers 2024, temperatuur De Bilt 2024 | Warmtevraag naar label en oppervlakte, geschaald op het gasverbruik in de buurt; COP naar temperatuur | Gemeten warmteprofielen; regeling en ontdooien; warmtepompen die er nu al in bedrijven staan |
+| Verwarming | Labels (EP-Online via RIVM), CBS Kerncijfers 2024, temperatuur De Bilt 2024 | Warmtevraag naar label en oppervlakte (kentallen uit het gasverbruik per postcode, CBS 2023), geschaald op het gasverbruik in de buurt; COP naar temperatuur en label | Gemeten warmteprofielen; regeling en ontdooien; warmtepompen die er nu al in bedrijven staan |
 | Laden, nu | Liander, laadpuntenlijst januari 2026; aandeel elektrisch uit SlimLaden; auto's van het CBS | Elke laadpaal hetzelfde gemiddelde verbruik, op zijn eigen trafo | Echt verbruik per laadpaal; thuisladen van nu apart |
 | Laden, extra auto's | Nationaal Laadonderzoek 2025; ElaadNL Outlook Mobiliteit 2026; laadprofielen ElaadNL (LIEV WP4) | Laadplek naar type gebouw; aankomstkansen uit de profielen, voor thuis een half uur uitgesmeerd; losse sessies | Gemeten laadsessies; snelladers, depots |
 | Zonnepanelen | Liander, teruglevering van kleine aansluitingen per postcode, 1 januari 2026; zonprofiel LIEV WP4; 3DBAG; RVO Kansrijke daken 2024 | Teruglevering plus eigen gebruik naar kWp; binnen de postcode verdeeld naar geschikt dak en belemmeringen | Panelen achter grote aansluitingen; ligging en schaduw per dak |
@@ -64,11 +64,11 @@ Vergelijking van de planningspiek met Liander (alleen stations in de lijst; perc
 
 | Gebied | Stations | Gemiddelde afwijking | Binnen 25% | Som, Liander = 1 | Laadpalen op het juiste station |
 |---|---|---|---|---|---|
-| Alle 142 gemeenten | 29.271 | 51 kW | 52% | 1,02 | 89% (steekproef van 8) |
-| Amsterdam | 2.189 | 86 kW | 47% | 0,85 | 88% |
-| Almere | 732 | 51 kW | 61% | 1,05 | 94% |
+| Alle 142 gemeenten | 29.271 | 52 kW | 51% | 1,03 | 89% (steekproef van 8) |
+| Amsterdam | 2.189 | 86 kW | 46% | 0,85 | 88% |
+| Almere | 732 | 50 kW | 62% | 1,04 | 94% |
 | Nijmegen | 675 | 59 kW | 51% | 0,96 | 91% |
-| Haarlem | 334 | 80 kW | 51% | 0,92 | 86% |
+| Haarlem | 334 | 82 kW | 51% | 0,93 | 86% |
 
 Per type station verschilt het sterk. Bij stations met meer dan 80% woningen ligt 74% binnen 25% van Liander, bij stations met vrijwel alleen bedrijven 25%. Het laden op het werk is 9,3 kWh per m²; de ElaadNL Outlook komt voor het hele Liander-gebied op 9,7. Het raster is hooguit 700 vakken van 12 m; oudere pakketten met 160 vakken houden hun raster.
 
@@ -89,7 +89,7 @@ Bij het importeren zet Energie Buurtlab de woningen op de CBS Kerncijfers wijken
   | Onderwijs | 45 | Aanname; CBS 83374NED geeft 21-54 |
   | Garage, opslag en overig | 20 | Aanname |
 
-  De specifieke warmtevraag per label, het warme water en de sessieparameters van het laden zijn ook aannames.
+  Het warme water, de COP per label en de sessieparameters van het laden zijn ook aannames.
 - Warmtevraag: geschaald op het gasverbruik per gaswoning (8,8 kWh per m³, 95% rendement, 37 m³ voor koken), alleen als 20% of meer op gas zit.
 - Auto's per woning.
 - Zonnepanelen, alleen als een buurt geen registerbestand heeft: het percentage woningen met panelen, met 3,5 kWp per huis en 1 kWp per appartement.
@@ -100,9 +100,34 @@ Ontbreekt een cijfer, dan gelden de kentallen. Netbewust laden toont bewust de p
 
 Schuifjes die de hele buurt aanpassen. Bij het inladen staan ze op de huidige situatie.
 - **Elektrische auto's:** aandeel van de auto's per woning.
+- **Isolatie:** kies het label dat gebouwen minstens krijgen (D, C, B of A) en welk deel van de slechtere gebouwen meedoet. De slechtst geïsoleerde en oudste gaan eerst, elk blok in zijn geheel; woningen en andere gebouwen apart. Daarna worden de warmtepompen opnieuw verdeeld, eerst over de best geïsoleerde woningen. In de netbelasting telt isolatie alleen bij gebouwen met een warmtepomp of elektrische verwarming.
 - **Verwarming van de woningen:** een schuifje per optie (cv-ketel, hybride, lucht/water, bodem, warmtenet, elektrisch), samen altijd 100%. De cv-ketel vangt het verschil op; staat die op 0%, dan passen de andere opties zich naar verhouding aan. Alleen wat nodig is gaat over, per blok in zijn geheel: een warmtenet eerst in de grootste flats, warmtepompen eerst in de best geïsoleerde en nieuwste woningen. Winkels, kantoren en bedrijven pas je per gebouw aan.
 - **Zonnepanelen:** deel van het kansrijke dak. De schuif begint bij de panelen van nu. Schuif je omhoog, dan krijgt elk gebouw hetzelfde deel van zijn vrije kansrijke dak erbij; wat er ligt, blijft liggen, ook op een dak met meer belemmeringen. Schuif je omlaag, dan gaat er overal evenveel af. Een dak is kansrijk bij hooguit één belemmering volgens RVO; die grens kun je aanpassen.
 - **Buurtbatterij:** schuif de capaciteit omhoog en de batterij staat er, bij de zwaarst belaste trafo. Bij peak shaving zonder eigen doel zoekt de app het laagste vermogen waaronder de batterij de buurtpiek het hele jaar kan houden. Dat is met kennis van het hele jaar vooraf, dus een bovengrens.
+
+## Warmtevraag per label
+
+`tools/gaslabel.py` leidt de warmtevraag per label af uit het werkelijke gasverbruik. Bronnen: gasverbruik per postcode-6 (CBS, 2023), geregistreerde labels (EP-Online) en oppervlakte en bouwjaar (BAG), voor 153.190 woningen in 6.802 postcodes in negen gemeenten.
+
+| Klasse | kWh warmte per m² per jaar | 95%-interval | Stookgrens | Factor op de COP |
+|---|---|---|---|---|
+| Nieuwbouw: A of hoger, vanaf 2006 | 27 | 26–29 | 13,4 °C | 1,15 |
+| A of hoger, vóór 2006 | 44 | 42–46 | 14,8 °C | 1,12 |
+| B | 47 | 45–49 | 15,0 °C | 1,05 |
+| C | 56 | 54–58 | 15,5 °C | 1,00 |
+| D | 63 | 59–66 | 15,8 °C | 0,92 |
+| E, F of G | 69 | 65–73 | 16,0 °C | 0,85 |
+
+- **Bewerking:** van het gas gaan koken (37 m³) en tapwater (1.800 kWh per huis, 1.500 per flat) af. De rest is verdeeld met kleinste kwadraten naar de m² per klasse. Huizen en flats tellen even zwaar.
+- **Zonder geregistreerd label** krijgt een gebouw D (tot en met 1945), C (tot en met 1974), B (tot en met 1991), A (tot en met 2014) of A+. Huizen zonder label verbruiken in dezelfde bouwperiode ongeveer evenveel als woningen met zo'n label.
+- **Stookgrens:** bij label C 15,5 °C. De warmte van zon, mensen en apparaten dekt dan 4,5 graden van het verschil met 20 °C binnen. Die warmte is per m² gelijk gehouden, dus een beter geïsoleerd gebouw begint later te stoken.
+- **Controle:** de factor waarmee de app per buurt naar het gasverbruik schaalt, is gemiddeld 0,99 (steekproef van 300 buurten).
+- **Aannames:** gebouwen zonder woonfunctie vragen per m² 1,2 keer zoveel, en de COP-factor.
+- **Let op:** dit zijn verschillen tussen woningen met een ander label, geen metingen voor en na isoleren. Een label verbetert ook door zonnepanelen of een andere ketel.
+
+```
+python3 tools/gaslabel.py --pakketten ../buurtlab-data/pakketten ../buurtlab-data-2/pakketten ../buurtlab-data-3/pakketten ../buurtlab-data-4/pakketten --gemeenten 0034 0080 0200 0202 0228 0268 0392 0402 0479
+```
 
 ## Stroom per pand (aansluitingenregister)
 
@@ -217,16 +242,16 @@ De rekenwaarde is de waarde waar de piek in een jaar met 95% kans onder blijft, 
 | 100 rijwoningen, 110 m², 2.500 kWh | Reeks 2024 | Planning | Rekenwaarde |
 |---|---|---|---|
 | Met een cv-ketel | 63 kW | 84 kW | 81 kW |
-| Met een lucht/water-warmtepomp, label A | 180 kW | 207 kW | 245 kW |
+| Met een lucht/water-warmtepomp, label A | 188 kW | 214 kW | 259 kW |
 
 | 8.867 stations in 12 gemeenten | Reeks 2024 | Verwacht | Planning | Rekenwaarde zonder koude week | Rekenwaarde |
 |---|---|---|---|---|---|
-| Som, Liander = 1 | 0,80 | 0,93 | 0,96 | 0,94 | 0,95 |
-| Meer dan 80% wonen | 0,82 | 0,95 | 0,97 | 0,96 | 0,97 |
-| Gemengd | 0,78 | 0,90 | 0,94 | 0,92 | 0,94 |
+| Som, Liander = 1 | 0,80 | 0,93 | 0,97 | 0,94 | 0,96 |
+| Meer dan 80% wonen | 0,82 | 0,95 | 0,97 | 0,96 | 0,98 |
+| Gemengd | 0,78 | 0,91 | 0,95 | 0,92 | 0,95 |
 | Minder dan 10% wonen | 0,85 | 0,99 | 1,04 | 0,97 | 0,97 |
-| Gemiddelde afwijking | 66 kW | 61 kW | 62 kW | 62 kW | 64 kW |
-| Binnen 25% | 44% | 49% | 49% | 47% | 46% |
+| Gemiddelde afwijking | 66 kW | 61 kW | 62 kW | 62 kW | 65 kW |
+| Binnen 25% | 44% | 48% | 48% | 47% | 45% |
 
 De rekenwaarde is niet op Liander geijkt. Bij 140 Amsterdamse woonbuurten ligt hij zonder de koude week mediaan 11% boven de jaarpiek in de gebiedsprofielen. In die profielen zit geen toeval per buurt, dus dit bewijst niet dat de marge groot genoeg is. De belasting per trafo gebruikt de planningspiek, niet de rekenwaarde.
 
