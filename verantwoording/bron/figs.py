@@ -30,11 +30,11 @@ fig.savefig('fig/f1_functies.png');plt.close()
 # F2 temperatuur + COP
 T=d.temp.values
 fig,ax=plt.subplots(1,2,figsize=(7.2,2.5),gridspec_kw={'width_ratios':[1.5,1],'wspace':.42})
-dm=T.reshape(-1,96).mean(1);ax[0].plot(np.arange(365),dm,color=PUR,lw=1);ax[0].axhline(15.5,color=PINK,lw=1,ls='--');ax[0].set_xlim(-5,366);ax[0].text(371,15.5,'stookgrens\n15,5 °C',color=DARK,fontsize=7.5,va='center')
+dm=T.reshape(-1,96).mean(1);ax[0].plot(np.arange(365),dm,color=PUR,lw=1);ax[0].axhline(15.5,color=PINK,lw=1,ls='--');ax[0].set_xlim(-5,366);ax[0].text(371,15.5,'stookgrens\nlabel C',color=DARK,fontsize=7.5,va='center')
 ax[0].set_title('Daggemiddelde temperatuur De Bilt, 2024',loc='left');ax[0].set_ylabel('°C');ax[0].set_xticks([0,91,182,274,364]);ax[0].set_xticklabels(['jan','apr','jul','okt','dec'])
 tt=np.linspace(-10,20,100)
-for lab,lf,col in [('A+',1.15,PUR),('C',1.0,TEAL),('E–G',.85,PINK)]:
-  ax[1].plot(tt,np.clip((3.1+.09*tt)*lf,1.5,5.2),color=col,lw=1.6,label='label '+lab)
+for lab,lf,col in [('nieuwbouw',1.15,PUR),('label C',1.0,TEAL),('label E–G',.85,PINK)]:
+  ax[1].plot(tt,np.clip((3.1+.09*tt)*lf,1.5,5.2),color=col,lw=1.6,label=lab)
 ax[1].set_title('COP lucht/water-warmtepomp',loc='left');ax[1].set_xlabel('buitentemperatuur (°C)');ax[1].legend(fontsize=8)
 fig.savefig('fig/f2_temp_cop.png');plt.close()
 # F3 zon: dagvorm zomer, voor en na de omzetting naar lokale tijd (de bron stond in UTC, in de zomer 2 uur eerder)
@@ -52,11 +52,11 @@ for c,col,l in [('ev_normaal',PUR,'ongestuurd'),('ev_netbewust',TEAL,'netbewust'
   ax.plot(t,d[c].values.reshape(-1,96).mean(0),color=col,lw=1.6,label=l)
 ax.axhline(0,color=GREY,lw=.6);ax.set_xticks([0,4,8,12,16,20,24]);ax.set_xlabel('uur van de dag');ax.set_ylabel('vermogen / jaargemiddelde (–)');ax.legend(fontsize=8,ncol=4,loc='lower center',bbox_to_anchor=(.5,1.02));ax.set_title('',loc='left')
 fig.savefig('fig/f4_ev.png');plt.close()
-# F5 gelijktijdigheid en F7 dagpatronen: uitkomsten van de app zelf (laden.json)
+# F5 gelijktijdigheid en F7 dagpatronen: uitkomsten van de app zelf (laden.json, gemaakt met laden.py)
 import json
 D=json.load(open('laden.json'));Ns=[n for n,_ in D['pk']['straat']]
 fig,ax=plt.subplots(1,2,figsize=(7.2,2.7),sharey=True)
-for a,(k,kwh,tt) in zip(ax,[('straat',7975,'Openbaar (7.975 kWh per laadpunt)'),('thuis',3500,'Thuis (3.500 kWh per laadpunt)')]):
+for a,(k,kwh,tt) in zip(ax,[('straat',7975,'Openbaar (7.975 kWh per laadpunt)'),('thuis',2835,'Thuis (2.835 kWh per laadpunt)')]):
   y=[v for _,v in D['pk'][k]];a.plot(Ns,y,'o-',color=PUR,lw=1.8,ms=4,label='losse sessies');a.plot(Ns,[d.ev_normaal.max()*kwh/8760]*len(Ns),'--',color=PINK,lw=1.6,label='gemiddeld ElaadNL-profiel')
   a.set_xscale('log');a.set_xticks(Ns);a.set_xticklabels(Ns);a.minorticks_off();a.set_xlabel('aantal laadpunten');a.set_title(tt,loc='left')
   for n,v in zip(Ns,y):a.annotate(f'{v:.1f}'.replace('.',','),(n,v),textcoords='offset points',xytext=(4,5),fontsize=7,color=PUR)
@@ -66,7 +66,7 @@ W=json.load(open('liev_week.json')) # LIEV-profielen, typische week in lokale ti
 fig,ax=plt.subplots(1,3,figsize=(7.2,2.5))
 for a,(k,l,c) in zip(ax,[('straat','Openbaar',PUR),('thuis','Thuis',PINK),('werk','Werk',TEAL)]):
   v=np.array(W[k]).reshape(7,96)[:5].mean(0);a.plot(t,D['dag'][k][0],color=c,lw=1.8,label='Energie Buurtlab');a.plot(t,v,color=DARK,lw=1,ls='--',label='LIEV')
-  a.set_title(l,loc='left');a.set_xticks([0,6,12,18,24]);a.set_xlabel('uur van de dag');a.legend(fontsize=7.5)
+  a.set_title(l,loc='left');a.set_xticks([0,6,12,18,24]);a.set_xlabel('uur van de dag');a.legend(fontsize=7.5,handlelength=1,handletextpad=.4,borderaxespad=0,loc='upper right' if k=='werk' else 'upper left')
 ax[0].set_ylabel('vermogen / jaargemiddelde (–)');fig.tight_layout()
 fig.savefig('fig/f7_laadpatronen.png');plt.close()
 # F6 verbruik per woning naar oppervlakte
@@ -87,3 +87,11 @@ if len(G)==4 and all(G.values()):
   a.set_title(tt,loc='left');a.set_xticks([0,6,12,18,24]);a.set_xlabel('uur van de dag');a.set_ylim(0)
  ax[0].set_ylabel('vermogen / jaargemiddelde (–)');fig.legend(*ax[0].get_legend_handles_labels(),fontsize=8,loc='upper center',bbox_to_anchor=(.5,-.06),ncol=2)
  fig.savefig('fig/f8_groteklanten.png');plt.close()
+# F9 woningen met een eigen plek naast de thuisladers in de Outlook. eigenplek.json: per buurt [plek, thuisladers in 2050 (midden), beide per 100 woningen; woningen; 1 = minder dan 1 woning per hectare]
+E=np.array(json.load(open('eigenplek.json')),float);K=E[E[:,3]==0];B=E[E[:,3]==1]
+fig,ax=plt.subplots(figsize=(4.9,3.7))
+ax.plot([0,100],[0,100],color='#8a8f98',lw=1,ls='--',zorder=1);ax.text(86,90,'evenveel',color='#5d626b',fontsize=8,rotation=36,ha='center',va='bottom')
+ax.scatter(K[:,0],K[:,1],s=np.clip(K[:,2]/60,4,40),color=PUR,alpha=.22,lw=0,zorder=2);ax.scatter(B[:,0],B[:,1],s=np.clip(B[:,2]/60,5,40),color=ORA,alpha=.6,lw=0,zorder=3)
+ax.set_xlim(0,101);ax.set_ylim(0,121);ax.set_xticks([0,25,50,75,100]);ax.set_yticks([0,25,50,75,100]);ax.set_xlabel('woningen met een eigen plek, per 100 (dit model)');ax.set_ylabel('thuisladers per 100 woningen (Outlook, 2050)')
+h=[plt.Line2D([],[],marker='o',ls='',color=c,ms=6,alpha=a) for c,a in((PUR,.7),(ORA,.9))];ax.legend(h,['buurt, 1 woning per hectare of meer','buurt, minder dan 1 woning per hectare'],fontsize=8,loc='lower left',bbox_to_anchor=(-.02,1.0),ncol=2,frameon=False,handletextpad=.2,columnspacing=1.2)
+fig.savefig('fig/f9_eigenplek.png');plt.close()
