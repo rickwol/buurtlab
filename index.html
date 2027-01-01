@@ -190,7 +190,7 @@ table.tt{width:100%;border-collapse:collapse;font-size:15px;margin:8px 0}.tt th{
       <button class="btn" id="tl-x" aria-label="Stroom stoppen">✕</button>
       <div class="tl-rij"><button class="btn" id="tl-prev" aria-label="Vorige periode">‹</button><div class="tl-g" id="tl-g"><svg viewBox="0 0 1000 100" preserveAspectRatio="none" aria-hidden="true"></svg><i id="tl-lijn"></i><input type="range" id="tl-k" min="0" max="671" step="1" value="0" aria-label="Moment"></div><button class="btn" id="tl-next" aria-label="Volgende periode">›</button></div>
     </div>
-    <div class="load" id="loading">Kwartierprofielen 2024 laden…</div>
+    <div class="load" id="loading">Kwartierprofielen 2025 laden…</div>
   </section>
   <aside class="side">
     <p class="lab">Verwachte piek laagspanningsnet <button type="button" class="ib" data-i="k-opb" aria-expanded="false" aria-label="Uitleg over de verwachte piek">i</button></p>
@@ -263,25 +263,25 @@ table.tt{width:100%;border-collapse:collapse;font-size:15px;margin:8px 0}.tt th{
     <h2 id="t-week">Netbelasting hele buurt</h2>
     <div class="gbar">
       <div class="seg" role="group" aria-label="Periode"><button data-zoom="dag" aria-pressed="false">Dag</button><button data-zoom="week" aria-pressed="true">Week</button><button data-zoom="maand" aria-pressed="false">Maand</button></div>
-      <div class="gnav"><button class="btn" id="g-prev" aria-label="Vorige periode">◀</button><input id="g-datum" type="date" min="2024-01-01" max="2024-12-30" aria-label="Datum"><button class="btn" id="g-next" aria-label="Volgende periode">▶</button></div>
+      <div class="gnav"><button class="btn" id="g-prev" aria-label="Vorige periode">◀</button><input id="g-datum" type="date" min="2025-01-01" max="2025-12-31" aria-label="Datum"><button class="btn" id="g-next" aria-label="Volgende periode">▶</button></div>
       <button class="btn" id="g-piek">Naar de piek</button><span class="bi"><button class="btn" id="g-tl" aria-pressed="false">Stroom afspelen</button><button type="button" class="ib" data-i="tl-uit" aria-expanded="false" aria-label="Uitleg over de stroom in beeld">i</button></span><span class="bi"><button class="btn" id="g-reken" aria-pressed="false">Rekenwaarde</button><button type="button" class="ib" data-i="reken-uit" aria-expanded="false" aria-label="Uitleg over de rekenwaarde">i</button></span><span class="bi" id="g-kl-w" hidden><button class="btn" id="g-kl" aria-pressed="false">Grote klanten</button><button type="button" class="ib" data-i="kl-uit" aria-expanded="false" aria-label="Uitleg over grote klanten">i</button></span><button class="btn" id="g-buurt" hidden>Toon hele buurt</button>
     </div>
     <p class="note" id="g-lab" style="margin:8px 0 0"></p>
     <div class="leg"><span><i style="background:var(--base)"></i>Basisverbruik</span><span><i style="background:var(--heat)"></i>Warmte</span><span><i style="background:var(--blue)"></i>Laden</span><span><i style="background:var(--bat)"></i>Batterij</span><span><i style="background:var(--pv)"></i>Zon</span><span><i class="ln" style="background:var(--ink)"></i><span id="g-net">Netto</span></span><span id="g-kll" hidden><i style="background:var(--klant)"></i>Grote klanten</span><span id="g-ref"><i class="ln" style="background:var(--mute)"></i>Zonder sturing</span><span id="g-rw" hidden><i style="background:var(--accent);opacity:.5"></i>Rekenwaarde, 90% van de gevallen</span><button type="button" class="ib" data-i="week-uit" aria-expanded="false" aria-label="Uitleg over de grafiek">i</button></div>
     <div class="note uitleg" id="tl-uit"></div>
     <div class="note uitleg" id="reken-uit"><p>De grafiek kan twee vragen beantwoorden.</p>
-    <ul><li><b>Jaar 2024</b> (zwarte lijn): hoe loopt een gewoon jaar? Elke woning volgt hetzelfde gemiddelde patroon, met het weer van 2024.</li>
+    <ul><li><b>Jaar 2025</b> (zwarte lijn): hoe loopt een gewoon jaar? Elke woning volgt hetzelfde gemiddelde patroon, met het weer van 2025.</li>
     <li><b>Rekenwaarde</b> (roze): wat moet het net aankunnen? Dezelfde gebouwen, met twee dingen erbij. <b>Toeval:</b> soms koken er net wat meer mensen tegelijk. <b>Kou:</b> één week is het dag en nacht −10 °C, en alle warmtepompen draaien tegelijk.</li></ul>
-    <table class="vb"><caption>Voorbeeld: de piek van 100 rijwoningen</caption><thead><tr><td></td><th scope="col">Jaar 2024</th><th scope="col">Rekenwaarde</th><th scope="col">Verschil door</th></tr></thead><tbody>
-    <tr><th scope="row">Met een cv-ketel</th><td>63 kW</td><td>81 kW</td><td>toeval</td></tr>
-    <tr><th scope="row">Met een warmtepomp</th><td>188 kW</td><td>259 kW</td><td>toeval en kou</td></tr></tbody></table>
-    <p><b>Welke gebruik je wanneer?</b> De belasting per trafo hieronder gaat uit van het jaar 2024 met een vaste toeslag, omdat dat past bij de cijfers van Liander. Gebruik de rekenwaarde om te zien of het net ook een strenge winter aankan, vooral met meer warmtepompen.</p>
+    <table class="vb"><caption>Voorbeeld: de piek van 100 rijwoningen</caption><thead><tr><td></td><th scope="col">Jaar 2025</th><th scope="col">Rekenwaarde</th><th scope="col">Verschil door</th></tr></thead><tbody>
+    <tr><th scope="row">Met een cv-ketel</th><td>61 kW</td><td>80 kW</td><td>toeval</td></tr>
+    <tr><th scope="row">Met een warmtepomp</th><td>154 kW</td><td>239 kW</td><td>toeval en kou</td></tr></tbody></table>
+    <p><b>Welke gebruik je wanneer?</b> De belasting per trafo hieronder gaat uit van het jaar 2025 met een vaste toeslag, omdat dat past bij de cijfers van Liander. Gebruik de rekenwaarde om te zien of het net ook een strenge winter aankan, vooral met meer warmtepompen.</p>
     <details><summary>Technische details</summary><ul>
     <li><b>Stippellijn:</b> de rekenwaarde zelf. De kans dat de piek in een jaar hoger uitkomt, is 5%. Er zit 2% netverlies in.</li>
     <li><b>Roze band:</b> per kwartier valt 90% van de uitkomsten erbinnen. Hoe minder woningen, hoe breder de band.</li>
     <li><b>Toeval:</b> de verschillen tussen klanten komen uit metingen van 64 huishoudens uit 2013 (Liander) en, voor kleine bedrijven, uit nagemaakte profielen van TU Delft en Alliander. Grote aansluitingen krijgen geen toeval, want hun verbruik is al een ruwe schatting.</li>
-    <li><b>Koude week:</b> 8 tot en met 14 januari. Zo rekent Liander ook op het laagspanningsnet: genoeg vermogen om een woning bij −10 °C warm te houden, en alle warmtepompen tegelijk (Investeringsplan 2026).</li>
-    <li><b>Gelijk aan het jaar 2024:</b> jaarverbruik, laden, zon en batterij. De batterij reageert dus niet op de extra kou.</li>
+    <li><b>Koude week:</b> 10 tot en met 16 februari. Zo rekent Liander ook op het laagspanningsnet: genoeg vermogen om een woning bij −10 °C warm te houden, en alle warmtepompen tegelijk (Investeringsplan 2026).</li>
+    <li><b>Gelijk aan het jaar 2025:</b> jaarverbruik, laden, zon en batterij. De batterij reageert dus niet op de extra kou.</li>
     <li><b>Voorbeeld:</b> woningen van 110 m² met 2.500 kWh per jaar; de warmtepomp is een lucht/water-warmtepomp bij energielabel A.</li></ul>
     <p>Meer hierover staat in de verantwoording, paragraaf 11.2 en 12.3.</p></details></div>
     <div class="note uitleg" id="kl-uit"></div>

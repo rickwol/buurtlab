@@ -1,4 +1,4 @@
-"""Eenmalig gebruikt op 24-12-2026: zet de reeksen in profielen_2024.csv om naar lokale tijd (met zomertijd).
+"""Eenmalig gebruikt op 24-12-2026: zet de reeksen in bron_2024.csv om naar lokale tijd (met zomertijd).
 De bronreeksen stonden op verschillende klokken:
 - UTC:       zon, kantoor, onderwijs, logies, industrie, sport en de temperatuur
 - wintertijd (CET, het hele jaar): woon, winkel, ev_normaal, ev_netbewust, ev_pooling
@@ -7,7 +7,7 @@ Bepaald door de vorm te vergelijken met gemeten buurtprofielen van de netbeheerd
 laadprofielen met het begin van het netbewuste venster. Bij logies en industrie is de aanwijzing minder sterk dan bij de andere.
 Het uur dat op 31 maart ontbreekt krijgt de waarden van het uur erna; op 27 oktober vervalt een van de twee dubbele uren.
 De kolommen thuis_*, publiek_* en werk_* gebruikt de app niet; die staan nog op de kalender van 2025 in UTC.
-Gebruik: python3 profielen/naar_lokaal.py oud.csv nieuw.csv, daarna python3 profielen/maak_bin.py. Niet nog een keer draaien op het nieuwe bestand."""
+Gebruik: python3 profielen/naar_lokaal.py oud.csv nieuw.csv, daarna tools/jaarreeksen.py. Niet nog een keer draaien op het nieuwe bestand."""
 import csv,sys
 UTC=['zon','kantoor','onderwijs','logies','industrie','sport','temp'];CET=['woon','winkel','ev_normaal','ev_netbewust','ev_pooling']
 Q=35040;ZOMER=(90*96+12,300*96+12) # 31 maart 03:00 tot 27 oktober 03:00

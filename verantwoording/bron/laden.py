@@ -13,7 +13,7 @@ async def maak(pg):
   D={'pk':{},'dag':{}};W=json.load(open('liev_week.json'))
   for k,(_,kwh) in SOORT.items():
     D['pk'][k]=[[N,round(float(np.mean([(await reeks(k,N,z)).max() for z in range(TREK)])/N),3)] for N in NS]
-    a=(await reeks(k,600,50)).reshape(365,96)/(600*kwh/8760);wd=np.arange(365)%7 # 1 januari 2024 is een maandag
+    a=(await reeks(k,600,50)).reshape(365,96)/(600*kwh/8760);wd=(np.arange(365)+2)%7 # 1 januari 2025 is een woensdag
     D['dag'][k]=[[round(float(x),4) for x in a[m].mean(0)] for m in(wd<5,wd>4)]
     uur=lambda x:np.asarray(x).reshape(-1,4).mean(1);v=np.array(W[k]).reshape(7,96)
     print(k,'correlatie met LIEV per uur, werkdag en weekend:',*[round(np.corrcoef(uur(D['dag'][k][i]),uur(v[z].mean(0)))[0,1],3) for i,z in enumerate((slice(0,5),slice(5,7)))],D['pk'][k])
