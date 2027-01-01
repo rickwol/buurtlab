@@ -7,7 +7,7 @@ voor thuis zijn daarom gemiddeld over de vijf werkdagen en over de twee weekendd
 standaardafwijking van een half uur. Met die breedte voorspellen de andere dagen een werkdag of weekenddag het best (breedte()).
 Gebruik: python3 tools/laadpatroon.py  (vanuit de repo-map; numpy en pandas nodig)"""
 import json,numpy as np,pandas as pd
-d=pd.read_csv('profielen/profielen_2024.csv',comment='#')
+d=pd.read_csv('profielen/bron_2024.csv',comment='#')
 t=pd.date_range('2025-01-01',periods=len(d),freq='15min',tz='UTC').tz_convert('Europe/Amsterdam')
 wk=np.asarray(t.dayofweek*96+t.hour*4+t.minute//15);G=np.random.default_rng(1);N=200000
 def kern(E,kw):  # gemiddeld laadvermogen per kwartier na aankomst, som 1

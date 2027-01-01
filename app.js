@@ -1,12 +1,12 @@
-/* Energie Buurtlab: 3D buurtmodel met kwartierprofielen 2024. */
+/* Energie Buurtlab: 3D buurtmodel met kwartierprofielen 2025. */
 {
 const $=s=>document.querySelector(s);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const nf=new Intl.NumberFormat('nl-NL',{maximumFractionDigits:0}),nf1=new Intl.NumberFormat('nl-NL',{maximumFractionDigits:1});
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
-const Q=35040,DT=.25,QD=96,DAYS=365,dow=d=>d%7; // 1 jan 2024 = maandag
+const Q=35040,DT=.25,QD=96,DAYS=365,dow=d=>(d+2)%7; // 1 jan 2025 = woensdag
 const MNL=['januari','februari','maart','april','mei','juni','juli','augustus','september','oktober','november','december'];
-const MD=[31,29,31,30,31,30,31,31,30,31,30,31],MN=['jan','feb','mrt','apr','mei','jun','jul','aug','sep','okt','nov','dec'],WD=['ma','di','wo','do','vr','za','zo'];
+const MD=[31,28,31,30,31,30,31,31,30,31,30,31],MN=['jan','feb','mrt','apr','mei','jun','jul','aug','sep','okt','nov','dec'],WD=['ma','di','wo','do','vr','za','zo'];
 const dayStr=(d,short)=>{let m=0,dd=d;while(dd>=MD[m]){dd-=MD[m];m++}return short?WD[dow(d)]+' '+(dd+1):WD[dow(d)]+' '+(dd+1)+' '+MN[m]};
 const when=q=>{const d=Math.floor(q/QD),m=(q%QD)*15;return dayStr(d)+', '+String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0')};
 const rngF=a=>()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
@@ -26,8 +26,8 @@ const SCHED={
  industrie:(d,h)=>(dow(d)<5&&h>=6&&h<22)||(dow(d)===5&&h>=6&&h<14)};
 const wDhw=[.1,.05,.05,.05,.1,.4,1.4,1.8,1.2,.7,.5,.5,.5,.4,.4,.5,.7,1,1.3,1.4,1.2,.9,.5,.25];
 async function loadData(){
- // compacte binaire profielen (uint16 per kolom, zie profielen/maak_bin.py); bron: profielen_2024.csv
- const [meta,buf,lp]=await Promise.all([fetch('profielen/profielen_2024.json?v=3').then(r=>r.json()),fetch('profielen/profielen_2024.bin?v=3').then(r=>{if(!r.ok)throw new Error('HTTP '+r.status);return r.arrayBuffer()}),fetch('profielen/laadpatroon.json?v=2').then(r=>{if(!r.ok)throw new Error('HTTP '+r.status);return r.json()})]);
+ // compacte binaire profielen (uint16 per kolom, zie profielen/maak_bin.py); bron: profielen_2025.csv
+ const [meta,buf,lp]=await Promise.all([fetch('profielen/profielen_2025.json?v=1').then(r=>r.json()),fetch('profielen/profielen_2025.bin?v=1').then(r=>{if(!r.ok)throw new Error('HTTP '+r.status);return r.arrayBuffer()}),fetch('profielen/laadpatroon.json?v=2').then(r=>{if(!r.ok)throw new Error('HTTP '+r.status);return r.json()})]);
  const U=new Uint16Array(buf);P={};zetLaad(lp);
  meta.cols.forEach((c,k)=>{const a=new Float32Array(Q),o=k*meta.q,sc=(c.hi-c.lo)/65535;for(let q=0;q<Q;q++)a[q]=c.lo+U[o+q]*sc;P[c.n]=a});
  try{TRAFO=await (await fetch('profielen/trafos_liander.json')).json()}catch(e){TRAFO={}}
@@ -217,7 +217,7 @@ function basisPiek(o){if(TYPES[o.type].cat!=='u'||!P)return 0;const f=o.func||TY
 const klant=o=>TYPES[o.type].cat==='u'&&(o.net==='eigen'||o.net!=='buurt'&&KGRENS()>0&&(!!o.zk||basisPiek(o)*(o.pf??1)>=KGRENS()*(o.ms?.5:1)));
 /* Gemeten verbruik van alle grote aansluitingen in een buurt samen (tools/grootverbruik.py): kWh per jaar en het gemiddelde verloop per maand, soort dag
    (werkdag, zaterdag, zon- en feestdag) en uur, 12 x 3 x 24 bytes. Hier als kW per kwartier van het rekenjaar, met rechte lijnen tussen de uren. */
-const FEEST=new Set([0,91,117,129,140,359,360]),GEM=new Map(); // 2024: 1 januari, tweede paasdag, Koningsdag, Hemelvaart, tweede pinksterdag en Kerst
+const FEEST=new Set([0,110,115,148,159,358,359]),GEM=new Map(); // 2025: 1 januari, tweede paasdag, Koningsdag, Hemelvaart, tweede pinksterdag en Kerst
 function gemeten(b64,kwh){const k=b64+kwh,h0=GEM.get(k);if(h0)return h0;const b=atob(b64),U=Q/4,h=new Float32Array(U),u=new Float32Array(Q);
  for(let i=0;i<U;i++){const d=i/24|0,w=dow(d);h[i]=b.charCodeAt((MND[d]*3+(FEEST.has(d)||w===6?2:w===5?1:0))*24+i%24)}
  let t=0;for(let q=0;q<Q;q++){const x=(q-1.5)/4,i=Math.floor(x),f=x-i;t+=u[q]=h[Math.max(0,i)]*(1-f)+h[Math.min(U-1,i+1)]*f}
@@ -324,12 +324,12 @@ const nbCap=()=>{const nb=+state.nbkw||0;return(q,kw)=>{const h=(q%QD)>>2;return
 /* Rekenwaarde: wat het net moet aankunnen. Dezelfde gebouwen, profielen en hetzelfde jaar als de gewone berekening, met twee verschillen.
    - Toeval: elke klant wijkt af van het gemiddelde. De spreiding per kwartier komt uit metingen van 64 huishoudens (Zonnedael, Liander 2013) en voor
      kleine bedrijven uit nagemaakte profielen van Liander-klanten (GLASS, TU Delft en Alliander), zie tools/spreiding.py. Naar ANDES en Gaia.
-   - Kou: in de koudste week van 2024 is het dag en nacht -10 °C, en alle warmtepompen draaien tegelijk. Zo rekent Liander op het laagspanningsnet
+   - Kou: in de week van 10 tot en met 16 februari is het dag en nacht -10 °C, en alle warmtepompen draaien tegelijk. Zo rekent Liander op het laagspanningsnet
      ook (Investeringsplan 2026, warmteverlies volgens ISSO 51). Laden, zon en batterij zijn dezelfde reeksen als in de gewone berekening.
    De kans dat de piek in een jaar hoger uitkomt, is 5%. Net als bij de verwachte piek zit er 2% netverlies in. */
 let SPR=null,rwAan=false,rwR=null;
-const KOUD=-10,BINNEN=20,KANS=Math.log(.95),KW0=7*QD,KW1=14*QD; // 8 t/m 14 januari
-async function laadSpr(){const ok=r=>{if(!r.ok)throw new Error('HTTP '+r.status);return r},[meta,buf]=await Promise.all([fetch('profielen/spreiding.json').then(ok).then(r=>r.json()),fetch('profielen/spreiding.bin').then(ok).then(r=>r.arrayBuffer())]),U=new Uint16Array(buf),K={};
+const KOUD=-10,BINNEN=20,KANS=Math.log(.95),KW0=40*QD,KW1=47*QD; // 10 t/m 16 februari 2025
+async function laadSpr(){const ok=r=>{if(!r.ok)throw new Error('HTTP '+r.status);return r},[meta,buf]=await Promise.all([fetch('profielen/spreiding.json?v=2').then(ok).then(r=>r.json()),fetch('profielen/spreiding.bin?v=2').then(ok).then(r=>r.arrayBuffer())]),U=new Uint16Array(buf),K={};
  meta.cols.forEach((c,k)=>{const a=K[c.n]=new Float32Array(Q),sc=(c.hi-c.lo)/65535;for(let q=0;q<Q;q++)a[q]=((c.lo+U[k*Q+q]*sc)/8760)**2});SPR=K}
 /* Kwadraatsom per functie. De spreiding van een groep is de wortel uit de som van de kwadraten van de losse klanten: elke woning, en per 40 MWh een klein
    bedrijf. Grote aansluitingen krijgen geen toeval. Hun verbruik is geschat, waarschijnlijk te hoog, en met toeval erbij zou een trafo met vooral
@@ -476,16 +476,16 @@ function belastingSvg(box,st,nd,D,o){const s=box.querySelector('svg'),W=box.clie
    null = volg de piek, of met de rekenwaarde aan de dag van de rekenwaarde. Getoond wordt de dag zelf, de week van maandag t/m zondag of de kalendermaand waar die dag in valt. */
 const zicht={n:'week',d:null};
 const dagVan=d=>{let m=0;while(d>=MD[m]){d-=MD[m];m++}return[m,d+1]},maandStart=m=>MD.slice(0,m).reduce((a,b)=>a+b,0);
-const isoVan=d=>{const[m,g]=dagVan(d);return`2024-${String(m+1).padStart(2,'0')}-${String(g).padStart(2,'0')}`};
+const isoVan=d=>{const[m,g]=dagVan(d);return`2025-${String(m+1).padStart(2,'0')}-${String(g).padStart(2,'0')}`};
 let klAan=false; // grote klanten met een eigen trafo in de grafiek van de hele buurt
 const bron=()=>{const r=selT&&R.TR.find(x=>x.t.id===selT);return r?{t:r.t,D:r.D,pk:r.pk,pki:r.pki}:klAan&&!TL.aan&&R.klanten.met?{...R.klanten.met,kl:1}:{D:R,pk:R.pk,pki:R.pki}};
 const ankerDag=()=>zicht.d??Math.floor((rwAan&&rekenNu().pk>0?rekenNu():bron()).pki/QD); // met de rekenwaarde aan: de dag waarop die meestal optreedt
 function periode(){const d=ankerDag();if(zicht.n==='dag')return[d,1];if(zicht.n==='week')return[clamp(d-dow(d),0,DAYS-7),7];const[m]=dagVan(d),a=maandStart(m);return[a,Math.min(MD[m],DAYS-a)]}
 function drawWeek(){if(!R)return;const b=bron(),t=b.t,mt=state.buurt&&state.buurt.msr&&trafos()[0],[d,nd]=periode(),st=d*QD;let pk=0,pki=st;for(let q=st;q<st+nd*QD;q++)if(b.D.net[q]>pk){pk=b.D.net[q];pki=q}
- $('#g-rw').hidden=!rwAan;$('#g-net').textContent=rwAan?'Netto, jaar 2024':'Netto';const rw=rwAan?rekenNu():null;
+ $('#g-rw').hidden=!rwAan;$('#g-net').textContent=rwAan?'Netto, jaar 2025':'Netto';const rw=rwAan?rekenNu():null;
  $('#t-week').textContent='Netbelasting '+(t?t.name:state.buurt&&state.buurt.msr?state.buurt.naam:'hele buurt')+(b.kl?' met grote klanten':'');$('#g-buurt').hidden=!t;$('#g-ref').hidden=!!t||!!b.kl;
  $('#g-kl-w').hidden=!!t||!R.klanten.n||TL.aan;$('#g-kl').setAttribute('aria-pressed',!!b.kl);$('#g-kll').hidden=!b.kl;
- $('#g-lab').textContent=(nd===1?dayStr(d):nd===7?dayStr(d)+' t/m '+dayStr(d+6):MNL[dagVan(d)[0]])+' 2024'+(pk>0?`. Hoogste in deze periode: ${nf.format(pk)} kW op ${when(pki)}`:'')+(b.pk>0&&b.pki!==pki?`. Jaarpiek: ${nf.format(b.pk)} kW op ${when(b.pki)}`:pk>0?' (jaarpiek)':'')+'.'+(rw&&rw.pk>0?` Rekenwaarde: ${nf.format(rw.pk)} kW, ${rw.pki>=KW0&&rw.pki<KW1?'in de koude week, ':''}meestal rond ${when(rw.pki)}.`:'');
+ $('#g-lab').textContent=(nd===1?dayStr(d):nd===7?dayStr(d)+' t/m '+dayStr(d+6):MNL[dagVan(d)[0]])+' 2025'+(pk>0?`. Hoogste in deze periode: ${nf.format(pk)} kW op ${when(pki)}`:'')+(b.pk>0&&b.pki!==pki?`. Jaarpiek: ${nf.format(b.pk)} kW op ${when(b.pki)}`:pk>0?' (jaarpiek)':'')+'.'+(rw&&rw.pk>0?` Rekenwaarde: ${nf.format(rw.pk)} kW, ${rw.pki>=KW0&&rw.pki<KW1?'in de koude week, ':''}meestal rond ${when(rw.pki)}.`:'');
  $('#g-datum').value=isoVan(ankerDag());for(const e of document.querySelectorAll('[data-zoom]'))e.setAttribute('aria-pressed',e.dataset.zoom===zicht.n);$('#g-prev').disabled=d<=0;$('#g-next').disabled=d+nd>=DAYS;
  belastingSvg($('#f-week'),st,nd,b.D,t?{cap:+t.cap||0,capUnit:'kW',nbl:+t.nbl||0,meas:+t.pk||0,pk,pki,rw}:b.kl?{pk,pki}:{cap:R.trafo,nbl:mt?+mt.nbl:state.grid?state.grid[2]:0,meas:mt?+mt.pk:0,pk,pki,rw,showRef:Math.abs(R.refPk-R.pk)>.5});if(TL.aan&&!TL.wacht)tlReeks()}
 function blader(r){const[d,nd]=periode();zicht.d=clamp(r>0?d+nd:zicht.n==='maand'?d-1:d-nd,0,DAYS-1);drawWeek()}
@@ -499,7 +499,7 @@ function klantUitleg(){const M=R.klanten.M,e=v=>v>=1e6?nf1.format(v/1e6)+' GWh':
   `<p><b>Gemeten:</b> alle grote aansluitingen (meer dan 3x80 A) in deze buurt samen namen in een jaar ${e(M.k)} af, met een hoogste kwartier van ${nf.format(M.m)} kW.${M.t?` Ze leverden ${e(M.t)} terug.`:''} Dat volgt uit de Energiegebiedsprofielen van de netbeheerders (oktober 2025 tot en met september 2026), min de kleine aansluitingen. Wat grote aansluitingen aan een gewone buurttrafo gebruiken, is er in het groen af.</p>
   <p><b>Verloop:</b> het gemiddelde per maand, soort dag en uur. Een losse uitschieter zie je dus niet terug.</p><p><b>Per gebouw</b> is het verbruik een schatting. Opgeteld wijkt die af van de meting, want welk gebouw het verschil maakt, is niet bekend.</p>`
   :`<p>Hun verbruik is geschat per gebouw. Een gemeten totaal is er niet${state.buurt&&state.buurt.msr?' voor een los station':state.buurt?', of het gaat om te weinig bedrijven om het te laten zien':''}.</p>`)}
-$('#g-datum').onchange=e=>{const v=e.target.value.match(/^2024-(\d\d)-(\d\d)$/);if(v)zicht.d=clamp(maandStart(v[1]-1)+ +v[2]-1,0,DAYS-1);drawWeek()};
+$('#g-datum').onchange=e=>{const v=e.target.value.match(/^2025-(\d\d)-(\d\d)$/);if(v)zicht.d=clamp(maandStart(v[1]-1)+ +v[2]-1,0,DAYS-1);drawWeek()};
 for(const e of document.querySelectorAll('[data-zoom]'))e.onclick=()=>{zicht.n=e.dataset.zoom;drawWeek()};
 // klik op een dag in de week of maand: zoom in op die dag
 $('#f-week').onclick=e=>{if(!R||TL.aan||zicht.n==='dag')return;const r=$('#f-week').getBoundingClientRect(),[d,nd]=periode(),f=(e.clientX-r.left-52)/(r.width-64);if(f<0||f>1)return;zicht.d=clamp(d+Math.floor(f*nd),0,DAYS-1);zicht.n='dag';drawWeek()};
@@ -826,7 +826,7 @@ function renderMix(){const box=$('#sc-mix'),echt=mixVan(o=>o.verw),tot=MIX.reduc
  $('#mx-0').hidden=!state.objs.some(o=>o.verw0&&o.verw!==o.verw0)&&MIX.every(k=>w[k]===h[k]);
  $('#mx-af').textContent=af.length?`Een blok gaat in zijn geheel over. In het model wordt het: ${af.map(k=>`${naam[k].toLowerCase()} ${nf.format(echt[k]/tot*100)}%`).join(', ')}.`:'';
  $('#mx-note').textContent=`Samen altijd 100% van ${nf.format(tot)} woning${tot>1?'en':''}. Schuif je een optie omhoog, dan gaat dat eerst van de cv-ketels af. Warmtepompen komen eerst in de best geïsoleerde woningen${state.scen&&state.scen.iso?' (na het isoleren)':''}, een warmtenet eerst in de grootste flats. `+
-  (state.buurt.start&&state.buurt.start.verw?'Het streepje is de huidige verdeling volgens het CBS (2024); welk gebouw welke verwarming heeft, is geschat.':'Het streepje is de verdeling bij het importeren: warmtepomp vanaf bouwjaar 2015, de rest een cv-ketel.')}
+  (state.buurt.start&&state.buurt.start.verw?'Het streepje is de huidige verdeling volgens het CBS (2025); welk gebouw welke verwarming heeft, is geschat.':'Het streepje is de verdeling bij het importeren: warmtepomp vanaf bouwjaar 2015, de rest een cv-ketel.')}
 let scT;const scenChange=(k,v)=>{if(!state.scen)state.scen=scenDefaults();state.scen[k]=v;applyScen(k);renderScen();clearTimeout(scT);scT=setTimeout(()=>{commit();state.objs.forEach(build);recompute()},120)};
 $('#sc-ev').oninput=e=>{if(state.scen)delete state.scen.ol;scenChange('ev',+e.target.value)};
 $('#sc-iso').onchange=e=>{const v=e.target.value;if(v&&!(state.scen&&state.scen.iso)){if(!state.scen)state.scen=scenDefaults();delete state.scen.isp}scenChange('iso',v||undefined)};
@@ -966,13 +966,11 @@ async function haalLabels(x0,y0,x1,y1){
   const bb=[Math.min(...X),Math.min(...Y),Math.max(...X),Math.max(...Y)].map(v=>v.toFixed(0)).join(',');
   const j=await getJSON(`${RIVM}?service=WFS&version=1.0.0&request=GetFeature&typeName=nl:rvo_energielabels&outputFormat=application/json&maxFeatures=50000&bbox=${bb}&propertyName=identificatie,dominant_label,aant_labels`);
   const labels={};for(const f of j.features||[]){const p=f.properties||{},l=mapLab(p.dominant_label);if(l)labels[pid(p.identificatie)]={l,n:+p.aant_labels||1}}return labels}catch(e){return null}}
-/* CBS Kerncijfers wijken en buurten 2024 (PDOK): startsituatie per buurt. Ontbrekende waarden (-9999x) worden null. */
-const CBSC={};
-async function cbsBuurt(code){if(code in CBSC)return CBSC[code];
- try{const j=await getJSON(`${CBS(2024)}?f=json&buurtcode=${encodeURIComponent(code)}`),p=j.features&&j.features[0]&&j.features[0].properties;if(!p)return CBSC[code]=null;
-  const g=k=>{const v=p[k];return v==null||v<-9000?null:+v},w=g('woningvoorraad'),a=g('personenautos_totaal');
-  return CBSC[code]={kwh:g('gemiddelde_elektriciteitslevering')||null,m3:g('gemiddeld_aardgasverbruik'),gas:g('percentage_aardgaswoningen'),vrij:g('percentage_aardgasvrije_woningen'),net:g('percentage_woningen_met_stadsverwarming'),zon:g('percentage_woningen_met_zonnestroom'),autos:w>=50&&a!=null?a/w:null}}
- catch(e){return null}}
+/* Startsituatie per buurt: CBS Kerncijfers wijken en buurten 2025, auto's 2024 (tools/cbs_buurten.py). Onbekend = null.
+   Staat een buurt er niet in, dan zijn er geen cijfers en gelden de kentallen. */
+let CBSB=null;
+async function cbsBuurt(code){try{CBSB=CBSB||await fetch('profielen/cbs_buurten.json?v=1').then(r=>{if(!r.ok)throw new Error('HTTP '+r.status);return r.json()});
+  const v=CBSB.b[code];return v?Object.fromEntries(CBSB.k.map((k,i)=>[k,v[i]])):null}catch(e){return null}}
 async function importBuurt(pk,opt){
  loadZon(pk.code);if(opt.cbs===undefined)opt={...opt,cbs:await cbsBuurt(pk.code)};const pack=await getPack(pk.code);if(pack)return importFromPack(pk,opt,pack);
  ist('Buurtgrens ophalen bij CBS…');let f=null;
@@ -1359,7 +1357,7 @@ async function choose(pk,zoom,feat){
  const p=pk.props||{},g=TRAFO[pk.code],row=(k,v)=>v==null||v===''?'':`<dt>${k}</dt><dd>${v}</dd>`;
  $('#bcard').innerHTML=`<h3>${esc(pk.naam)}</h3><p class="note">${esc(pk.gemeente)} · ${esc(pk.code)}</p><dl>`+
   row('Inwoners',p.aantal_inwoners!=null&&p.aantal_inwoners>=0?nf.format(p.aantal_inwoners):null)+row('Huishoudens',p.aantal_huishoudens!=null&&p.aantal_huishoudens>=0?nf.format(p.aantal_huishoudens):null)+
-  (cb?row('Elektriciteit per woning (CBS 2024)',cb.kwh?nf.format(cb.kwh)+' kWh':null)+row('Aardgaswoningen',cb.gas!=null?cb.gas+'%':null)+row('Stadsverwarming',cb.net!=null?cb.net+'%':null)+row("Auto's per woning",cb.autos!=null?nf1.format(cb.autos):null):'')+
+  (cb?row('Elektriciteit per woning (CBS 2025)',cb.kwh?nf.format(cb.kwh)+' kWh':null)+row('Aardgaswoningen',cb.gas!=null?cb.gas+'%':null)+row('Stadsverwarming',cb.net!=null?cb.net+'%':null)+row("Auto's per woning",cb.autos!=null?nf1.format(cb.autos):null):'')+
   row('Oppervlakte land',p.oppervlakte_land_in_ha!=null?nf.format(p.oppervlakte_land_in_ha)+' ha':null)+
   (g?row("Trafo's (Liander)",g[0])+row('Capaciteit',nf.format(g[1])+' kW')+row('NBL-limiet',nf.format(g[2])+' kW')+row('Som van de pieken',nf.format(g[3])+' kW'):'')+
   `</dl>${GEBIEDEN.length&&!GEBIEDEN.some(x=>x.gm===pk.code.slice(2,6))?'<p class="note" style="margin:8px 0 0"><b>Nog niet doorgerekend.</b> '+(PAKKET&&!PAKKET.has(pk.code)?'Energie Buurtlab haalt de gebouwen live op; dat duurt langer. ':'')+'Verbruik en trafo\'s zijn hier een grovere schatting.</p>':g?'':'<p class="note" style="margin:8px 0 0">Geen trafodata voor deze buurt; de netcapaciteit wordt geschat.</p>'}`;

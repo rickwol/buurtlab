@@ -1,7 +1,7 @@
-"""Maakt profielen/spreiding.bin en .json: per functie hoe sterk losse klanten van elkaar verschillen, per kwartier van 2024.
+"""Maakt profielen/spreiding.bin en .json: per functie hoe sterk losse klanten van elkaar verschillen, per kwartier van 2024. tools/jaarreeksen.py zet ze daarna op de kalender van 2025.
 
 Voor de rekenwaarde in de app, naar ANDES (Alliander) en Gaia (Phase to Phase): elke klant krijgt zijn jaarverbruik maal een eigen profiel. In plaats van
-te trekken telt de app de spreiding van alle klanten op. Het gemiddelde profiel komt uit profielen_2024.csv; hier staat alleen de standaardafwijking,
+te trekken telt de app de spreiding van alle klanten op. Het gemiddelde profiel komt uit profielen_2025.csv; hier staat alleen de standaardafwijking,
 voor een klant met gemiddeld 1 kW.
 
 Bronnen (niet in de repo):

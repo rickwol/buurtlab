@@ -14,8 +14,8 @@ def _save(self,*a,**k):
     if ax.get_xscale()!='log' and not ax.get_xticklabels()[0].get_text().isalpha(): ax.xaxis.set_major_formatter(CF)
   return _sf(self,*a,**k)
 plt.Figure.savefig=_save
-d=pd.read_csv('../../profielen/profielen_2024.csv',comment='#')
-Q=len(d);day=np.arange(Q)//96;dow=day%7;t=np.arange(96)/4
+d=pd.read_csv('../../profielen/profielen_2025.csv',comment='#')
+Q=len(d);day=np.arange(Q)//96;dow=(day+2)%7;t=np.arange(96)/4
 win=(day<59)|(day>=334);zom=(day>=152)&(day<244)
 def shape(c,mask):return d[c].values.reshape(-1,96)[mask.reshape(-1,96)[:,0]].mean(0)
 wk=(dow<5)
@@ -31,7 +31,7 @@ fig.savefig('fig/f1_functies.png');plt.close()
 T=d.temp.values
 fig,ax=plt.subplots(1,2,figsize=(7.2,2.5),gridspec_kw={'width_ratios':[1.5,1],'wspace':.42})
 dm=T.reshape(-1,96).mean(1);ax[0].plot(np.arange(365),dm,color=PUR,lw=1);ax[0].axhline(15.5,color=PINK,lw=1,ls='--');ax[0].set_xlim(-5,366);ax[0].text(371,15.5,'stookgrens\nlabel C',color=DARK,fontsize=7.5,va='center')
-ax[0].set_title('Daggemiddelde temperatuur De Bilt, 2024',loc='left');ax[0].set_ylabel('°C');ax[0].set_xticks([0,91,182,274,364]);ax[0].set_xticklabels(['jan','apr','jul','okt','dec'])
+ax[0].set_title('Daggemiddelde temperatuur De Bilt, 2025',loc='left');ax[0].set_ylabel('°C');ax[0].set_xticks([0,91,182,274,364]);ax[0].set_xticklabels(['jan','apr','jul','okt','dec'])
 tt=np.linspace(-10,20,100)
 for lab,lf,col in [('nieuwbouw',1.15,PUR),('label C',1.0,TEAL),('label E–G',.85,PINK)]:
   ax[1].plot(tt,np.clip((3.1+.09*tt)*lf,1.5,5.2),color=col,lw=1.6,label=lab)
@@ -42,7 +42,7 @@ fig,ax=plt.subplots(figsize=(7.2,2.4))
 z=shape('zon',zom);oud=np.roll(z,-8);tc=t+.125
 lat=np.radians(52.37);n=196;dec=np.radians(23.45)*np.sin(2*np.pi*(284+n)/365)
 H=np.radians((tc-13.77)*15);cz=np.clip(np.sin(lat)*np.sin(dec)+np.cos(lat)*np.cos(dec)*np.cos(H),0,None)
-ax.plot(tc,oud/oud.max(),color=GREY,lw=1.4,ls=':',label='bron (UTC)');ax.plot(tc,z/z.max(),color=ORA,lw=1.8,label='Energie Buurtlab (lokale tijd)')
+ax.plot(tc,oud/oud.max(),color=GREY,lw=1.4,ls=':',label='UTC');ax.plot(tc,z/z.max(),color=ORA,lw=1.8,label='lokale tijd (gebruikt)')
 ax.plot(tc,cz/cz.max(),color=DARK,lw=1.4,ls='--',label='zonnestand Amsterdam')
 ax.set_xticks([0,4,8,12,16,20,24]);ax.set_xlabel('uur van de dag (lokale tijd)');ax.set_ylabel('genormaliseerd (–)');ax.legend(fontsize=8,loc='upper left')
 fig.savefig('fig/f3_pv.png');plt.close()
