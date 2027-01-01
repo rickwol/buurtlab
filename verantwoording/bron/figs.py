@@ -37,12 +37,12 @@ for lab,lf,col in [('nieuwbouw',1.15,PUR),('label C',1.0,TEAL),('label E–G',.8
   ax[1].plot(tt,np.clip((3.1+.09*tt)*lf,1.5,5.2),color=col,lw=1.6,label=lab)
 ax[1].set_title('COP lucht/water-warmtepomp',loc='left');ax[1].set_xlabel('buitentemperatuur (°C)');ax[1].legend(fontsize=8)
 fig.savefig('fig/f2_temp_cop.png');plt.close()
-# F3 zon: dagvorm zomer, voor en na de omzetting naar lokale tijd (de bron stond in UTC, in de zomer 2 uur eerder)
+# F3 zon: dagvorm in de zomer naast de zonnestand
 fig,ax=plt.subplots(figsize=(7.2,2.4))
-z=shape('zon',zom);oud=np.roll(z,-8);tc=t+.125
+z=shape('zon',zom);tc=t+.125
 lat=np.radians(52.37);n=196;dec=np.radians(23.45)*np.sin(2*np.pi*(284+n)/365)
 H=np.radians((tc-13.77)*15);cz=np.clip(np.sin(lat)*np.sin(dec)+np.cos(lat)*np.cos(dec)*np.cos(H),0,None)
-ax.plot(tc,oud/oud.max(),color=GREY,lw=1.4,ls=':',label='UTC');ax.plot(tc,z/z.max(),color=ORA,lw=1.8,label='lokale tijd (gebruikt)')
+ax.plot(tc,z/z.max(),color=ORA,lw=1.8,label='Energie Buurtlab')
 ax.plot(tc,cz/cz.max(),color=DARK,lw=1.4,ls='--',label='zonnestand Amsterdam')
 ax.set_xticks([0,4,8,12,16,20,24]);ax.set_xlabel('uur van de dag (lokale tijd)');ax.set_ylabel('genormaliseerd (–)');ax.legend(fontsize=8,loc='upper left')
 fig.savefig('fig/f3_pv.png');plt.close()
