@@ -160,8 +160,9 @@ Het bestand achter `--foto` is de telling op luchtfoto's (zie *Grote daken*) en 
 Grote aansluitingen (meer dan 3x80 A) staan niet in het register, en per klant is er geen open data. Per buurt zijn ze samen wel gemeten. `tools/grootverbruik.py` maakt daarom twee dingen: per buurt een gemeten totaal en per gebouw een schatting.
 
 **Per buurt: gemeten.** De netbeheerders publiceren per buurt de afname en teruglevering per kwartier ([Energiegebiedsprofielen](https://data.partnersinenergie.nl/producten/energiegebiedsprofielen), oktober 2025 tot en met september 2026). Grote aansluitingen zijn daarin gemeten, kleine zijn berekend.
+- Een meetfout gaat er eerst uit: kwartieren waarin afname en teruglevering tegelijk meer dan vijf keer zo hoog zijn als hun 98%-waarde, krijgen de waarde van een week eerder. Dat komt in één buurt voor: Zuiderzeeland in Nunspeet, met zes dagen tot 285 MW in augustus 2026.
 - De kleine aansluitingen gaan eraf: woningen, kleine bedrijven en laadpalen uit het register, met een profiel per netgebied. Dat profiel komt uit 310 buurten zonder grote aansluiting. Daar wijkt het per kwartier ongeveer 3,5% af.
-- Wat overblijft, zijn de grote aansluitingen: 13,1 TWh afname en 5,3 TWh teruglevering per jaar, in 2.594 buurten. Per buurt bewaart het script het gemiddelde per maand, soort dag en uur.
+- Wat overblijft, zijn de grote aansluitingen: 13,1 TWh afname en 5,2 TWh teruglevering per jaar, in 2.594 buurten. Per buurt bewaart het script het gemiddelde per maand, soort dag en uur.
 - Staan er in een buurt minder dan drie gebouwen met een grote aansluiting, dan gebruikt het script het gemeten totaal niet. Anders volgt daaruit het verbruik van een enkel bedrijf. Het gaat om ongeveer 2% van het grootverbruik.
 - In 442 buurten ontbreekt het gebiedsprofiel. De netbeheerders laten ook aansluitingen weg die niet op afstand gemeten zijn of niet aan een buurt te koppelen zijn, en gebieden die om veiligheid of privacy zijn uitgesloten.
 

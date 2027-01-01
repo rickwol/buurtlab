@@ -12,7 +12,7 @@ Vult verbruik/<buurtcode>.json aan, voor alle buurten tegelijk. Draai het dus na
 - CBS, Energielevering aan bedrijven per postcode-6, 2022: gemiddelde per bedrijfsadres, kleine en grote aansluitingen samen;
 - soort gebruiker: Overture Places (april 2026) en TOP10NL (Kadaster, via PDOK); functie en oppervlakte uit de BAG.
 
-1. Per buurt: gebiedsprofiel min de kleine aansluitingen = grote aansluitingen. Het verloop van kleine aansluitingen volgt per netgebied uit de
+1. Per buurt: gebiedsprofiel min de kleine aansluitingen = grote aansluitingen. Een meetfout gaat er eerst uit (zonder_meetfout). Het verloop van kleine aansluitingen volgt per netgebied uit de
    buurten zonder grote aansluiting (kleinste kwadraten op het verbruik van woningen, dat van kleine bedrijven en de teruglevering).
 2. Per gebouw: m2 x kental naar soort en grootte (KENTAL), x 1,1 tot 2 als er een middenspanningskabel eindigt. De kentallen zijn tegelijk
    afgesteld op buurttotalen, op de pieken van Liander per station en op het CBS-cijfer per postcode.
@@ -64,6 +64,7 @@ DATACENTER = re.compile(r'data ?cent(?:er|re)|equinix|interxion|digital realty|n
 MAG = dict(w=['supermarkt', 'grotewinkel', 'horeca'], k=['datacenter', 'hogeronderwijs'], z=['ziekenhuis'], o=['hogeronderwijs'], l=['hotel'], c=[],
            i=['datacenter', 'productie', 'opslag', 'auto', 'grotewinkel'], s=['zwembad'], b=['zwembad', 'horeca', 'kerk'], v=['datacenter'])
 TOP10 = [('kas', 'iv', r'kas, warenhuis'), ('zwembad', 'sbv', 'zwembad'), ('hogeronderwijs', 'bovkz', 'universiteit'), ('kerk', 'bv', 'kerk|moskee|synagoge|klooster|religieus'), ('ziekenhuis', 'zkv', r'(^|\|)ziekenhuis')]
+FOUT = 5                                 # meetfout: afname en teruglevering tegelijk meer dan zoveel keer hun 98%-waarde, en beide boven 1 MW
 RD = Transformer.from_crs(4326, 28992, always_xy=True)
 rd = lambda g: shapely.transform(g, lambda a: np.column_stack(RD.transform(a[:, 0], a[:, 1])))
 
@@ -71,6 +72,15 @@ rd = lambda g: shapely.transform(g, lambda a: np.column_stack(RD.transform(a[:, 
 def bewaard(pad, maak):
     if os.path.exists(pad): return pickle.load(open(pad, 'rb'))
     x = maak(); pickle.dump(x, open(pad, 'wb')); return x
+
+
+def zonder_meetfout(c, af, inv):
+    """kwartieren waarin afname en teruglevering tegelijk ver boven al het andere liggen, krijgen de waarde van een week eerder"""
+    if af is None or inv is None: return af, inv
+    fout = np.flatnonzero((af > FOUT * np.quantile(af, .98)) & (inv > FOUT * np.quantile(inv, .98)) & (np.minimum(af, inv) > 250))
+    for i in fout: af[i], inv[i] = af[i - 672], inv[i - 672]
+    if len(fout): print(f'{c}: meetfout in {len(fout)} kwartieren vervangen', flush=True)
+    return af, inv
 
 
 def omtrek(panden, mappen):
@@ -155,7 +165,7 @@ def main():
     def reeks(c):
         p = os.path.join(A.reeksen, c + '.npz')
         if not os.path.exists(p): return None, None
-        z = np.load(p); return [None if (z[k] < 0).any() else z[k].astype(float) for k in ('af', 'inv')]
+        z = np.load(p); return zonder_meetfout(c, *[None if (z[k] < 0).any() else z[k].astype(float) for k in ('af', 'inv')])
     S = {c: reeks(c) for c in R.index[R.panden == 0]}; t = pd.date_range('2025-09-30 22:00', periods=Q, freq='15min', tz='UTC').tz_convert('Europe/Amsterdam'); zon = (t.dayofweek == 6) | t.strftime('%Y-%m-%d').isin(VRIJ)
     vak = ((t.month - 1) * 72 + np.where(zon, 2, np.where(t.dayofweek == 5, 1, 0)) * 24 + t.hour).values; uren = np.maximum(np.bincount(vak, minlength=864), 1); PK = {}; gem = {}
 
