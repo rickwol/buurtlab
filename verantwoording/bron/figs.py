@@ -75,3 +75,11 @@ for l,f,c in [('Vrijstaand',1.38,ORA),('Rijwoning',1.09,PINK),('Appartement',1.0
 ax.set_xlabel('oppervlakte (m²)');ax.set_ylabel('kWh per jaar');ax.set_ylim(0,6000);ax.set_xticks([25,50,75,100,150,200,250]);ax.legend(fontsize=8)
 ax.yaxis.set_major_formatter(FuncFormatter(lambda v,p:f'{v:,.0f}'.replace(',','.')))
 _sf(fig,'fig/f6_woningverbruik.png');plt.close()
+# F9 woningen met een eigen plek naast de thuisladers in de Outlook. eigenplek.json: per buurt [plek, thuisladers in 2050 (midden), beide per 100 woningen; woningen; 1 = minder dan 1 woning per hectare]
+E=np.array(json.load(open('eigenplek.json')),float);K=E[E[:,3]==0];B=E[E[:,3]==1]
+fig,ax=plt.subplots(figsize=(4.9,3.7))
+ax.plot([0,100],[0,100],color='#8a8f98',lw=1,ls='--',zorder=1);ax.text(86,90,'evenveel',color='#5d626b',fontsize=8,rotation=36,ha='center',va='bottom')
+ax.scatter(K[:,0],K[:,1],s=np.clip(K[:,2]/60,4,40),color=PUR,alpha=.22,lw=0,zorder=2);ax.scatter(B[:,0],B[:,1],s=np.clip(B[:,2]/60,5,40),color=ORA,alpha=.6,lw=0,zorder=3)
+ax.set_xlim(0,101);ax.set_ylim(0,121);ax.set_xticks([0,25,50,75,100]);ax.set_yticks([0,25,50,75,100]);ax.set_xlabel('woningen met een eigen plek, per 100 (dit model)');ax.set_ylabel('thuisladers per 100 woningen (Outlook, 2050)')
+h=[plt.Line2D([],[],marker='o',ls='',color=c,ms=6,alpha=a) for c,a in((PUR,.7),(ORA,.9))];ax.legend(h,['buurt, 1 woning per hectare of meer','buurt, minder dan 1 woning per hectare'],fontsize=8,loc='lower left',bbox_to_anchor=(-.02,1.0),ncol=2,frameon=False,handletextpad=.2,columnspacing=1.2)
+fig.savefig('fig/f9_eigenplek.png');plt.close()
