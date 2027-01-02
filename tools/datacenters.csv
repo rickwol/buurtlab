@@ -1,0 +1,50 @@
+# Datacenters in het Liander-gebied. kwh: elektriciteitsverbruik in 2025 volgens RVO, Energie-efficientie datacentra 2026 (gegevens 2025).
+# zaal: m2 computerruimte, bvo: m2 in totaal; gebruikt als het verbruik niet openbaar is. Oppervlakten uit dezelfde lijst, tenzij bij bron iets anders staat.
+# Adressen: Data Center Map en de websites van de datacenters. Pand: BAG.
+pand;kwh;zaal;bvo;nummer;naam;adres;bron
+0394100000206901;14617828;3142;13422;NL-AMS3;Digital Realty AMS3;Cessnalaan 1-33, Schiphol-Rijk;
+0394100000225432;32844798;4322;19537;NL-AMS5;Digital Realty AMS5;Tupolevlaan 101, Schiphol-Rijk;
+0394100000207174;69054394;4436;19297;NL-AMS6;Digital Realty AMS6;Koolhovenlaan 25, Schiphol-Rijk;
+0394100000207128;32676659;8229;36142;NL-AMS7;Digital Realty AMS7;Cessnalaan 50, Schiphol-Rijk;
+0394100001025240;87914947;8208;38030;NL-AMS8;Digital Realty AMS8;Pudongweg 37, Rozenburg;
+0363100012104927;11870576;2632;4902;NL-AMS9;Digital Realty AMS9;Science Park 121, Amsterdam;
+0394100001026157;166896011;14390;48868;NL-AMS10;Digital Realty AMS10;Pudongweg 25, Rozenburg;
+0394100001021924;83735150;7232;33452;NL-AMS15;Digital Realty AMS15;Jan Wijsmullerdreef 10, Hoofddorp;
+0394100001026743;9086800;6564;35816;NL-AMS16;Digital Realty AMS16;Jan Wijsmullerdreef 4, Hoofddorp;
+0363100012243277;41235621;7630;14258;NL-AMS17;Digital Realty AMS17;Science Park 120, Amsterdam;
+0363100012081602;23076105;2709;13915;NL-AMS18;Digital Realty AMS18;H.J.E. Wenckebachweg 127, Amsterdam;
+0394100001033029;36197890;14675;26850;NL-C0001;CyrusOne AMS1;Linieweg 1, Halfweg;
+0384100012207640;28288000;4606;7560;NL-GTDC;Switch Datacenters AMS4;Treubweg 11, Diemen;
+0363100012099326;25451400;5000;10900;NL-Switch3;Switch Datacenters AMS3;Keienbergweg 22, Amsterdam;
+0363100012104927;7664511;800;900;NL-H140-142;Nikhef Housing;Science Park 105, Amsterdam;
+0392100000061150;113652000;8113;17754;NL-IR-AMS-1;Iron Mountain AMS-1;J.W. Lucasweg 35, Haarlem;
+0363100012100846;5269360;1100;2100;NL-nLT-AMS1;nLighten AMS1;Gyroscoopweg 134, Amsterdam;
+0394100000225433;11639275;1444;3600;NL-nLT-AMS2;nLighten AMS2;Koolhovenlaan 120, Schiphol-Rijk;
+0394100000206899;1244155;1533;2428;NL-1119NM71;Orange Business;Cessnalaan 71, Schiphol-Rijk;
+0394100001027760;135600000;7702;29219;NL-NTT-AMS1;NTT AMS1;Aviolanda 1, Rozenburg;alleen het verbruik van de apparatuur is openbaar (111,1 GWh), hier maal 1,22
+0228100000046770;8556145;1200;1300;NL-BIT-2BCD;BIT-2BCD;Galileilaan 19, Ede;
+0303100000587069;9572945;855;1652;NL-NL1;Serverius NL1;De Linge 26, Dronten;
+0200100000085891;2626739;208;975;NL-NL3-Sev;Serverius NL3;Laan van de Ram 39, Apeldoorn;
+0394100000207185;;4622;;NL-02;EdgeConneX AMS02;Cessnalaan 55, Schiphol-Rijk;
+0394100000208678;;3895;;NL-03;EdgeConneX AMS03;Koolhovenlaan 20, Schiphol-Rijk;zaal: EdgeConneX
+0394100000207137;;5140;;NL-04;EdgeConneX AMS04;Cessnalaan 32, Schiphol-Rijk;zaal: EdgeConneX
+0394100000208677;;;30602;NL-05;EdgeConneX AMS05;Koolhovenlaan 6, Schiphol-Rijk;bvo: BAG
+0394100001038771;;;27489;NL-06;EdgeConneX AMS06;Aviolanda 5, Rozenburg;bvo: BAG
+0394100000208753;;4400;;NL-MC-AMS01;maincubes AMS01;Capronilaan 2, Schiphol-Rijk;zaal: Baxtel
+0363100012131452;;8900;17962;NL-AM1, NL-AM2;Equinix AM1 en AM2;Luttenbergweg 4, Amsterdam;
+0363100012238998;;6300;12854;NL-AM3;Equinix AM3;Science Park 610, Amsterdam;helft van het complex, AM3 en AM4 geven allebei 12.600 m2 op
+0363100012246317;;6300;12854;NL-AM4;Equinix AM4;Science Park 610, Amsterdam;helft van het complex, AM3 en AM4 geven allebei 12.600 m2 op
+0363100012239632;;7320;13750;NL-AM5;Equinix AM5;Schepenbergweg 42, Amsterdam;
+0363100012243306;;6990;19000;NL-AM6;Equinix AM6;Duivendrechtsekade 80A, Amsterdam;
+0363100012104121;;16938;20864;NL-AM7;Equinix AM7;Kuiperbergweg 13, Amsterdam;
+0363100012094936;;3400;6614;NL-AM8;Equinix AM8;Gyroscoopweg 2E-2F, Amsterdam;
+0363100012112975;;;57727;NL-AMS;Global Switch Amsterdam;Johan Huizingalaan 759, Amsterdam;bvo: BAG
+0363100012135862;;2500;5000;NL-AMS-01;NorthC Amsterdam;Kabelweg 48, Amsterdam;
+0363100012114507;;5900;9625;NL-AMS-02;NorthC Amsterdam 2;Stekkenbergweg 4, Amsterdam;
+0034100000072323;;6870;26000;NL-AER-01;NorthC Almere;Rondebeltweg 62, Almere;
+0394100001022012;;6200;18000;NL-OUM-01;NorthC Oude Meer;Fokkerweg 300, Oude Meer;
+0363100012068503;;;2300;NL-SFRDC-AMS1;Serverfarm AMS1;Archangelkade 1, Amsterdam;bvo: BAG
+0363100012164621;;;11755;;euNetworks Amsterdam;Paul van Vlissingenstraat 16, Amsterdam;niet in de lijst van RVO, bvo: BAG
+0358100021491470;;;19400;;NorthC Aalsmeer;Lakenblekerstraat 13, Aalsmeer;niet in de lijst van RVO, bvo: BAG
+0437100000004805;;;5837;;Templus AMS01;Van der Madeweg 12, Amsterdam-Duivendrecht;niet in de lijst van RVO, bvo: BAG
+0363100012119068;;;2250;;AtlasEdge AMS002;Luchtvaartstraat 1C, Amsterdam;niet in de lijst van RVO, bvo: BAG

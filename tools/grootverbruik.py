@@ -10,15 +10,18 @@ Vult verbruik/<buurtcode>.json aan, voor alle buurten tegelijk. Draai het dus na
   kwartier (-1 = niet gepubliceerd). Grote aansluitingen zijn daarin gemeten, kleine berekend: jaarverbruik x een profiel per netgebied;
 - Liander, Verbruiksdata en Terugleverdata kleine aansluitingen, 1 januari 2026, en de laadpuntenlijst;
 - CBS, Energielevering aan bedrijven per postcode-6, 2022: gemiddelde per bedrijfsadres, kleine en grote aansluitingen samen;
+- RVO, Energie-efficientie datacentra 2026 (gegevens 2025): tools/datacenters.csv, met per datacenter het pand;
 - soort gebruiker: Overture Places (april 2026) en TOP10NL (Kadaster, via PDOK); functie en oppervlakte uit de BAG.
 
 1. Per buurt: gebiedsprofiel min de kleine aansluitingen = grote aansluitingen. Een meetfout gaat er eerst uit (zonder_meetfout). Het verloop van kleine aansluitingen volgt per netgebied uit de
    buurten zonder grote aansluiting (kleinste kwadraten op het verbruik van woningen, dat van kleine bedrijven en de teruglevering).
 2. Per gebouw: m2 x kental naar soort en grootte (KENTAL), x 1,1 tot 2 als er een middenspanningskabel eindigt. De kentallen zijn tegelijk
-   afgesteld op buurttotalen, op de pieken van Liander per station en op het CBS-cijfer per postcode.
+   afgesteld op buurttotalen, op de pieken van Liander per station en op het CBS-cijfer per postcode. Datacenters staan in datacenters.csv:
+   het verbruik in 2025 als RVO dat openbaar maakt, anders een kental per m2 computerruimte of per m2 in totaal (DC_ZAAL, DC_BVO).
 3. Heeft de hele postcodegroep een CBS-cijfer, dan schuift de schatting de helft op (logaritmisch) naar het grootverbruik in die groep.
-4. Daarna naar het gemeten buurttotaal: de helft als dat lager is, een kwart als het hoger is. Meer niet: het verschil zit meestal bij een paar
-   gebouwen, en welke dat zijn is niet bekend. Deze delen passen het best bij de stationspieken en bij het CBS-cijfer per postcode.
+4. Daarna naar het gemeten buurttotaal, min het openbare verbruik van datacenters. Is dat lager, dan gaat alles de helft omlaag. Is het hoger, dan
+   gaan alleen klanten met een eigen trafo omhoog: een kwart, en een datacenter de helft. Meer niet: het verschil zit meestal bij een paar gebouwen,
+   en welke dat zijn is niet overal bekend. Dit past het best bij de stationspieken, het CBS-cijfer per postcode en het openbare verbruik van datacenters.
 Het gemeten totaal gebruikt het script alleen in buurten met minstens drie gebouwen met een grote aansluiting (MINSTENS). Zo volgt er geen
 verbruik van een enkel bedrijf uit.
 
@@ -42,12 +45,13 @@ VRIJ = ['2025-12-25', '2025-12-26', '2026-01-01', '2026-04-06', '2026-04-27', '2
 # kWh per m2 bij 1.500 m2. De eerste rij volgt uit de functie in de BAG, de rest uit Overture of TOP10NL; die krijgen een code in s
 FUNCTIE = dict(w='winkel', k='kantoor', z='zorg', o='onderwijs', l='logies', c='logies', i='bedrijf', s='sport', b='bijeenkomst', v='overig')
 KENTAL = dict(winkel=60, kantoor=65, zorg=70, onderwijs=55, logies=80, bedrijf=45, sport=75, bijeenkomst=75, overig=45,
-              datacenter=2700, supermarkt=170, hotel=120, ziekenhuis=120, zwembad=115, horeca=115, hogeronderwijs=65, opslag=65, productie=60, auto=45, grotewinkel=45, kerk=40, kas=17)
+              supermarkt=170, hotel=120, ziekenhuis=120, zwembad=115, horeca=115, hogeronderwijs=65, opslag=65, productie=60, auto=45, grotewinkel=45, kerk=40, kas=17)
 SOORT = dict(datacenter='d', supermarkt='m', hotel='h', ziekenhuis='z', zwembad='b', horeca='r', hogeronderwijs='u', opslag='o', productie='p', auto='a', grotewinkel='g', kerk='k', kas='s')
 MACHT = dict(w=-.2, k=-.15, z=-.35, o=-.35, l=-.25, c=-.25, i=-.2, v=-.2, s=-.45, b=-.45)                     # x (m2 / 1.500) ^ macht
 KABEL = dict(w=1.3, k=1.6, z=1.1, o=1.1, l=1.5, c=1.5, i=2, v=2, s=1.4, b=1.4)                               # x bij een middenspanningskabel
 ADRES, OVERIG = 1.2, .5                  # stap 3: bedrijfsadressen per kleine aansluiting; deel van de andere bedrijfsadressen dat meetelt
-CBS_DEEL, OMLAAG, OMHOOG = .5, .5, .25   # macht waarmee de schatting opschuift: stap 3, en stap 4 als het buurttotaal lager of hoger is
+CBS_DEEL, OMLAAG, OMHOOG, OMHOOG_DC = .5, .5, .25, .5   # macht waarmee de schatting opschuift: stap 3, en stap 4 als het buurttotaal lager of hoger is (datacenters apart)
+EIGEN, EIGEN_KABEL = 100, 50             # kW: vanaf deze piek heeft een klant een eigen trafo, net als in de app; de tweede waarde als er een middenspanningskabel eindigt
 # Overture: soort bij een categorie, op volgorde van voorrang; MAG: welke soorten bij welke functie passen
 PLAATS = [(s, re.compile(r)) for s, r in [
     ('ziekenhuis', r'^hospital$|emergency_room'), ('zwembad', r'swimming_pool|water_park|skating_rink|ice_skating'),
@@ -60,9 +64,13 @@ PLAATS = [(s, re.compile(r)) for s, r in [
     ('grotewinkel', r'furniture|building_supply|hardware_store|nursery_and_garden|home_improvement|kitchen|bathroom|flooring|lighting_store|mattress|carpet|home_goods|appliance_store|tile_store'),
     ('horeca', r'restaurant|cafe|^bar$|pub$|_bar$|fast_food|bistro|eat_and_drink|diner|catering|lounge|night_club|dance_club|casino|bowling|coffee_shop|bakery$|snack'),
     ('kerk', r'church|mosque|temple|synagogue|place_of_worship')]]
-DATACENTER = re.compile(r'data ?cent(?:er|re)|equinix|interxion|digital realty|northc|global switch|iron mountain|evoswitch|serverius|cyrusone|switch datac|maincubes|cybercenter|datahouse', re.I)
-MAG = dict(w=['supermarkt', 'grotewinkel', 'horeca'], k=['datacenter', 'hogeronderwijs'], z=['ziekenhuis'], o=['hogeronderwijs'], l=['hotel'], c=[],
-           i=['datacenter', 'productie', 'opslag', 'auto', 'grotewinkel'], s=['zwembad'], b=['zwembad', 'horeca', 'kerk'], v=['datacenter'])
+# datacenters: tools/datacenters.csv. Is het verbruik niet openbaar, dan een kental per m2 computerruimte of per m2 in totaal: som van het verbruik
+# gedeeld door som van de m2 van de 44 datacenters in de lijst van RVO met een openbaar verbruik, zonder Microsoft
+DATACENTERS, DC_ZAAL, DC_BVO = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'datacenters.csv'), 5800, 1900
+PIEK = pd.read_csv(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'profielen', 'profielen_2025.csv'), comment='#').max()
+PROFIEL = dict(w='winkel', k='kantoor', z='kantoor', o='onderwijs', l='logies', c='logies', i='industrie', v='industrie', s='sport', b='sport')
+MAG = dict(w=['supermarkt', 'grotewinkel', 'horeca'], k=['hogeronderwijs'], z=['ziekenhuis'], o=['hogeronderwijs'], l=['hotel'], c=[],
+           i=['productie', 'opslag', 'auto', 'grotewinkel'], s=['zwembad'], b=['zwembad', 'horeca', 'kerk'], v=[])
 TOP10 = [('kas', 'iv', r'kas, warenhuis'), ('zwembad', 'sbv', 'zwembad'), ('hogeronderwijs', 'bovkz', 'universiteit'), ('kerk', 'bv', 'kerk|moskee|synagoge|klooster|religieus'), ('ziekenhuis', 'zkv', r'(^|\|)ziekenhuis')]
 FOUT = 5                                 # meetfout: afname en teruglevering tegelijk meer dan zoveel keer hun 98%-waarde, en beide boven 1 MW
 RD = Transformer.from_crs(4326, 28992, always_xy=True)
@@ -116,9 +124,9 @@ def soorten(E, A, mappen):
     uniek = E.pand.unique(); O = bewaard(os.path.join(A.cache, 'omtrek.pkl'), lambda: omtrek(set(uniek), mappen)); P = [p for p in uniek if p in O]; G = np.array([O[p] for p in P], object); boom = shapely.STRtree(G)
     L = pd.read_parquet(A.plaatsen, columns=['naam', 'cat', 'conf', 'status', 'lon', 'lat']); L = L[(L.conf > .45) & (L.status != 'permanently_closed')]; x, y = RD.transform(L.lon.values, L.lat.values)
     i, j = boom.query_nearest(shapely.points(x, y), max_distance=12, all_matches=False); ov = collections.defaultdict(set)
-    naam, cat, zeker = L.naam.fillna('').values, L['cat'].fillna('').values, L.conf.values
+    cat = L['cat'].fillna('').values
     for a, b in zip(i, j):
-        s = 'datacenter' if DATACENTER.search(naam[a]) and zeker[a] > .5 else next((s for s, k in PLAATS if k.search(cat[a])), None)
+        s = next((s for s, k in PLAATS if k.search(cat[a])), None)
         if s: ov[P[b]].add(s)
     T = bewaard(os.path.join(A.cache, 'top10.pkl'), lambda: top10(G)); tg = shapely.make_valid(rd(shapely.from_geojson([t[1] for t in T]))); a, b = shapely.STRtree(tg).query(G, predicate='intersects')
     o = shapely.area(shapely.intersection(G[a], tg[b])); ok = o > .3 * np.minimum(shapely.area(G[a]), shapely.area(tg[b])); tt = {}
@@ -127,9 +135,19 @@ def soorten(E, A, mappen):
 
     def soort(p, f):
         s = next((s for s, fs, r in TOP10 if f in fs and re.search(r, tt.get(p, ''))), None); v = ov.get(p, ())
-        return 'datacenter' if 'datacenter' in v and 'datacenter' in MAG[f] else s or next((s for s in MAG[f] if s in v), FUNCTIE[f])
+        return s or next((s for s in MAG[f] if s in v), FUNCTIE[f])
     print(f'{len(P)} panden, waarvan {len(ov)} met een bekend soort bedrijf en {len(tt)} met een soort in TOP10NL; {k.size} kassen', flush=True)
     return [soort(p, f) for p, f in zip(E.pand, E.f)], E.pand.map(glas).fillna(0).values
+
+
+def datacenters(E):
+    """verbruik van datacenters in MWh: openbaar (vast), of volgens het kental. Heeft een pand meer oppervlakte dan het datacenter, dan telt de rest als gewoon bedrijf"""
+    D = pd.read_csv(DATACENTERS, sep=';', comment='#', dtype={'pand': str}); D['e'] = D.kwh.fillna(D.zaal * DC_ZAAL).fillna(D.bvo * DC_BVO) / 1e3
+    D = D.assign(vast=D.kwh.notna(), m2=D.bvo.fillna(np.inf)).groupby('pand').agg(e=('e', 'sum'), vast=('vast', 'all'), m2=('m2', 'sum'))
+    i = E[E.pand.isin(D.index)].sort_values('m2', kind='stable').drop_duplicates('pand', keep='last').index; d = D.loc[E.pand[i]]; m = E.m2[i].values
+    E['vast'] = False; E.loc[i, 'e'] = d.e.values + E.e[i].values * (1 - d.m2.values / m).clip(0); E.loc[i, 'vast'] = d.vast.values; E.loc[i, 's'] = 'datacenter'
+    E.loc[i, 'm2'] = np.where(np.isfinite(d.m2.values) & (m < d.m2.values / 10), d.m2.values, m)          # soms staat in de BAG alleen een bijgebouw
+    return E
 
 
 def main():
@@ -154,6 +172,12 @@ def main():
         v = bewaard(os.path.join(A.cache, f'adressen_GM{g}.pkl'), lambda: adressen(sorted(f for d in A.data for f in glob.glob(os.path.join(d, 'pakketten', f'BU{g}*.json.gz'))))); P = postcodes(os.path.join(A.cache, f'pc_GM{g}.pkl'), v); pc = list(P)
         i, j = shapely.STRtree(shapely.from_geojson([P[q][1] for q in pc])).query(shapely.points(v.x.values, v.y.values), predicate='intersects'); v['pc'] = None; v.loc[v.index[i], 'pc'] = np.array(pc)[j]; V.append(v)
     V = pd.concat(V, ignore_index=True); V['won'] = V.f == ''; u = V.pc.dropna().unique(); V['g'], V['tg'] = V.pc.map({p: kg(p) for p in u}), V.pc.map({p: tg(p) for p in u}); print(len(F), 'buurten,', len(V), 'adressen', flush=True)
+
+    # een datacenter heeft altijd een grote aansluiting, ook als het adres in een postcode met kleine aansluitingen ligt
+    dc = set(pd.read_csv(DATACENTERS, sep=';', comment='#', dtype={'pand': str}).pand)
+    for (c, p), a in V[V.pand.isin(dc) & ~V.won].groupby(['buurt', 'pand']):
+        u = J[c]['u'].setdefault(p, {}); m = a.groupby('f').m2.sum()
+        if not any(x[2] > 0 for x in u.values()): u[m.idxmax()] = [0, 0, round(m.max())]
 
     # per buurt in MWh: woningen, kleine bedrijven, laadpalen en teruglevering, allemaal kleine aansluitingen
     R = pd.DataFrame(index=sorted(F)); n = V[V.won].groupby(['buurt', 'pand']).size(); w = pd.Series([J[b]['w'].get(p, 0) * k / 1e3 for (b, p), k in n.items()], n.index); R['won'] = w.groupby(level=0).sum().reindex(R.index).fillna(0)
@@ -195,20 +219,27 @@ def main():
     E = pd.DataFrame([(c, p, f, v[2]) for c in R.index for p, d in J[c]['u'].items() for f, v in d.items() if v[2] > 0], columns=['c', 'pand', 'f', 'm2']); kabel = {p for q in kop.values() for p in q.get('k') or []}
     E['s'], glas = soorten(E, A, A.data); m = np.maximum(np.where(E.s == 'kas', np.maximum(glas, E.m2), E.m2), 30); E['e'] = E.s.map(KENTAL) * (m / 1500) ** E.f.map(MACHT) * np.where(E.pand.isin(kabel), E.f.map(KABEL), 1) * m / 1e3
 
+    E = datacenters(E)
+
     # 3. grootverbruik per postcodegroep volgens het CBS: gemiddelde x bedrijfsadressen, min het kleinverbruik van bedrijven
     Z = V[~V.won & V.g.notna()].copy(); Z['cbs'] = Z.pc.map(C.zaak); W = V[V.won & V.g.notna()].groupby('pc').size(); W = pd.DataFrame(dict(n=W, kwh=W * C.won.reindex(W.index).fillna(2700), g=[kg(p) for p in W.index])).groupby('g')[['n', 'kwh']].sum()
     H = Z.groupby('g').agg(n=('m2', 'size'), som=('cbs', 'sum'), heel=('cbs', lambda s: s.notna().all())); H = H[H.heel & (H.n >= 5)]; pal = palen.reindex(H.index).fillna(0); won = W.reindex(H.index).fillna(0)
     klein = (K.n.reindex(H.index) - won.n - pal).clip(0, H.n) / H.n; H['groot'] = (H.som * (ADRES * klein + OVERIG * (1 - klein)) - (K.kwh.reindex(H.index) - won.kwh - PAAL * pal).clip(lower=0)).clip(lower=0) / 1e3
     E['g'] = E.pand.map(V[~V.won & V.g.notna()].groupby(['pand', 'g']).m2.sum().reset_index().sort_values('m2', kind='stable').drop_duplicates('pand', keep='last').set_index('pand').g)
-    E['e'] *= (((E.g.map(H.groot) + 20) / (E.groupby('g').e.transform('sum') + 20)).clip(.05, 20) ** CBS_DEEL).fillna(1)
+    E['e'] *= (((E.g.map(H.groot) + 20) / (E.groupby('g').e.transform('sum') + 20)).clip(.05, 20) ** CBS_DEEL).fillna(1).where(~E.g.isin(E.g[E.s == 'datacenter']), 1)   # niet in een postcode met een datacenter
 
-    # 4. een stap naar het buurttotaal
-    f = (np.maximum(E.c.map(R['T']), E.c.map(R.ruis) / 2) / E.groupby('c').e.transform('sum')).clip(.02, 20); E['e'] *= (f ** np.where(f < 1, OMLAAG, OMHOOG)).fillna(1)
+    # 4. een stap naar het buurttotaal. Openbaar verbruik staat vast, en omhoog gaan alleen klanten met een eigen trafo
+    piek = (E.e / 8.76 * E.f.map(PROFIEL).map(PIEK)).groupby(E.pand).transform('sum'); eigen = piek >= np.where(E.pand.isin(kabel), EIGEN_KABEL, EIGEN); vast = E.e.where(E.vast, 0).groupby(E.c).transform('sum')
+    f = (np.maximum(E.c.map(R['T']) - vast, E.c.map(R.ruis) / 2) / E.e.where(~E.vast, 0).groupby(E.c).transform('sum')).clip(.02, 20)
+    E['e'] *= (f ** np.where(f < 1, OMLAAG, np.where(E.s == 'datacenter', OMHOOG_DC, np.where(eigen, OMHOOG, 0)))).fillna(1).where(~E.vast, 1)
     print(f'geschat per gebouw samen {E.e.sum() / 1e6:.2f} TWh, waarvan {E.e[E.c.isin(gem)].sum() / 1e6:.2f} in de buurten met een gemeten totaal; soort bekend voor {100 * E.m2[E.s.isin(SOORT)].sum() / E.m2.sum():.0f}% van de m2', flush=True)
+    for q in J.values(): q.update({'s': {}} if 's' in q else {})
     for r in E.itertuples():
         J[r.c]['u'][r.pand][r.f][1] = max(1, round(r.e * 1e3))
+        if r.s == 'datacenter': J[r.c]['u'][r.pand][r.f][2] = round(r.m2)
         if r.s in SOORT: J[r.c].setdefault('s', {}).setdefault(r.pand, {})[r.f] = SOORT[r.s]
     for c, f in F.items():
+        if not J[c].get('s', 1): del J[c]['s']
         if c in gem: J[c]['g'] = gem[c]
         p = os.path.join(A.uit, os.path.basename(os.path.dirname(os.path.dirname(os.path.abspath(f)))), 'verbruik', c + '.json') if A.uit else f; os.makedirs(os.path.dirname(p), exist_ok=True); json.dump(J[c], open(p, 'w'), separators=(',', ':'))
 

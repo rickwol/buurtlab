@@ -30,6 +30,7 @@ async function loadData(){
  const [meta,buf,lp]=await Promise.all([fetch('profielen/profielen_2025.json?v=1').then(r=>r.json()),fetch('profielen/profielen_2025.bin?v=1').then(r=>{if(!r.ok)throw new Error('HTTP '+r.status);return r.arrayBuffer()}),fetch('profielen/laadpatroon.json?v=2').then(r=>{if(!r.ok)throw new Error('HTTP '+r.status);return r.json()})]);
  const U=new Uint16Array(buf);P={};zetLaad(lp);
  meta.cols.forEach((c,k)=>{const a=new Float32Array(Q),o=k*meta.q,sc=(c.hi-c.lo)/65535;for(let q=0;q<Q;q++)a[q]=c.lo+U[o+q]*sc;P[c.n]=a});
+ P.datacenter=new Float32Array(Q).fill(1); // dag en nacht evenveel: in buurten met vooral datacenters is het hoogste kwartier van het jaar 1,13 keer het gemiddelde
  try{TRAFO=await (await fetch('profielen/trafos_liander.json')).json()}catch(e){TRAFO={}}
  S.dhw=new Float32Array(Q);for(let q=0;q<Q;q++)S.dhw[q]=wDhw[Math.floor((q%QD)/4)]*(1+.1*Math.cos(2*Math.PI*(Math.floor(q/QD)-15)/365));norm(S.dhw)}
 
@@ -44,11 +45,12 @@ const SPEC={N:27,A:44,B:47,C:56,D:63,EFG:69},GRENS={N:13.4,A:14.8,B:15,C:15.5,D:
 const klas=(o,l=o.label)=>l==='A+'||l==='A'?(o.bj>0?o.bj>=2006:l==='A+')?'N':'A':l;
 const VERW=[['gas','Cv-ketel (gas)'],['hybride','Hybride warmtepomp'],['wp_lucht','Lucht/water-warmtepomp'],['wp_bodem','Bodemwarmtepomp'],['warmtenet','Warmtenet'],['elektrisch','Elektrisch (direct)']];
 const KW=[[3.7,'3,7 kW'],[7.4,'7,4 kW'],[11,'11 kW'],[22,'22 kW']];
-const FUNCS={winkel:[['winkel','Winkel']],kantoor:[['kantoor','Kantoor of zorg'],['onderwijs','Onderwijs'],['logies','Logies'],['sport','Horeca, bijeenkomst of sport']],fabriek:[['industrie','Industrie, bedrijf of opslag']]};
+const FUNCS={winkel:[['winkel','Winkel']],kantoor:[['kantoor','Kantoor of zorg'],['onderwijs','Onderwijs'],['logies','Logies'],['sport','Horeca, bijeenkomst of sport']],fabriek:[['industrie','Industrie, bedrijf of opslag'],['datacenter','Datacenter']]};
 // kantoor en industrie: CBS Energiekentallen utiliteitsbouw (83374NED, 2012); industrie = groothandel zonder koeling, want het BAG-doel
 // industriefunctie is in de stad vooral opslag en werkplaats. Productiebedrijven liggen veel hoger (ECN-E--15-068: 62-642)
 // winkel: gemeten in postcodes met vooral winkels (Liander-register 2026: 133, CBS 2022: 127). Onderwijs en logies zijn aannames
-const KWHM2={winkel:130,kantoor:65,onderwijs:45,logies:110,industrie:50};
+// datacenter: RVO, verbruik in 2025 van 44 datacenters gedeeld door hun totale oppervlakte
+const KWHM2={winkel:130,kantoor:65,onderwijs:45,logies:110,industrie:50,datacenter:1900};
 // bijeenkomst en sport (in de BAG ook horeca) naar grootte van het verblijfsobject: klein is meestal horeca. Afgeleid uit CBS-leveringen aan
 // bedrijven per postcode-6 (2022) waar deze functie 80% of meer van het oppervlak heeft. Ertussen vloeiend op logaritmische schaal
 const KWH_BIJ=[[75,200],[300,110],[1000,50]];
@@ -128,7 +130,7 @@ function kookReeks(){const d=new Float32Array(QD),u=new Float32Array(Q);for(cons
 // termen van één gebouw: [soort b|h|p, eenheidsreeks, coëfficiënt]
 function termen(o){const ty=TYPES[o.type],t=[];if(ty.cat==='l'||ty.cat==='b')return t;let f='woon',ann,shA,dhwA=0;
  if(ty.cat==='w'){ann=(+o.ekwh||kwhWoning(o.type,o.m2,o.bj)*(+o.kf||1))*o.aantal;shA=SPEC[klas(o)]*(o.wf||1)*o.m2*o.aantal;dhwA=ty.dhw*o.aantal}
- else{f=o.func||ty.d.func;ann=kwhM2(o,f)*o.m2;shA=SPEC[klas(o)]*1.2*o.m2}
+ else{f=o.func||ty.d.func;ann=kwhM2(o,f)*o.m2;shA=f==='datacenter'?0:SPEC[klas(o)]*1.2*o.m2}
  t.push(['b','b|'+f,ann/8760]);const kk=ty.cat==='w'?overstapKoken(o):0;if(kk>0)t.push(['b','k',kk*o.aantal*KOOK_KWH/8760]);
  if(o.verw!=='gas'&&o.verw!=='warmtenet'){if(shA>0)t.push(['h','h|'+o.verw+'|'+klas(o)+'|'+f,shA]);if(dhwA>0&&o.verw!=='hybride')t.push(['h','d|'+o.verw+'|',dhwA])}
  if(o.pv>0)t.push(['p','p',o.pv*900/8760]);return t}
@@ -337,7 +339,7 @@ const nbCap=()=>{const nb=+state.nbkw||0;return(q,kw)=>{const h=(q%QD)>>2;return
 let SPR=null,rwAan=false,rwR=null;
 const KOUD=-10,BINNEN=20,KANS=Math.log(.95),KW0=40*QD,KW1=47*QD; // 10 t/m 16 februari 2025
 async function laadSpr(){const ok=r=>{if(!r.ok)throw new Error('HTTP '+r.status);return r},[meta,buf]=await Promise.all([fetch('profielen/spreiding.json?v=2').then(ok).then(r=>r.json()),fetch('profielen/spreiding.bin?v=2').then(ok).then(r=>r.arrayBuffer())]),U=new Uint16Array(buf),K={};
- meta.cols.forEach((c,k)=>{const a=K[c.n]=new Float32Array(Q),sc=(c.hi-c.lo)/65535;for(let q=0;q<Q;q++)a[q]=((c.lo+U[k*Q+q]*sc)/8760)**2});SPR=K}
+ meta.cols.forEach((c,k)=>{const a=K[c.n]=new Float32Array(Q),sc=(c.hi-c.lo)/65535;for(let q=0;q<Q;q++)a[q]=((c.lo+U[k*Q+q]*sc)/8760)**2});K.datacenter=new Float32Array(Q);SPR=K}
 /* Kwadraatsom per functie. De spreiding van een groep is de wortel uit de som van de kwadraten van de losse klanten: elke woning, en per 40 MWh een klein
    bedrijf. Grote aansluitingen krijgen geen toeval. Hun verbruik is geschat, waarschijnlijk te hoog, en met toeval erbij zou een trafo met vooral
    bedrijven op 1,7 keer de piek van Liander uitkomen. Klein is o.pf = 0 (register), en in een eigen ontwerp hooguit 100 MWh per jaar. */
@@ -1097,11 +1099,11 @@ function buildFromBag({polys,vbos,pands,labels,evl,msrs,kop,reg,code,naam,gemeen
   else if(B.w>0)single.push({id,w:B.w,...(EP?{ep:EP.has(id)?1:0}:{}),rk,ek,pv,m2:B.wm2,bj,lab,real,x:cen[0],y:cen[1],ring,street:street&&street[0],...tk(id)});
   // per functie een blok. Met register: kleine aansluitingen (gv 0) los van de grote (gv 1), want alleen die laatste kunnen klant zijn
   const ru=reg&&reg.u[id]||{},rs=reg&&reg.s&&reg.s[id]||{},ms=MSP.has(id)?1:0,n0=blocks.length;let pp=0;
-  for(const gd in B.u){const[type,func,,c]=UTIL[gd];if(reg){if(ru[c])pp+=basisPiek({type,func,m2:1,km2:ru[c][1]})}else if(B.u[gd]>=30)pp+=basisPiek({type,func,m2:B.u[gd],km2:B.e[gd]/B.u[gd]})}
+  for(const gd in B.u){const[type,func,,c]=UTIL[gd];if(reg){if(ru[c])pp+=basisPiek({type,func:rs[c]==='d'?'datacenter':func,m2:1,km2:ru[c][1]})}else if(B.u[gd]>=30)pp+=basisPiek({type,func,m2:B.u[gd],km2:B.e[gd]/B.u[gd]})}
   if(!reg&&!ms)pp=Math.max(B.gr||0,pp/2);
   for(const gd in B.u){const[type,func,nm,c]=UTIL[gd],m2=B.u[gd],[kv,gv,mg,ez=0]=ru[c]||[0,0,0],
     zet=x=>{if(x.m2>=30)blocks.push({type,func,nm,bj,lab,real:lb?1:0,x:cen[0],y:cen[1],street:street&&street[0],pids:B.w>=4?[]:[id],ms,...x,...tk(id)})};
-   if(!reg)zet({m2,pp,kwh:B.e[gd]});else{if(gv)zet({m2:mg,pp,gv:1,kwh:gv,so:SOORT[rs[c]]});zet({m2:m2-mg,pp:0,gv:0,kwh:kv+ez,ez})}}
+   if(!reg)zet({m2,pp,kwh:B.e[gd]});else{if(gv)zet({m2:mg,pp,gv:1,kwh:gv,so:SOORT[rs[c]],...(rs[c]==='d'?{type:'fabriek',func:'datacenter'}:{})});zet({m2:m2-mg,pp:0,gv:0,kwh:kv+ez,ez})}}
   // panelen op een pand zonder woningen: bij de kleine aansluiting, anders bij de grootste functie
   if(pv&&!B.w&&blocks.length>n0)blocks.slice(n0).sort((a,b)=>(a.gv||0)-(b.gv||0)||b.m2-a.m2)[0].pv=pv;
   // panelen op een groot dak: bij de grootste grote aansluiting in het pand
