@@ -114,7 +114,7 @@ function warmte(f,l){const k=f+'|'+l;if(WARM[k])return WARM[k];const a=new Float
  norm(a);return WARM[k]={a,som,top:maxOf(a)}}
 // stroom (kW) voor een warmtevraag qh (kWh per kwartier) bij buitentemperatuur T, per verwarmingssysteem
 const elek=(a,lf,cap,qh,T)=>{const ca=clamp((3.1+.09*T)*lf,1.5,5.2);return(a==='elektrisch'?qh:a==='wp_lucht'?qh/ca:a==='wp_bodem'?qh/(4.3*lf):a==='hybride'?Math.min(qh,cap)/ca:0)/DT};
-function unit(k){if(UNIT[k])return UNIT[k];const[t,a,l,f]=k.split('|');if(t==='b')return UNIT[k]=P[a];if(t==='p')return UNIT[k]=P.zon;if(t==='k')return UNIT[k]=kookReeks();
+function unit(k){if(UNIT[k])return UNIT[k];const[t,a,l,f]=k.split('|');if(t==='b')return UNIT[k]=P[a];if(t==='p')return UNIT[k]=P.zon;if(t==='k')return UNIT[k]=kookReeks();if(t==='c'||t==='v')return UNIT[k]=aircoReeks(t);
  const u=new Float32Array(Q),T=P.temp,lf=LF[l];
  if(t==='h'){const w=warmte(f,l),cap=.6*w.top;
   for(let q=0;q<Q;q++)u[q]=elek(a,lf,cap,w.a[q],T[q])}
@@ -130,16 +130,41 @@ const metGas=v=>v==='gas'||v==='hybride',kookDeel=()=>state.scen&&state.scen.koo
 const overstapKoken=o=>!o.src||!metGas(o.verw0||o.verw)?0:((metGas(o.verw)?kookDeel():100)-KOOK_GAS)/100;
 function kookReeks(){const d=new Float32Array(QD),u=new Float32Array(Q);for(const[m,sd,w]of[[18,.5,.75],[12.5,.75,.15],[8,.75,.1]])for(let q=0;q<QD;q++)d[q]+=w*24/(sd*Math.sqrt(2*Math.PI))*Math.exp(-((((q+.5)/4-m)/sd)**2)/2);
  const g=d.reduce((t,v)=>t+v,0)/QD;for(let q=0;q<Q;q++)u[q]=d[q%QD]/g;return u}
+/* Airco's in woningen, aangestuurd door de buitentemperatuur, uitgesmeerd met een halfwaardetijd van 18 uur: een huis warmt langzaam op en koelt langzaam af.
+   - Koelen: een woning met een airco en een verbruik van 3.500 kWh per jaar vraagt 64 W voor elke graad boven 20 °C, met een dagverloop (77 W rond 18 uur, 51 W
+     rond 6 uur). Bij een ander jaarverbruik naar verhouding, want zo zijn de gebiedsprofielen opgebouwd. Afgeleid uit de vraag van 176.000 woningen van mei tot en
+     met 5 juli 2026 (gebiedsprofielen van de netbeheerders en KNMI De Bilt, tools/airco.py).
+   - Verwarmen: een vaste airco levert gemiddeld 18% van de warmte in een woning met cv-ketel en gebruikt 1 kWh stroom per 2,6 kWh warmte (CBS 85523NED, 2025:
+     1.170 kWh warmte en 450 kWh stroom per airco, ook als die alleen koelt). Hoe kouder onder 15,5 °C, hoe meer. Uur van de dag: TNO 2026 R10085.
+   AC_NU: woningen met een vaste airco op 1 januari 2026 (%), in Noord- en Zuid-Holland en in de rest van het gebied (CBS, bezit per provincie in 2023, opgehoogd
+   met de groei sindsdien). Per vaste airco zijn er 0,46 mobiele; die koelen alleen. */
+const AC_NU=[13,22],AC_ALLE=1.46,AC_KWH=3500,AC_UUR=[.15,.15,.15,.15,.15,.15,.5,.5,.5,.6,.6,.6,.65,.65,.65,.9,.9,.9,1,1,1,1,1,.15],AC_STOOK=15.5,AC_WARM=.18/2.6;
+const WEST=[852,880,1525,1598,1696,1884,1892,1901,1911,1916,1942,1980],acNu=()=>{const b=state.buurt,c=b?+(b.codes?b.codes[0]:b.code||'').slice(2,6):0;return AC_NU[c>=358&&c<=638||WEST.includes(c)?0:1]};
+const acDeel=()=>state.scen&&state.scen.airco!=null?clamp(state.scen.airco,acNu(),100):acNu(),acWarm=()=>!(state.scen&&state.scen.acv===0);
+let TGL=null;const gladT=()=>{if(!TGL){TGL=new Float32Array(Q);const f=1-.5**(DT/18);let x=P.temp[0];for(let q=0;q<Q;q++)TGL[q]=x+=f*(P.temp[q]-x)}return TGL};
+const acUur=q=>{const x=(q%QD+.5)/4-.5,i=Math.floor(x),f=x-i;return AC_UUR[(i+24)%24]*(1-f)+AC_UUR[(i+1)%24]*f}; // rechte lijn tussen het midden van de uren
+let acN=0; // maakt van uur x graden een reeks van samen 1 kWh per jaar
+function aircoReeks(t){const u=new Float32Array(Q),T=gladT();
+ if(t==='c')for(let q=0;q<Q;q++)u[q]=(64+13*Math.cos(2*Math.PI*(((q%QD)+.5)/4-18)/24))/1000*Math.max(0,T[q]-20);
+ else{let s=0;for(let q=0;q<Q;q++)s+=u[q]=acUur(q)*Math.max(0,AC_STOOK-T[q]);acN=1/(s*DT);for(let q=0;q<Q;q++)u[q]*=acN}
+ return u}
+/* Airco's van één blok. acX: deel van de woningen dat er in het scenario een vaste airco bij krijgt. acKoel: deel dat koelt, met een vaste of een mobiele; een nieuwe
+   vaste airco komt ook bij mensen die al een mobiele hebben. De airco's van nu zitten al in het jaarverbruik (ann). Hun koeling komt op de warme dagen terecht en gaat
+   als vast vermogen van het basisverbruik af, zodat het jaarverbruik gelijk blijft. Hun verwarming zit in het winterverbruik van het woonprofiel. Verwarmen telt
+   alleen bij een cv-ketel, want dan vervangt de airco gas (shA: warmtevraag per jaar). */
+const acX=()=>(acDeel()-acNu())/100,acKoel=x=>{const n=acNu()/100;return n*AC_ALLE+x*(1-(AC_ALLE-1)*n/(1-n))};
+function aircoTermen(o,ann,shA){if(!o.src)return[];const x=acX(),e=ann/AC_KWH,t=[['h','c',e*acKoel(x)],['b','b|datacenter',-e*acKoel(0)*jaar('c')/8760]];
+ if(x>0&&o.verw==='gas'&&acWarm())t.push(['h','v',x*shA*AC_WARM]);return t}
 // termen van één gebouw: [soort b|h|p, eenheidsreeks, coëfficiënt]
 function termen(o){const ty=TYPES[o.type],t=[];if(ty.cat==='l'||ty.cat==='b')return t;let f='woon',ann,shA,dhwA=0;
  if(ty.cat==='w'){ann=(+o.ekwh||kwhWoning(o.type,o.m2,o.bj)*(+o.kf||1))*o.aantal;shA=SPEC[klas(o)]*(o.wf||1)*o.m2*o.aantal;dhwA=ty.dhw*o.aantal}
  else{f=o.func||ty.d.func;ann=kwhM2(o,f)*o.m2;shA=f==='datacenter'?0:SPEC[klas(o)]*1.2*o.m2}
- t.push(['b','b|'+f,ann/8760]);const kk=ty.cat==='w'?overstapKoken(o):0;if(kk>0)t.push(['b','k',kk*o.aantal*KOOK_KWH/8760]);
+ t.push(['b','b|'+f,ann/8760]);const kk=ty.cat==='w'?overstapKoken(o):0;if(kk>0)t.push(['b','k',kk*o.aantal*KOOK_KWH/8760]);if(ty.cat==='w')t.push(...aircoTermen(o,ann,shA));
  if(o.verw!=='gas'&&o.verw!=='warmtenet'){if(shA>0)t.push(['h','h|'+o.verw+'|'+klas(o)+'|'+f,shA]);if(dhwA>0&&o.verw!=='hybride')t.push(['h','d|'+o.verw+'|',dhwA])}
  if(o.pv>0)t.push(['p','p',o.pv*900/8760]);return t}
-// stroom voor warmte per jaar (kWh)
+// stroom voor warmtepompen en elektrisch verwarmen per jaar (kWh), zonder airco's
 const JAAR={},jaar=u=>JAAR[u]??(JAAR[u]=unit(u).reduce((s,v)=>s+v,0)*DT);
-const warmteKwh=o=>P?termen(o).reduce((s,[k,u,c])=>k==='h'?s+c*jaar(u):s,0):0;
+const warmteKwh=o=>P?termen(o).reduce((s,[,u,c])=>u[0]==='h'||u[0]==='d'?s+c*jaar(u):s,0):0;
 const pattern=o=>{const c=TYPES[o.type].cat;return c==='w'?(o.lpo==='straat'?'straat':'thuis'):o.type==='winkel'?'publiek':c==='u'?'werk':o.gebruik};
 /* Wanneer auto's laden komt uit de LIEV WP4-profielen (ElaadNL) voor thuis, publiek en werk. profielen/laadpatroon.json geeft per kwartier van
    een typische week de aankomstkans waarbij ongestuurd laden dat profiel oplevert, plus een seizoensfactor (tools/laadpatroon.py). Voor thuis zijn de dagen gemiddeld en een half uur uitgesmeerd.
@@ -352,8 +377,9 @@ function klantSom(objs){const G={};for(const o of objs){const w=TYPES[o.type].ca
   if(w||o.pf===0||o.pf==null&&E<=1e5)G[f]=(G[f]||0)+E*(w?E/Math.max(1,o.aantal):Math.min(E,4e4))}return G}
 /* Extra stroom voor warmte in de koude week: het warmteverlies bij 20 °C binnen en -10 °C buiten, zonder nachtverlaging en zonder warmte van zon, mensen
    en apparaten, met de COP van -10 °C. Het verlies per graad volgt uit de warmtevraag per jaar (graaduren onder de stookgrens). */
-function koudeWeek(objs,rest){const C=new Map();for(const o of objs)for(const[k,u,c]of termen(o))if(k==='h'&&u[0]==='h')C.set(u,(C.get(u)||0)+c);
- for(const[u,c]of C){const[,a,l,f]=u.split('|'),v=unit(u),w=warmte(f,l),kw=elek(a,LF[l],.6*w.top,(BINNEN-KOUD)/w.som,KOUD);for(let q=KW0;q<KW1;q++)rest[q]+=c*(kw-v[q])}}
+function koudeWeek(objs,rest){const C=new Map();for(const o of objs)for(const[,u,c]of termen(o))if(u[0]==='h'||u==='v')C.set(u,(C.get(u)||0)+c);
+ for(const[u,c]of C){const[,a,l,f]=u.split('|'),v=unit(u);if(u==='v'){for(let q=KW0;q<KW1;q++)rest[q]+=c*(acN*acUur(q)*(AC_STOOK-KOUD)-v[q]);continue}
+  const w=warmte(f,l),kw=elek(a,LF[l],.6*w.top,(BINNEN-KOUD)/w.som,KOUD);for(let q=KW0;q<KW1;q++)rest[q]+=c*(kw-v[q])}}
 const lnPhi=z=>{const t=1/(1+.2316419*Math.abs(z)),p=.39894228*Math.exp(-z*z/2)*t*(.31938153+t*(-.356563782+t*(1.781477937+t*(-1.821255978+t*1.330274429))));return Math.log(Math.max(1e-300,z>0?1-p:p))};
 /* Het verbruik van een groep klanten in een kwartier volgt bij benadering een gammaverdeling (nooit negatief, scheef bij weinig klanten), hier via
    Wilson-Hilferty omgezet naar een normale verdeling. lo en hi: 5 en 95% per kwartier. pk: de waarde waar met 95% kans geen enkel kwartier van het jaar
@@ -413,7 +439,7 @@ function recompute(){
   const plan=planning(m,V);TR.push({t:g.t,pk:m,vpk:verwacht(m,V),plan,ex,mx:Math.max(plan,ex),pki:pi,no:g.no,nw:g.nw,D:{base:b,heat:h,ev:e,pv:p,bat:bt,net:n}})}
  R={...T,TR,klanten:{n:KL.no,pk:kpk,ex:kex,met,M},net:L,ref,pk,pki,V,vpk:verwacht(pk,V),vref:verwacht(refPk,V),exp:Math.max(0,-mn),yr,sorted,sref,per,ctx,sumPk:null,above,aboveT,trafo:tr,refPk,bdoel};
  if(rwAan)rekenTabel();TL.wacht=true;
- renderKpi();drawWeek();drawLdc();renderWho();renderTrafos();if(state.buurt)renderMix();renderBat();tint();if(sel)renderEditor(true);else if(selT)renderEditor();
+ renderKpi();drawWeek();drawLdc();renderWho();renderTrafos();if(state.buurt){renderMix();renderAirco()}renderBat();tint();if(sel)renderEditor(true);else if(selT)renderEditor();
  TL.wacht=false;if(TL.aan)tlNieuw();somT=setTimeout(()=>vulSom(R,0,0),60)}
 // netto vermogen van één gebouw op kwartier i
 function objAt(o,i,c){let v=0;for(const[k,u,f]of termen(o))v+=(k==='p'?-f:f)*unit(u)[i];
@@ -533,7 +559,7 @@ function renderWho(){
  const i=R.pki,rows=state.objs.filter(o=>!R.per[o.id].klant).map(o=>({o,v:R.per[o.id].atPk})).sort((a,b)=>b.v-a.v),mx=Math.max(1,...rows.map(r=>r.v));
  $('#who-sub').textContent=R.pk>0?'Netto bijdrage per object op '+when(R.pki)+'. Klik om aan te passen.':'';
  $('#contrib').innerHTML=rows.slice(0,10).map(r=>`<div class="cb" data-id="${r.o.id}" role="button" tabindex="0"><b>${esc(r.o.name)}</b><span class="tr"><i style="width:${Math.max(0,r.v/mx*100)}%"></i></span><em>${nf.format(r.v)} kW</em></div>`).join('')||'<p class="note">Nog geen gebouwen.</p>';
- const c=[['Basisverbruik',R.base[i],'var(--base)'],['Warmte',R.heat[i],'var(--heat)'],['Laden',R.ev[i],'var(--blue)'],['Batterij',R.bat[i],'var(--bat)'],['Zon',-R.pv[i],'var(--pv)']],cm=Math.max(1,...c.map(a=>Math.abs(a[1])));
+ const c=[['Basisverbruik',R.base[i],'var(--base)'],['Warmte en koeling',R.heat[i],'var(--heat)'],['Laden',R.ev[i],'var(--blue)'],['Batterij',R.bat[i],'var(--bat)'],['Zon',-R.pv[i],'var(--pv)']],cm=Math.max(1,...c.map(a=>Math.abs(a[1])));
  $('#comp').innerHTML=c.map(a=>`<div class="cb"><b>${a[0]}</b><span class="tr"><i style="width:${Math.abs(a[1])/cm*100}%;background:${a[2]}"></i></span><em>${nf.format(Math.round(a[1])||0)} kW</em></div>`).join('')+
   `<p class="note">Som van de losse pieken: <span id="som-pk">${R.sumPk==null?'…':nf.format(R.sumPk)}</span> kW. Buurtpiek: ${nf.format(R.pk)} kW.</p>`}
 
@@ -776,7 +802,7 @@ function isoleer(sc){const D=metDak();for(const o of D)if(o.lab0){o.label=o.lab0
 // scenario uit een geladen ontwerp: alleen bekende keuzes en getallen
 function leesScen(x){if(!x||typeof x!=='object')return undefined;const g=(v,d)=>isFinite(+v)?clamp(+v,0,100):d,r={ev:g(x.ev,0),pv:g(x.pv,0)};
  if([0,1,9].includes(x.zk))r.zk=x.zk;if(x.ol&&['laag','midden','hoog'].includes(x.ol.s)&&[2030,2035,2040,2045,2050].includes(x.ol.j))r.ol={s:x.ol.s,j:x.ol.j};
- if(x.w&&MIX.every(k=>x.w[k]>=0)&&MIX.reduce((t,k)=>t+x.w[k],0)===100)r.w=Object.fromEntries(MIX.map(k=>[k,+x.w[k]]));if(LORD.includes(x.iso)){r.iso=x.iso;r.isp=g(x.isp,100)}if(x.kook!=null&&isFinite(+x.kook))r.kook=clamp(g(x.kook),KOOK_GAS,100);return r}
+ if(x.w&&MIX.every(k=>x.w[k]>=0)&&MIX.reduce((t,k)=>t+x.w[k],0)===100)r.w=Object.fromEntries(MIX.map(k=>[k,+x.w[k]]));if(LORD.includes(x.iso)){r.iso=x.iso;r.isp=g(x.isp,100)}if(x.kook!=null&&isFinite(+x.kook))r.kook=clamp(g(x.kook),KOOK_GAS,100);if(x.airco!=null&&isFinite(+x.airco))r.airco=g(x.airco);if(x.acv===0)r.acv=0;return r}
 function pvStand(){let nu=0,vrij=0;for(const o of metDak()){const n=o.pv0??(+o.pv||0);nu+=n;vrij+=Math.max(0,pvPot(o).kwp-n)}const vol=nu+vrij,pct=vol?nu/vol*100:0;return{nu,vol,pct,stap:Math.round(pct)}}
 function scenDefaults(){const b=state.buurt,e=b&&b.ev,ev=e?Math.round((e.mode==='pct'?e.pct/100:e.share)*100):8;return{ev,pv:pvStand().stap}}
 function applyScen(k){const sc=state.scen,apa=state.buurt&&state.buurt.ev?state.buurt.ev.apa:.95;
@@ -800,7 +826,7 @@ function renderScen(){const show=!!state.buurt;for(const e of document.querySele
  $('#sc-ev').value=sc.ev;$('#sc-ev-o').textContent=`${sc.ev}% (≈ ${nf.format(Math.round(nw*apa*sc.ev/100))} e-auto's bij ${apa.toLocaleString('nl-NL',{maximumFractionDigits:2})} auto per adres)`;
  renderOl(sc);
  const np=state.buurt.ev&&state.buurt.ev.palen;$('#sc-ev-note').textContent=np==null?'':`Nu ongeveer ${evNu()}%. ${np?`In deze buurt ${np>1?'staan '+nf.format(np)+' openbare laadpalen':'staat 1 openbare laadpaal'}`:'In deze buurt staan geen openbare laadpalen'}; wie thuis laadt, zit al in het stroomverbruik van de woningen. ${sc.ol&&OLB?olTekst(sc.ol):laadTekst()}`;
- renderIso(sc);renderMix();renderKook();
+ renderIso(sc);renderMix();renderKook();renderAirco();
  let cur=0,n3=0,nt=0;for(const o of metDak()){const p=pvPot(o);cur+=+o.pv||0;if(p.bron!=='gedeeld')nt++;if(p.bron==='3dbag')n3++}const zs=pvStand();
  let zk=0,zt=0;if(ZON&&ZON.p)for(const o of state.objs)for(const p of o.pids||[]){const b=ZON.p[p];if(!b)continue;zt++;if(b[0]<=zonMax())zk++}
  $('#sc-zk').value=String(zonMax());$('#sc-zk-wrap').hidden=!(ZON&&ZON.p);
@@ -814,6 +840,11 @@ function renderKook(){const W=woningen(),n=W.reduce((t,o)=>t+o.aantal,0),g=W.red
  $('#sc-kook-o').textContent=g?`${v}%${v===KOOK_GAS?' (nu, geschat)':`, nu ongeveer ${KOOK_GAS}%`}`:'geen woningen op gas';
  $('#sc-kook-uit').textContent=`Samen kookt ${nf.format(dan)}% van alle woningen elektrisch${Math.round(dan)===Math.round(nu)?'':`, nu ongeveer ${nf.format(nu)}%`}.`;
  $('#sc-kook-note').textContent=`Woningen zonder gasverwarming koken standaard elektrisch, ook als ze in dit scenario van het gas af gaan. De schuif gaat over woningen met een cv-ketel of hybride warmtepomp. Daarvan kookt nu naar schatting ${KOOK_GAS}% elektrisch; per buurt is dat niet bekend. Alleen overstappers tellen extra, want wie al elektrisch kookt, zit in het stroomverbruik van nu. Een overstapper gebruikt ${KOOK_KWH} kWh per jaar, met rond 18 uur gemiddeld 0,3 kW per woning. Sommige netbeheerders rekenen met 0,8 kW.`}
+function renderAirco(){const W=woningen(),n=W.reduce((t,o)=>t+(o.src?o.aantal:0),0),nu=acNu(),v=acDeel(),el=$('#sc-airco'),x=n*acX(),kw=a=>nf.format(a)+' kW';el.min=nu;el.value=v;el.disabled=!n;
+ $('#sc-airco-o').textContent=`${v}%${v===nu?' (nu, geschat)':`, nu ongeveer ${nu}%`}`;$('#sc-acv-w').hidden=!(x>0);$('#sc-acv').checked=acWarm();
+ const uit=$('#sc-airco-uit');uit.hidden=!(x>0&&P);uit.textContent='';if(x>0&&P){let w=0,k=0;for(const o of W)for(const[,u,c]of termen(o))if(u==='v')w+=c;else if(u==='c')k+=c*(1-acKoel(0)/acKoel(acX()));const top=u=>{const a=unit(u),m=maxOf(a);return[m,when(a.indexOf(m))]},[c,ck]=top('c'),[h,hk]=top('v');
+  uit.textContent=`${nf.format(x)} woningen krijgen er een vaste airco bij. Koelen vraagt daardoor hooguit ${kw(k*c)} extra (${ck})${w>0?` en verwarmen ${kw(w*h)} (${hk})`:''}.`}
+ $('#sc-airco-note').textContent=`Nu heeft naar schatting ${nu}% van de woningen hier een vaste airco (CBS, bezit per provincie, bijgewerkt tot 2026). Per buurt is dat niet bekend. Extra airco's zijn gelijk verdeeld over alle woningen. Koelen: hoe warmer het afgelopen etmaal was, hoe meer stroom. Dat volgt uit de vraag in woonbuurten tijdens de hittegolf van juni 2026. Ook de airco's van nu koelen op warme dagen. Verwarmen: alleen in woningen met een cv-ketel. Een vaste airco levert daar gemiddeld 18% van de warmte (CBS), vooral tussen 15 en 23 uur (TNO). Dat deel is het minst zeker; zet het vinkje uit om alleen het koelen te zien.`}
 function renderIso(sc){const W=woningen(),nw=W.reduce((t,o)=>t+o.aantal,0),pct=v=>nf.format(nw?v/nw*100:0)+'%',som=f=>W.reduce((t,o)=>f(o)?t+o.aantal:t,0),naam=l=>l==='EFG'?'E–G':l;
  $('#sc-iso').value=sc.iso||'';$('#sc-isp-w').hidden=!sc.iso;$('#sc-isp').value=isoDeel(sc);$('#sc-isp-o').textContent=isoDeel(sc)+'%';
  const min=(a,b)=>nf.format((1-SPEC[b]/SPEC[a])*100)+'%',warm=l=>W.reduce((t,o)=>t+SPEC[klas(o,l(o))]*(o.wf||1)*o.m2*o.aantal,0),oud=o=>o.lab0||o.label;
@@ -845,6 +876,8 @@ let scT;const scenChange=(k,v)=>{if(!state.scen)state.scen=scenDefaults();state.
 $('#sc-ev').oninput=e=>{if(state.scen)delete state.scen.ol;scenChange('ev',+e.target.value)};
 $('#sc-iso').onchange=e=>{const v=e.target.value;if(v&&!(state.scen&&state.scen.iso)){if(!state.scen)state.scen=scenDefaults();delete state.scen.isp}scenChange('iso',v||undefined)};
 $('#sc-kook').oninput=e=>scenChange('kook',+e.target.value);
+$('#sc-airco').oninput=e=>scenChange('airco',+e.target.value);
+$('#sc-acv').onchange=e=>scenChange('acv',e.target.checked?undefined:0);
 $('#sc-isp').oninput=e=>scenChange('isp',+e.target.value);
 $('#mx-rijen').innerHTML=VERW.map(([k,l])=>`<label class="mx" style="--c:var(--w-${k})"><span>${l}</span><small></small><b></b><span class="mxs"><input type="range" min="0" max="100" step="1" data-w="${k}"><i></i></span></label>`).join('');
 /* Buurtbatterij vanuit het paneel: één gewoon batterij-object met o.bb = 1. Zonder doel zoekt recompute het laagste haalbare doel. */
