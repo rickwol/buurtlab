@@ -26,7 +26,7 @@ De [verantwoording](verantwoording/verantwoording-buurtlab.pdf) werkt dit per on
 |---|---|---|---|
 | Gebouwen | BAG via PDOK, december 2026 | Vervallen adressen eruit; samengevoegd tot rijen, flats en een blok per functie | Leegstand; controle van functie en oppervlakte |
 | Basisverbruik, hoeveel | Liander, verbruik en teruglevering van kleine aansluitingen per postcode, 1 januari 2026; CBS-verbruik per woning, 2023; kentallen per m² | Laadpalen en warmtepompen eraf, rest verdeeld over bedrijven en woningen; eigen zonnestroom erbij | Meting per pand; correctie voor weer of jaar |
-| Grote aansluitingen | Energiegebiedsprofielen van de netbeheerders, oktober 2025 tot en met september 2026; CBS-leveringen aan bedrijven per postcode, 2022; soort gebruiker uit Overture Places en TOP10NL | Per buurt gemeten: gebiedsprofiel min de kleine aansluitingen. Per gebouw geschat: kental naar soort en grootte, bijgesteld met de metingen in de omgeving | Verbruik per klant; welk gebouw het verschil met de meting maakt |
+| Grote aansluitingen | Energiegebiedsprofielen van de netbeheerders, oktober 2025 tot en met september 2026; CBS-leveringen aan bedrijven per postcode, 2022; verbruik van datacenters uit de lijst van RVO, 2025; soort gebruiker uit Overture Places en TOP10NL | Per buurt gemeten: gebiedsprofiel min de kleine aansluitingen. Per gebouw geschat: kental naar soort en grootte, bijgesteld met de metingen in de omgeving. Datacenters met een openbaar verbruik staan vast | Verbruik per klant; welk gebouw het verschil met de meting maakt |
 | Basisverbruik, wanneer | Woningen: standaardprofielen NEDU 2025 (nu MFFBAS). Andere functies: LIEV WP4 | Drie NEDU-profielen gewogen samengevoegd; alles op gemiddelde 1, in lokale tijd en op de weekdagen van 2025 | Verschil binnen een functie; het echte weer van 2025 |
 | Verwarming | Labels (EP-Online via RIVM), CBS Kerncijfers 2025, temperatuur De Bilt 2025 | Warmtevraag naar label en oppervlakte (kentallen uit het gasverbruik per postcode, CBS 2023), geschaald op het gasverbruik in de buurt; COP naar temperatuur en label | Gemeten warmteprofielen; regeling en ontdooien; warmtepompen die er nu al in bedrijven staan |
 | Laden, nu | Liander, laadpuntenlijst januari 2026; aandeel elektrisch uit de ElaadNL Outlook (2025), anders uit SlimLaden; auto's van het CBS | Elke laadpaal hetzelfde gemiddelde verbruik, op zijn eigen trafo | Echt verbruik per laadpaal; thuisladen van nu apart |
@@ -66,10 +66,10 @@ Vergelijking van de planningspiek met Liander (alleen stations in de lijst; perc
 | Gebied | Stations | Gemiddelde afwijking | Binnen 25% | Som, Liander = 1 | Laadpalen op het juiste station |
 |---|---|---|---|---|---|
 | Alle 142 gemeenten | 29.272 | 49 kW | 53% | 0,98 | 89% (steekproef van 8) |
-| Amsterdam | 2.189 | 85 kW | 48% | 0,85 | 88% |
+| Amsterdam | 2.189 | 85 kW | 48% | 0,84 | 88% |
 | Almere | 732 | 47 kW | 66% | 1,01 | 94% |
-| Nijmegen | 675 | 60 kW | 49% | 0,95 | 91% |
-| Haarlem | 334 | 81 kW | 48% | 0,92 | 86% |
+| Nijmegen | 675 | 59 kW | 50% | 0,94 | 91% |
+| Haarlem | 334 | 78 kW | 48% | 0,90 | 86% |
 
 Per type station verschilt het sterk. Bij stations met meer dan 80% woningen ligt 76% binnen 25% van Liander, bij stations met vrijwel alleen bedrijven 26%. Het laden op het werk is 9,3 kWh per m²; de ElaadNL Outlook komt voor het hele Liander-gebied op 9,7. Het raster is hooguit 700 vakken van 12 m; oudere pakketten met 160 vakken houden hun raster.
 
@@ -89,6 +89,7 @@ Bij het importeren zet Energie Buurtlab de woningen op de CBS Kerncijfers wijken
   | Winkel | 130 | Postcodes met vooral winkels: 133 in het Liander-register (2026), 127 in de CBS-leveringen (2022) |
   | Logies | 110 | Aanname; CBS 83374NED geeft 65-114 |
   | Onderwijs | 45 | Aanname; CBS 83374NED geeft 21-54 |
+  | Datacenter | 1.900 | Lijst van RVO, verbruik in 2025 (zie *Grote aansluitingen*) |
   | Garage, opslag en overig | 20 | Aanname |
 
   Het warme water, de COP per label en de sessieparameters van het laden zijn ook aannames.
@@ -157,7 +158,7 @@ Het bestand achter `--foto` is de telling op luchtfoto's (zie *Grote daken*) en 
 
 ## Grote aansluitingen
 
-Grote aansluitingen (meer dan 3x80 A) staan niet in het register, en per klant is er geen open data. Per buurt zijn ze samen wel gemeten. `tools/grootverbruik.py` maakt daarom twee dingen: per buurt een gemeten totaal en per gebouw een schatting.
+Grote aansluitingen (meer dan 3x80 A) staan niet in het register. Per klant is er alleen open data van een deel van de datacenters. Per buurt zijn ze samen wel gemeten. `tools/grootverbruik.py` maakt daarom twee dingen: per buurt een gemeten totaal en per gebouw een schatting.
 
 **Per buurt: gemeten.** De netbeheerders publiceren per buurt de afname en teruglevering per kwartier ([Energiegebiedsprofielen](https://data.partnersinenergie.nl/producten/energiegebiedsprofielen), oktober 2025 tot en met september 2026). Grote aansluitingen zijn daarin gemeten, kleine zijn berekend.
 - Een meetfout gaat er eerst uit: kwartieren waarin afname en teruglevering tegelijk meer dan vijf keer zo hoog zijn als hun 98%-waarde, krijgen de waarde van een week eerder. Dat komt in één buurt voor: Zuiderzeeland in Nunspeet, met zes dagen tot 285 MW in augustus 2026.
@@ -178,18 +179,29 @@ Grote aansluitingen (meer dan 3x80 A) staan niet in het register, en per klant i
    | Sport, bijeenkomst | 75 | Kerk | 40 |
    | Zorg | 70 | Kas, per m² glas | 17 |
 
-   Een datacenter dat aan de naam te herkennen is, krijgt 2.700. De kentallen passen zo goed mogelijk bij drie bronnen tegelijk: de gemeten buurttotalen, het CBS-cijfer per postcode en de pieken van Liander per station.
-2. Heeft de hele postcode een CBS-cijfer (gemiddelde levering per bedrijfsadres, 2022), dan schuift de schatting de helft op naar het grootverbruik dat daaruit volgt.
-3. Daarna schuift de schatting naar het gemeten buurttotaal: de helft als dat lager is, een kwart als het hoger is. Meer niet. Het verschil zit meestal bij een paar gebouwen, zoals een datacenter, en welke dat zijn is niet bekend.
+   De kentallen passen zo goed mogelijk bij drie bronnen tegelijk: de gemeten buurttotalen, het CBS-cijfer per postcode en de pieken van Liander per station.
+2. Datacenters staan in `tools/datacenters.csv`: 47 stuks, uit de [lijst van RVO](https://www.rvo.nl/onderwerpen/energiebesparingsplicht/eed-auditplicht/rapportageplicht-datacentra) en vier uit Data Center Map.
+   - Van 22 is het verbruik in 2025 openbaar. Dat staat vast. Bij NTT in Rozenburg is alleen het verbruik van de apparatuur openbaar; daar komt 22% bij, zoals bij de vijf datacenters boven 50 GWh.
+   - De andere 24 krijgen 5.800 kWh per m² computerruimte, of 1.900 kWh per m² als alleen de totale oppervlakte bekend is. Dat is het verbruik gedeeld door de oppervlakte van de 44 datacenters in de hele lijst met een openbaar verbruik, zonder Microsoft.
+   - Is het pand groter dan het datacenter, dan telt de rest als gewoon bedrijf.
+   - De datacenters van Microsoft en Yondr bij Middenmeer doen niet mee. Hun verbruik zit niet in de gebiedsprofielen, dus ze hangen niet aan het net van Liander.
+   - Van vier datacenters met een openbaar verbruik (KPN in Amsterdam en Arnhem, twee van Verizon) is het adres niet gevonden. Samen gaat het om 45 GWh.
+3. Heeft de hele postcode een CBS-cijfer (gemiddelde levering per bedrijfsadres, 2022), dan schuift de schatting de helft op naar het grootverbruik dat daaruit volgt. In een postcode met een datacenter gebeurt dat niet.
+4. Daarna schuift de schatting naar het gemeten buurttotaal, min het openbare verbruik van datacenters:
+   - Is het buurttotaal lager dan de schattingen, dan gaat elke schatting de helft omlaag.
+   - Is het hoger, dan gaan alleen klanten met een eigen trafo omhoog: een kwart, en een datacenter de helft. Een bedrijf aan een gewone trafo blijft staan, want het verschil zit bij een paar grote klanten.
+   - Meer niet. Welke klanten het verschil maken is niet overal bekend, en anders volgt uit de meting het verbruik van een enkel bedrijf.
 
 Het soort gebruiker komt uit [Overture Places](https://overturemaps.org) (april 2026, bedrijven tot 12 m van het pand) en TOP10NL (Kadaster, via PDOK). Voor een derde van de vloeroppervlakte is het bekend; de rest volgt de functie in de BAG. In de app staat het in de naam van het gebouw.
 
-**In de app.** Klanten met een eigen trafo krijgen samen het gemeten totaal, min de schatting voor de grote aansluitingen aan een gewone trafo. Verander je een gebouw, dan schuift het totaal mee met de schatting voor dat gebouw. Voor een los station (MSR) en in buurten zonder gemeten totaal tellen de schattingen per gebouw op.
+**In de app.** Klanten met een eigen trafo krijgen samen het gemeten totaal, min de schatting voor de grote aansluitingen aan een gewone trafo. Verander je een gebouw, dan schuift het totaal mee met de schatting voor dat gebouw. Voor een los station (MSR) en in buurten zonder gemeten totaal tellen de schattingen per gebouw op. Een gebouw volgt daarbij het profiel van zijn functie. Een datacenter vraagt dag en nacht evenveel; in drie buurten met vooral datacenters is het hoogste kwartier van het jaar 1,13 keer het gemiddelde.
 
 **Hoe goed is dat?**
 - **Onderstation Texel (gerekend met het weer van 2024).** Het hele eiland hangt aan één onderstation, waarvan Liander de kwartiermetingen van 2024 heeft vrijgegeven. Alle 13 buurten samen, met grote klanten en 2% netverlies, komen in het model op een hoogste afname van 13,1 MW. Gemeten is 15,1 MW, dus het model zit daar 14% onder. De hoogste teruglevering is in het model 9,4 MW en gemeten 7,9 MW, 19% te hoog: alle panelen volgen hetzelfde zonprofiel. Gemiddeld over het jaar klopt de afname vrijwel (6,4 tegenover 6,5 MW).
 - **Per gebouw blijft de schatting ruw.** De kentallen zijn steeds afgesteld op zeven achtste van de gemeenten en getoetst op de rest. Van de gemeten buurttotalen ligt 64% binnen een factor 2 van de som van de schattingen, tegen 62% met één kental per functie. Met het CBS-cijfer per postcode erbij gaat dat van 65 naar 70% (342 buurten waar dat cijfer er voor bijna alle grote aansluitingen is).
-- **Het buurttotaal zegt weinig over een enkel gebouw.** Schuiven de schattingen er een kwart of de helft naartoe, dan ligt 57% van de postcodes binnen een factor 2 van het CBS-cijfer. Schuiven ze er helemaal naartoe, dan is dat 52%, en zonder verschuiving 55%.
+- **Datacenters.** In Rozenburg Omgeving tellen de schattingen op tot 265 GWh, waarvan 255 GWh openbaar is. Gemeten is 270 GWh. De stap van de helft is getoetst op 16 datacenters met een openbaar verbruik, die elk om de beurt zijn geschat: 14 komen binnen een factor 2 uit.
+- **Het buurttotaal zegt weinig over een enkel gebouw.** Zonder stap ligt 54% van de postcodes binnen een factor 2 van het CBS-cijfer, met deze stap 56% en helemaal naar het buurttotaal 51%. Bij de pieken per station helpt het dat gewone bedrijven niet omhoog gaan. In buurten waar het buurttotaal meer dan drie keer zo hoog is als de schattingen, komt de piek van stations met grote klanten anders een derde te hoog uit (mediaan), en nu 17%.
+- **Samen blijven de schattingen te laag.** In de buurten met een gemeten totaal tellen ze op tot 9,2 TWh, tegen 13,1 TWh gemeten. Een derde van het verschil zit in 25 buurten met een paar heel grote klanten, zoals een fabriek, een ziekenhuis of kassen met veel lampen.
 
 Verversen (de bestanden met reeksen, CBS-cijfers en bedrijven horen niet in de repo):
 ```
@@ -292,7 +304,7 @@ Netbewust laden verlaagt de piek alleen als hooguit ongeveer de helft meedoet: d
 
 De profielen zijn gemiddelden van veel aansluitingen. Bij weinig aansluitingen valt de echte piek hoger uit. V is het jaarverbruik van een trafo in kWh, zonder laden.
 - **Verwachte piek** = (kwartierreeks + max(0; 0,055·√V − 0,0000318·V)) × 1,02. De toeslag vult aan tot de gemeten piek van groepen huishoudens (kwartiermetingen van 64 huishoudens, Zonnedael, Liander 2013). De 2% is het geschatte verlies in kabels en trafo bij de piek.
-- **Planningspiek** = kwartierreeks + 0,04·√V, en nooit lager dan de verwachte piek. De 0,04 is geijkt op de pieken van Liander voor 29.272 stations in 141 gemeenten. De som van alle stations is dan 0,98 maal die van Liander, bij 0,035 0,97 en bij 0,045 1,00; de gemiddelde afwijking per station verschilt dan ongeveer 1 kW.
+- **Planningspiek** = kwartierreeks + 0,04·√V, en nooit lager dan de verwachte piek. De 0,04 is geijkt op de pieken van Liander voor 29.272 stations in 141 gemeenten. De som van alle stations is dan 0,98 maal die van Liander, bij 0,035 0,96 en bij 0,045 1,00; de gemiddelde afwijking per station verschilt dan ongeveer 1 kW.
 
 De piek in de open data van Liander is geen meting, maar een waarde die Liander uit de aansluitingen berekent, volgens de beschrijving van de dataset met "de methodiek die gebruikt wordt voor netinpassing". Hij ligt ongeveer 15% boven wat gemeten huishoudprofielen geven. Vergelijk hem daarom met de planningspiek. De uitkomst per gebied staat onder *Gemeenten*. Per trafo blijft de onzekerheid groot. De grootste restfouten zijn grote klanten en stations waar het net anders openstaat dan geschat.
 
@@ -312,12 +324,12 @@ De rekenwaarde is de waarde waar de piek in een jaar met 95% kans onder blijft, 
 
 | 8.867 stations in 12 gemeenten | Reeks 2025 | Verwacht | Planning | Rekenwaarde zonder koude week | Rekenwaarde |
 |---|---|---|---|---|---|
-| Som, Liander = 1 | 0,78 | 0,91 | 0,94 | 0,92 | 0,93 |
+| Som, Liander = 1 | 0,77 | 0,90 | 0,93 | 0,91 | 0,93 |
 | Meer dan 80% wonen | 0,80 | 0,93 | 0,96 | 0,95 | 0,96 |
-| Gemengd | 0,76 | 0,88 | 0,92 | 0,90 | 0,93 |
-| Minder dan 10% wonen | 0,80 | 0,95 | 0,98 | 0,92 | 0,92 |
-| Gemiddelde afwijking | 66 kW | 60 kW | 60 kW | 61 kW | 63 kW |
-| Binnen 25% | 43% | 49% | 50% | 48% | 47% |
+| Gemengd | 0,75 | 0,88 | 0,91 | 0,90 | 0,92 |
+| Minder dan 10% wonen | 0,77 | 0,92 | 0,95 | 0,90 | 0,90 |
+| Gemiddelde afwijking | 66 kW | 60 kW | 60 kW | 61 kW | 62 kW |
+| Binnen 25% | 43% | 50% | 50% | 48% | 47% |
 
 De rekenwaarde is niet op Liander geijkt. Bij 140 Amsterdamse woonbuurten ligt hij zonder de koude week mediaan 8% boven de jaarpiek in de gebiedsprofielen. In die profielen zit geen toeval per buurt, dus dit bewijst niet dat de marge groot genoeg is. De belasting per trafo gebruikt de planningspiek, niet de rekenwaarde.
 
