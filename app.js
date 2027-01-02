@@ -87,27 +87,30 @@ const SNOTE={ongestuurd:'Elke sessie laadt direct op vol vermogen vanaf aankomst
  dynamisch:'Elke sessie verdeelt zijn energie over de kwartieren met de laagste buurtbelasting binnen de verblijfsduur. Dit is de bovengrens van wat sturing kan opleveren.',
  e_normaal:'Schaalt het gemiddelde ElaadNL-profiel met de laadvraag. Zo rekent SlimLaden. Bij weinig laadpunten valt de piek te laag uit.',
  e_netbewust:'Gemiddeld ElaadNL-profiel met netbewust laden, zoals in SlimLaden.',e_pooling:'Gemiddeld ElaadNL-profiel met capaciteitspooling, zoals in SlimLaden.',e_v2g:'Gemiddeld ElaadNL-profiel met V2G, zoals in SlimLaden.'};
-// slim laden aan de thuislader: een deel van de eigen laadpunten (state.ths, %) volgt state.thst, de rest de gewone laadstrategie
+/* Slim laden aan de thuislader: een deel van de eigen laadpunten (state.ths, %) volgt state.thst, de rest de gewone laadstrategie. Zonder keuze is dat de
+   helft, dynamisch: dan past de jaarpiek beter bij 41 gemeten laagspanningskabels met laadpunten (FeederBW) en bij slimme meters in Vlaanderen (VITO). */
+const THS0=50,thsNu=()=>state.ths??THS0;
 const SLIM=[['netbewust','Netbewust: begrensd 16–21 uur'],['dynamisch','Dynamisch op buurtbelasting'],['e_netbewust','ElaadNL-profiel netbewust'],['e_v2g','ElaadNL-profiel V2G']];
-const slimKeus=()=>SLIM.some(x=>x[0]===state.thst)?state.thst:'netbewust';
-const stuur=()=>({strat:state.strat||'ongestuurd',nbkw:state.nbkw??4,...(state.ths>0?{ths:state.ths}:{}),...(state.thst?{thst:state.thst}:{})}); // instellingen die bij een andere buurt blijven staan
+const slimKeus=()=>SLIM.some(x=>x[0]===state.thst)?state.thst:'dynamisch';
+const stuur=()=>({strat:state.strat||'ongestuurd',nbkw:state.nbkw??4,...(state.ths!=null?{ths:state.ths}:{}),...(state.thst?{thst:state.thst}:{})}); // instellingen die bij een andere buurt blijven staan
 const ECOL={e_normaal:'ev_normaal',e_netbewust:'ev_netbewust',e_pooling:'ev_pooling',e_v2g:'ev_v2g'};
 
 // uitleg bij de schuif voor slim laden aan de thuislader
-function slimTekst(){const {st,tst,slim}=R.ctx,aan=state.ths>0&&tst!==st,O=state.objs.filter(o=>o.lp>0&&pattern(o)==='thuis'),n=O.reduce((t,o)=>t+(o.lp|0),0),m=O.reduce((t,o)=>t+(slim.has(o.id)?slim.get(o.id).size:0),0);
+function slimTekst(){const {st,tst,slim}=R.ctx,aan=thsNu()>0&&tst!==st,O=state.objs.filter(o=>o.lp>0&&pattern(o)==='thuis'),n=O.reduce((t,o)=>t+(o.lp|0),0),m=O.reduce((t,o)=>t+(slim.has(o.id)?slim.get(o.id).size:0),0);
  return(n?`Het model heeft nu ${nf.format(n)} eigen ${n>1?'laadpunten':'laadpunt'} bij woningen${aan?`, waarvan er ${nf.format(m)} slim ${m===1?'laadt':'laden'}.${m<n?' De andere volgen de laadstrategie hierboven.':''}`:`. ${n>1?'Die volgen':'Dat volgt'} de laadstrategie hierboven.`}`
    :state.buurt?'Er zijn nu geen thuisladers in het model: wie nu thuis laadt, zit in het stroomverbruik van de woningen. Ze komen erbij als je het aandeel elektrische auto\'s verhoogt.':'Er zijn nu geen eigen laadpunten bij woningen.')
-  +(aan?` ${SNOTE[tst]}${ECOL[tst]?' Bij weinig laadpunten valt de piek met een gemiddeld profiel te laag uit.':''}`:state.ths>0?' Beide keuzes zijn nu gelijk, dus deze schuif verandert niets.':'')
-  +' In het Nationaal Laadonderzoek 2026 gebruikt 90% van de thuisladers een vorm van slim laden. Laden op stroomprijs of eigen zonnestroom zit niet in dit model.'}
+  +(aan?` ${SNOTE[tst]}${ECOL[tst]?' Bij weinig laadpunten valt de piek met een gemiddeld profiel te laag uit.':''}`:thsNu()>0?' Beide keuzes zijn nu gelijk, dus deze schuif verandert niets.':'')
+  +` De schuif begint op ${THS0}%. Daarmee past de piek beter bij metingen van Duitse laagspanningskabels en Vlaamse slimme meters dan zonder slim laden. Op 0% volgen alle thuisladers de laadstrategie hierboven. In het Nationaal Laadonderzoek 2026 gebruikt 90% van de thuisladers een vorm van slim laden. Laden op stroomprijs of eigen zonnestroom zit niet in dit model.`}
 
 /* ---------- simulation ---------- */
 /* Rekenkern: elk gebouw is een som van coëfficiënt × eenheidsreeks. De eenheidsreeksen (profiel, of verwarming × label × rooster)
    worden één keer berekend; per trafo tellen we alleen coëfficiënten op. Pieken per gebouw volgen later (objStat). */
 const UNIT={},WARM={};
 // ruimteverwarming over het jaar per functie en warmteklasse: aandeel per kwartier (a), hoogste aandeel (top) en de som van de graden onder de stookgrens (som)
+// Woningen: van 6 tot 9 uur 10% meer en 's nachts 5% minder. Warmtepompen draaien vrij gelijkmatig door; zo past het bij 556 Zwitserse woningen met een warmtepomp (HEAPO)
 function warmte(f,l){const k=f+'|'+l;if(WARM[k])return WARM[k];const a=new Float32Array(Q),T=P.temp,open=SCHED[f];let som=0;
  for(let q=0;q<Q;q++){const g=GRENS[l]-T[q];if(g<=0)continue;const d=Math.floor(q/QD),h=Math.floor((q%QD)/4),o=open&&open(d,h);
-  som+=a[q]=g*(open?(o?1:.4)*(o&&!open(d,h-1)?1.4:1):h>=6&&h<23?(h<9?1.25:1):.75)}
+  som+=a[q]=g*(open?(o?1:.4)*(o&&!open(d,h-1)?1.4:1):h>=6&&h<23?(h<9?1.1:1):.95)}
  norm(a);return WARM[k]={a,som,top:maxOf(a)}}
 // stroom (kW) voor een warmtevraag qh (kWh per kwartier) bij buitentemperatuur T, per verwarmingssysteem
 const elek=(a,lf,cap,qh,T)=>{const ca=clamp((3.1+.09*T)*lf,1.5,5.2);return(a==='elektrisch'?qh:a==='wp_lucht'?qh/ca:a==='wp_bodem'?qh/(4.3*lf):a==='hybride'?Math.min(qh,cap)/ca:0)/DT};
@@ -250,7 +253,7 @@ function sessies(o){const k=sesKey(o);let v=SES.get(k);if(!v){v=sessions(o,0);SE
 /* Hoe laadt een object? Rijtjes [strategie, sessies, aantal laadpunten]. Welke eigen laadpunten slim laden, ligt vast per laadpunt (c.slim: object ->
    nummers): gaat het aandeel omhoog, dan komen er laadpunten bij en blijven de andere wat ze waren. */
 function laadDelen(o,c){const S=c.slim.get(o.id),ss=sessies(o),n=o.lp|0;if(!S)return[[c.st,ss,n]];const d=[[c.tst,ss.filter(s=>S.has(s[5])),S.size]];if(S.size<n)d.push([c.st,ss.filter(s=>!S.has(s[5])),n-S.size]);return d}
-function slimDeel(evo,st,tst){const m=new Map(),f=(state.ths||0)/100;let n=0;if(f>0&&tst!==st)for(const o of evo)if(pattern(o)==='thuis'){const s=new Set();for(let p=0;p<(o.lp|0);p++)if((++n*.6180339887)%1<f)s.add(p);if(s.size)m.set(o.id,s)}return m}
+function slimDeel(evo,st,tst){const m=new Map(),f=thsNu()/100;let n=0;if(f>0&&tst!==st)for(const o of evo)if(pattern(o)==='thuis'){const s=new Set();for(let p=0;p<(o.lp|0);p++)if((++n*.6180339887)%1<f)s.add(p);if(s.size)m.set(o.id,s)}return m}
 const capVan=(s,c)=>s==='netbewust'?c.capFn:null;
 // laadvermogen van één object in de n kwartieren vanaf st, opgeteld in a. Sessies van de laatste dagen tellen mee: die bepalen wat de paal nu nog levert
 function laadReeks(o,c,a,st,n){for(const[s,ss,k]of laadDelen(o,c)){
@@ -305,7 +308,9 @@ function warmteOm(s){if(s.wm)return s;s.wm=1;const OUD={'A+':30,A:45,B:65,C:90,D
  for(const o of s.objs)if(o.wf>0&&OUD[o.label]){const g=G[o.wf]=G[o.wf]||[0,0],n=o.m2*o.aantal*((o.verw0||o.verw)==='gas'?1:1e-6);g[0]+=OUD[o.label]*n;g[1]+=SPEC[klas(o)]*n}
  for(const o of s.objs){const g=G[o.wf];if(g)o.wf=Math.round(o.wf*g[0]/g[1]*1000)/1000}return s}
 let state;try{state=JSON.parse(localStorage.getItem(KEY))}catch(e){}
-state=state&&state.v===2&&Array.isArray(state.objs)?warmteOm(state):{...SAMPLE(),wm:1};
+// in een ontwerp met een deel slimme laders zonder soort hoort netbewust
+function laadOm(s){if(s.ths>0&&!s.thst)s.thst='netbewust';return s}
+state=state&&state.v===2&&Array.isArray(state.objs)?laadOm(warmteOm(state)):{...SAMPLE(),wm:1};
 let sel=null,selT=null,tool=null,moving=false,cmode='normaal',R=null;
 const TCOL=['#1f5eff','#de5129','#2a9d4b','#8e44d6','#e0a400','#0f9fb5','#c2185b','#795548','#3f51b5','#7cb342','#ff7043','#26a69a'];
 const trafos=()=>state.trafos||[],tById=id=>trafos().find(t=>t.id===id),tCol=t=>TCOL[trafos().indexOf(t)%TCOL.length];
@@ -320,7 +325,7 @@ function setState(s,push=true){if(TL.aan)tlUit();state=s;state.wm=1;N=clamp(+sta
 function renderName(){$('#bmap').hidden=!GEO();renderScen();const b=state.buurt;$('#bchip').textContent=b?b.naam+', '+b.gemeente:state.objs.length?'Eigen ontwerp':'';$('#bname').textContent=b&&b.msr?`${b.naam}, ${b.gemeente}. Alle gebouwen die het model aan dit station hangt (${state.objs.length} blokken, ${b.codes.length>1?b.codes.length+' buurten':'1 buurt'}).`:b?`${b.naam}, ${b.gemeente} (${b.code}). ${nf.format(b.vbo)} verblijfsobjecten uit de BAG, samengevoegd tot ${state.objs.length} blokken.`:'Ontwerp een buurt of importeer een bestaande, en zie de piekvraag op het net per kwartier.';
  const g=state.grid,gi=$('#grid-info'),T=trafos().filter(t=>t.id!==NIEUW),on=T.filter(t=>!t.cap&&/kabelkaart/.test(t.src)).length;gi.hidden=b&&b.msr?!on:!g&&!on;$('#i-grid').hidden=gi.hidden;if(b&&b.msr){gi.textContent=`Dit station staat niet in de lijst van Liander. De capaciteit is onbekend; er is gerekend met ${CAP_ONB} kW.`;return}
  gi.textContent=(g?`Liander: ${g[0]} trafo's binnen de buurtgrens · capaciteit ${nf.format(g[1])} kW · NBL-limiet ${nf.format(g[2])} kW · som van de pieken ${nf.format(g[3])} kW.`:'')+(T.length?` In het model: ${T.length} trafo's die gebouwen in deze buurt voeden; sommige staan net buiten de grens.`:'')+(on?` ${on} daarvan ${on>1?'staan':'staat'} niet in de lijst van Liander en ${on>1?'tellen':'telt'} mee met ${CAP_ONB} kW${on>1?' per stuk':''}.`:'')}
-function syncControls(){$('#trafo').value=state.trafo;$('#strat').value=state.strat||'ongestuurd';$('#nbkw').value=state.nbkw??4;$('#ths').value=state.ths||0;$('#ths-o').textContent=(state.ths||0)+'%';$('#thst').value=slimKeus();$('#thst-w').hidden=!(state.ths>0);$('#nb-wrap').hidden=state.strat!=='netbewust'&&!(state.ths>0&&slimKeus()==='netbewust');$('#strat-note').textContent=SNOTE[state.strat||'ongestuurd']}
+function syncControls(){$('#trafo').value=state.trafo;$('#strat').value=state.strat||'ongestuurd';$('#nbkw').value=state.nbkw??4;$('#ths').value=thsNu();$('#ths-o').textContent=thsNu()+'%';$('#thst').value=slimKeus();$('#thst-w').hidden=!(thsNu()>0);$('#nb-wrap').hidden=state.strat!=='netbewust'&&!(thsNu()>0&&slimKeus()==='netbewust');$('#strat-note').textContent=SNOTE[state.strat||'ongestuurd']}
 
 /* ---------- results ---------- */
 /* De profielen zijn gemiddelden van veel aansluitingen. Bij weinig aansluitingen valt de echte piek hoger uit. V = jaarverbruik in kWh
@@ -878,8 +883,8 @@ $('#kgrens').addEventListener('change',e=>{const v=parseFloat(e.target.value);if
 $('#trafo').addEventListener('input',e=>{const v=parseFloat(e.target.value);if(v>0){state.trafo=v;schedule()}});$('#trafo').addEventListener('change',commit);
 $('#strat').addEventListener('change',e=>{state.strat=e.target.value;syncControls();commit();recompute()});
 $('#ths').addEventListener('input',e=>{$('#ths-o').textContent=e.target.value+'%'});
-$('#ths').addEventListener('change',e=>{state.ths=+e.target.value;syncControls();commit();recompute()});
-$('#thst').addEventListener('change',e=>{state.thst=e.target.value;syncControls();commit();recompute()});
+$('#ths').addEventListener('change',e=>{state.thst=slimKeus();state.ths=+e.target.value;syncControls();commit();recompute()});
+$('#thst').addEventListener('change',e=>{state.ths=thsNu();state.thst=e.target.value;syncControls();commit();recompute()});
 $('#nbkw').addEventListener('change',e=>{const v=parseFloat(e.target.value);if(v>=0){state.nbkw=v;commit();recompute()}});
 function undo(){if(hist.length<2)return;const{aan,k,speelt}=TL;hist.pop();setState(JSON.parse(hist[hist.length-1]),false);save();if(aan)tlAan().then(()=>{if(TL.aan){TL.k=Math.min(k,TL.n-1);tlSpeel(speelt)}})}
 $('#undo').onclick=undo;
@@ -891,9 +896,9 @@ document.addEventListener('keydown',e=>{const inField=/INPUT|SELECT|TEXTAREA/.te
  else if((e.key==='Delete'||e.key==='Backspace')&&!inField&&sel){e.preventDefault();del()}});
 $('#jdet').addEventListener('toggle',()=>{if($('#jdet').open)$('#json').value=JSON.stringify(state)});
 $('#copy').onclick=async()=>{$('#json').value=JSON.stringify(state);try{await navigator.clipboard.writeText($('#json').value);$('#jmsg').textContent='Gekopieerd.'}catch(e){$('#json').select();$('#jmsg').textContent='Selecteer en kopieer handmatig.'}};
-$('#load').onclick=()=>{try{const s=JSON.parse($('#json').value);if(!Array.isArray(s.objs))throw 0;warmteOm(s);const n=clamp(+s.n||8,4,s.geo?GMAX:28);
+$('#load').onclick=()=>{try{const s=JSON.parse($('#json').value);if(!Array.isArray(s.objs))throw 0;laadOm(warmteOm(s));const n=clamp(+s.n||8,4,s.geo?GMAX:28);
  s.objs=s.objs.filter(o=>TYPES[o.type]).map((o,k)=>Object.assign({},TYPES[o.type].d,o,{id:+o.id||1000+k,i:clamp(+o.i|0,0,n-1),j:clamp(+o.j|0,0,n-1),name:String(o.name||TYPES[o.type].l).slice(0,60)}));
- setState({v:2,n:s.geo?clamp(+s.n||8,4,GMAX):n,geo:s.geo&&Array.isArray(s.geo.poly)?s.geo:undefined,trafo:+s.trafo||400,strat:STRATS.some(x=>x[0]===s.strat)?s.strat:'ongestuurd',nbkw:+s.nbkw||4,ths:clamp(+s.ths||0,0,100)||undefined,thst:SLIM.some(x=>x[0]===s.thst)?s.thst:undefined,kgrens:s.kgrens!=null&&isFinite(+s.kgrens)?+s.kgrens:undefined,scen:leesScen(s.scen),buurt:s.buurt,grid:s.grid,trafos:Array.isArray(s.trafos)?s.trafos.map(t=>({id:String(t.id),name:String(t.name||'Trafo').slice(0,60),cap:+t.cap||0,nbl:+t.nbl||0,pk:+t.pk||0,i:clamp(+t.i|0,0,n-1),j:clamp(+t.j|0,0,n-1),src:String(t.src||'').slice(0,80)})):[],objs:s.objs});$('#jmsg').textContent='Geladen.'}
+ setState({v:2,n:s.geo?clamp(+s.n||8,4,GMAX):n,geo:s.geo&&Array.isArray(s.geo.poly)?s.geo:undefined,trafo:+s.trafo||400,strat:STRATS.some(x=>x[0]===s.strat)?s.strat:'ongestuurd',nbkw:+s.nbkw||4,ths:s.ths!=null&&isFinite(+s.ths)?clamp(+s.ths,0,100):undefined,thst:SLIM.some(x=>x[0]===s.thst)?s.thst:undefined,kgrens:s.kgrens!=null&&isFinite(+s.kgrens)?+s.kgrens:undefined,scen:leesScen(s.scen),buurt:s.buurt,grid:s.grid,trafos:Array.isArray(s.trafos)?s.trafos.map(t=>({id:String(t.id),name:String(t.name||'Trafo').slice(0,60),cap:+t.cap||0,nbl:+t.nbl||0,pk:+t.pk||0,i:clamp(+t.i|0,0,n-1),j:clamp(+t.j|0,0,n-1),src:String(t.src||'').slice(0,80)})):[],objs:s.objs});$('#jmsg').textContent='Geladen.'}
  catch(e){$('#jmsg').textContent='Dit is geen geldige buurt-JSON.'}};
 new MutationObserver(applyTheme).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change',applyTheme);

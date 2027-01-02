@@ -28,7 +28,7 @@ De [verantwoording](verantwoording/verantwoording-buurtlab.pdf) werkt dit per on
 | Basisverbruik, hoeveel | Liander, verbruik en teruglevering van kleine aansluitingen per postcode, 1 januari 2026; CBS-verbruik per woning, 2023; kentallen per m² | Laadpalen en warmtepompen eraf, rest verdeeld over bedrijven en woningen; eigen zonnestroom erbij | Meting per pand; correctie voor weer of jaar |
 | Grote aansluitingen | Energiegebiedsprofielen van de netbeheerders, oktober 2025 tot en met september 2026; CBS-leveringen aan bedrijven per postcode, 2022; verbruik van datacenters uit de lijst van RVO, 2025; soort gebruiker uit Overture Places en TOP10NL | Per buurt gemeten: gebiedsprofiel min de kleine aansluitingen. Per gebouw geschat: kental naar soort en grootte, bijgesteld met de metingen in de omgeving. Datacenters met een openbaar verbruik staan vast | Verbruik per klant; welk gebouw het verschil met de meting maakt |
 | Basisverbruik, wanneer | Woningen: standaardprofielen NEDU 2025 (nu MFFBAS). Andere functies: LIEV WP4 | Drie NEDU-profielen gewogen samengevoegd; alles op gemiddelde 1, in lokale tijd en op de weekdagen van 2025 | Verschil binnen een functie; het echte weer van 2025 |
-| Verwarming | Labels (EP-Online via RIVM), CBS Kerncijfers 2025, temperatuur De Bilt 2025 | Warmtevraag naar label en oppervlakte (kentallen uit het gasverbruik per postcode, CBS 2023), geschaald op het gasverbruik in de buurt; COP naar temperatuur en label | Gemeten warmteprofielen; regeling en ontdooien; warmtepompen die er nu al in bedrijven staan |
+| Verwarming | Labels (EP-Online via RIVM), CBS Kerncijfers 2025, temperatuur De Bilt 2025 | Warmtevraag naar label en oppervlakte (kentallen uit het gasverbruik per postcode, CBS 2023), geschaald op het gasverbruik in de buurt; COP naar temperatuur en label; dagritme afgestemd op gemeten woningen met een warmtepomp | Gemeten warmtevraag; regeling en ontdooien; eigen toeval per warmtepomp; airco's; warmtepompen die er nu al in bedrijven staan |
 | Laden, nu | Liander, laadpuntenlijst januari 2026; aandeel elektrisch uit de ElaadNL Outlook (2025), anders uit SlimLaden; auto's van het CBS | Elke laadpaal hetzelfde gemiddelde verbruik, op zijn eigen trafo | Echt verbruik per laadpaal; thuisladen van nu apart |
 | Laden, extra auto's | Nationaal Laadonderzoek 2025; ElaadNL Outlook Mobiliteit 2026; laadprofielen ElaadNL (LIEV WP4); Kadastrale kaart en BGT, december 2026 | Thuis laden als er een auto op eigen grond past; aankomstkansen uit de profielen, voor thuis een half uur uitgesmeerd; losse sessies | Gemeten laadsessies; of er al een oprit ligt; snelladers, depots |
 | Zonnepanelen | Liander, teruglevering van kleine aansluitingen per postcode, 1 januari 2026; luchtfoto's 2025 en 2026; zonprofiel uit de straling in De Bilt (KNMI, 2025); 3DBAG; RVO Kansrijke daken 2024 | Teruglevering plus eigen gebruik naar kWp; binnen de postcode verdeeld naar geschikt dak en belemmeringen. Grote daken zonder woning (vanaf 80 kWp) geteld op de luchtfoto | Panelen op woningen per huis; kleinere velden achter grote aansluitingen; ligging en schaduw per dak |
@@ -67,9 +67,9 @@ Vergelijking van de planningspiek met Liander (alleen stations in de lijst; perc
 |---|---|---|---|---|---|
 | Alle 142 gemeenten | 29.272 | 49 kW | 53% | 0,98 | 89% (steekproef van 8) |
 | Amsterdam | 2.189 | 85 kW | 48% | 0,84 | 88% |
-| Almere | 732 | 47 kW | 66% | 1,01 | 94% |
+| Almere | 732 | 47 kW | 67% | 1,01 | 94% |
 | Nijmegen | 675 | 59 kW | 50% | 0,94 | 91% |
-| Haarlem | 334 | 78 kW | 48% | 0,90 | 86% |
+| Haarlem | 334 | 78 kW | 48% | 0,89 | 86% |
 
 Per type station verschilt het sterk. Bij stations met meer dan 80% woningen ligt 76% binnen 25% van Liander, bij stations met vrijwel alleen bedrijven 26%. Het laden op het werk is 9,3 kWh per m²; de ElaadNL Outlook komt voor het hele Liander-gebied op 9,7. Het raster is hooguit 700 vakken van 12 m; oudere pakketten met 160 vakken houden hun raster.
 
@@ -127,6 +127,7 @@ Schuifjes die de hele buurt aanpassen. Bij het inladen staan ze op de huidige si
 - **Zonder geregistreerd label** krijgt een gebouw D (tot en met 1945), C (tot en met 1974), B (tot en met 1991), A (tot en met 2014) of A+. Huizen zonder label verbruiken in dezelfde bouwperiode ongeveer evenveel als woningen met zo'n label.
 - **Stookgrens:** bij label C 15,5 °C. De warmte van zon, mensen en apparaten dekt dan 4,5 graden van het verschil met 20 °C binnen. Die warmte is per m² gelijk gehouden, dus een beter geïsoleerd gebouw begint later te stoken.
 - **Controle:** de factor waarmee de app per buurt naar het gasverbruik schaalt, is gemiddeld 0,99 (steekproef van 300 buurten).
+- **Dagritme:** van 6 tot 9 uur vraagt een woning 10% meer warmte dan overdag, en 's nachts 5% minder. Dat past bij gemeten woningen met een warmtepomp (zie *Gelijktijdigheid naast metingen*).
 - **Aannames:** gebouwen zonder woonfunctie vragen per m² 1,2 keer zoveel, en de COP-factor.
 - **Let op:** dit zijn verschillen tussen woningen met een ander label, geen metingen voor en na isoleren. Een label verbetert ook door zonnepanelen of een andere ketel.
 
@@ -285,7 +286,7 @@ Een openbare laadpaal heeft twee laadpunten op één aansluiting van 3x25 A. Sam
 
 ### Slim laden aan de thuislader
 
-Met `state.ths` (0 tot en met 100%, standaard 0) laadt een deel van de eigen laadpunten bij woningen slim, volgens `state.thst`: `netbewust`, `dynamisch`, `e_netbewust` of `e_v2g`. De andere laadpunten volgen de gewone laadstrategie (`state.strat`). `slimDeel` in `app.js` kiest de laadpunten in een vaste volgorde: bij een hoger aandeel komen er laadpunten bij en blijven de andere wat ze waren. Bij dynamisch laden kiezen de thuisladers hun uren nadat al het andere laden is opgeteld.
+Met de schuif *Thuisladers die slim laden* (`state.ths`, 0 tot en met 100%) laadt een deel van de eigen laadpunten bij woningen slim, volgens `state.thst`: `netbewust`, `dynamisch`, `e_netbewust` of `e_v2g`. Zonder keuze is dat 50%, dynamisch op buurtbelasting. Daarmee past de piek beter bij metingen dan zonder slim laden (zie *Gelijktijdigheid naast metingen*). Op 0% volgen alle thuisladers de gewone laadstrategie. De andere laadpunten volgen de gewone laadstrategie (`state.strat`). `slimDeel` in `app.js` kiest de laadpunten in een vaste volgorde: bij een hoger aandeel komen er laadpunten bij en blijven de andere wat ze waren. Bij dynamisch laden kiezen de thuisladers hun uren nadat al het andere laden is opgeteld.
 
 In het Nationaal Laadonderzoek 2026 gebruikt [90% van de thuisladers](https://www.rvo.nl/nieuws/onderzoek-enthousiasme-voor-elektrisch-rijden-groeit-door-benzineprijzen) een vorm van slim laden. Daar horen ook laden op stroomprijs en op eigen zonnestroom bij. Die twee zitten niet in het model.
 
@@ -320,13 +321,13 @@ De rekenwaarde is de waarde waar de piek in een jaar met 95% kans onder blijft, 
 | 100 rijwoningen, 110 m², 2.500 kWh | Reeks 2025 | Planning | Rekenwaarde |
 |---|---|---|---|
 | Met een cv-ketel | 61 kW | 83 kW | 80 kW |
-| Met een lucht/water-warmtepomp, label A | 154 kW | 181 kW | 239 kW |
+| Met een lucht/water-warmtepomp, label A | 137 kW | 164 kW | 231 kW |
 
 | 8.867 stations in 12 gemeenten | Reeks 2025 | Verwacht | Planning | Rekenwaarde zonder koude week | Rekenwaarde |
 |---|---|---|---|---|---|
 | Som, Liander = 1 | 0,77 | 0,90 | 0,93 | 0,91 | 0,93 |
 | Meer dan 80% wonen | 0,80 | 0,93 | 0,96 | 0,95 | 0,96 |
-| Gemengd | 0,75 | 0,88 | 0,91 | 0,90 | 0,92 |
+| Gemengd | 0,75 | 0,87 | 0,91 | 0,89 | 0,92 |
 | Minder dan 10% wonen | 0,77 | 0,92 | 0,95 | 0,90 | 0,90 |
 | Gemiddelde afwijking | 66 kW | 60 kW | 60 kW | 61 kW | 62 kW |
 | Binnen 25% | 43% | 50% | 50% | 48% | 47% |
@@ -345,6 +346,30 @@ De rekenwaarde is niet op Liander geijkt. Bij 140 Amsterdamse woonbuurten ligt h
 | Nacht op een werkdag in januari, jaargemiddelde = 1 | 0,70 | 0,59 | 0,65 |
 | Jaarpiek te hoog (mediaan) | | 2% | 14% |
 | Buurten met een jaarpiek binnen 10% | | 90% | 26% |
+
+### Gelijktijdigheid naast metingen
+
+Achter een klein station vallen pieken vaker samen dan achter een groot station. Metingen van elders laten zien of het model dat goed doet.
+
+| Jaarpiek in het model, meting = 1 | |
+|---|---|
+| 15 Duitse kabels zonder laadpunt | 1,02 |
+| 41 Duitse kabels met laadpunten, niemand laadt slim | 1,21 |
+| Dezelfde kabels, de helft laadt slim (standaard) | 1,11 |
+| Zwitserse woningen met een warmtepomp, groepen van 10, 40 en 250 | 1,02, 1,10 en 1,09 |
+
+- **Duitse kabels:** [FeederBW](https://zenodo.org/records/19550073) (Netze BW en KIT, CC BY 4.0), per minuut gemeten van april 2023 tot en met maart 2025. Hier tellen alleen laagspanningskabels met 10 tot 161 woningen, weinig elektrische verwarming en weinig bedrijven. Het model krijgt het gemeten jaarverbruik, en 2.835 kWh per laadpunt van 11 kW. Bekend is hoeveel vermogen er aan laadpunten staat, niet hoe vaak ze worden gebruikt.
+- **Waarom het met laadpunten nog 11% te hoog is:** het model telt de toeslag voor toeval op bij de laadpiek, alsof die altijd samenvallen.
+- **Vlaanderen:** volgens [VITO](https://arxiv.org/abs/2409.18105) (slimme meters, 2022) verhoogt een thuislader boven 6,5 kW de piek met 3,3 kW bij 10 aansluitingen, 2,0 kW bij 40 en 1,1 kW bij 250. In het model is dat met laders van 11 kW 3,8, 1,9 en 0,9 kW als de helft slim laadt, en 5,2, 2,9 en 1,8 kW als niemand dat doet.
+- **Zwitserland:** [HEAPO](https://zenodo.org/records/15056919) (ETH Zürich, CC BY 4.0), 556 woningen met een warmtepomp, juli 2022 tot en met juni 2023. `tools/warmteritme.py` zet het model ernaast, met hetzelfde jaarverbruik en dezelfde temperatuur. De warmtepomp is goed voor ongeveer 53% van het verbruik; dat volgt uit 30 woningen waar hij een eigen meter heeft.
+- **Nederland:** in de [Installatiemonitor](https://www.rvo.nl/sites/default/files/2025-02/Rapport-Netimpact-woningen-met-warmtepomp.pdf) (BDH voor RVO, Netbeheer Nederland en Techniek Nederland) vroegen 1.168 woningen met een volledig elektrische warmtepomp in een week van gemiddeld −1 °C 's nachts 2,1 kW, om 8 uur 2,7 kW en om 17 uur 2,9 kW (afgelezen uit de figuur). Het model geeft voor woningen van 180 m² bij die temperatuur 2,0, 2,5 en 2,2 kW. De nacht en de ochtend kloppen dus goed; het eind van de middag is te laag.
+- **Niet gedaan:** warmtepompen en zonnepanelen krijgen geen eigen toeval. Ze volgen allemaal dezelfde temperatuur of dezelfde zon.
+
+### Airco's en hitte
+
+Airco's zijn geen apart onderdeel. Hun jaarverbruik zit in het verbruik per postcode, zowel voor koelen als voor verwarmen. Het tijdstip volgt het woonprofiel, en dat kent geen hete of koude dagen.
+
+In de gebiedsprofielen is de hittegolf van juni 2026 goed te zien. In 380 buurten met vrijwel alleen woningen (samen 177.000) was de vraag op 26 juni tussen 22 en 24 uur 0,58 kW per woning, tegen 0,41 kW op een gewone zomeravond. In Amsterdam was het verschil 26%, in Almere 51%. De hoogste zomerpiek was 0,62 kW per woning en de jaarpiek 1,07 kW, op 11 januari 2026. Koelen bepaalt de jaarpiek van woonbuurten dus nog niet. Een groei van het aantal airco's zit niet in de scenario's.
 
 ## Trafo per gebouw
 
