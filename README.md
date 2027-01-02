@@ -11,6 +11,7 @@ Energie Buurtlab is de ontwerptegenhanger van [SlimLadenStreamlit](https://githu
 - Kwartierwaarden over 2025 (35.040 kwartieren) per object: basisverbruik, warmte, laden en zon. Een batterij werkt in op het buurtsaldo.
 - Basisverbruik: jaarverbruik maal een profiel per gebruiksfunctie. Het verbruik per pand komt uit het aansluitingenregister van Liander.
 - Warmte: label, verwarmingstype en de KNMI-temperatuur van De Bilt in 2025. De COP hangt af van de temperatuur.
+- Airco's in woningen: koelen op warme dagen en, in een scenario, ook verwarmen (zie *Airco's*).
 - Laden met losse sessies per laadpunt, zodat de gelijktijdigheid ook bij kleine aantallen klopt. De ElaadNL-gemiddelde profielen kun je kiezen om te vergelijken met SlimLaden.
 - Laadstrategieën: ongestuurd, netbewust (begrensd tussen 16 en 21 uur), dynamisch (valley filling op de buurtbelasting) en de vier ElaadNL-profielen. Een deel van de thuisladers kan een eigen strategie krijgen (zie *Slim laden aan de thuislader*).
 - Batterij: peak shaving op een doelvermogen, eigen verbruik van zonnestroom, of sturen op de day-ahead-prijs.
@@ -27,8 +28,9 @@ De [verantwoording](verantwoording/verantwoording-buurtlab.pdf) werkt dit per on
 | Gebouwen | BAG via PDOK, december 2026 | Vervallen adressen eruit; samengevoegd tot rijen, flats en een blok per functie | Leegstand; controle van functie en oppervlakte |
 | Basisverbruik, hoeveel | Liander, verbruik en teruglevering van kleine aansluitingen per postcode, 1 januari 2026; CBS-verbruik per woning, 2023; kentallen per m² | Laadpalen en warmtepompen eraf, rest verdeeld over bedrijven en woningen; eigen zonnestroom erbij | Meting per pand; correctie voor weer of jaar |
 | Grote aansluitingen | Energiegebiedsprofielen van de netbeheerders, oktober 2025 tot en met september 2026; CBS-leveringen aan bedrijven per postcode, 2022; verbruik van datacenters uit de lijst van RVO, 2025; soort gebruiker uit Overture Places en TOP10NL | Per buurt gemeten: gebiedsprofiel min de kleine aansluitingen. Per gebouw geschat: kental naar soort en grootte, bijgesteld met de metingen in de omgeving. Datacenters met een openbaar verbruik staan vast | Verbruik per klant; welk gebouw het verschil met de meting maakt |
-| Basisverbruik, wanneer | Woningen: standaardprofielen NEDU 2025 (nu MFFBAS). Andere functies: LIEV WP4 | Drie NEDU-profielen gewogen samengevoegd; alles op gemiddelde 1, in lokale tijd en op de weekdagen van 2025 | Verschil binnen een functie; het echte weer van 2025 |
-| Verwarming | Labels (EP-Online via RIVM), CBS Kerncijfers 2025, temperatuur De Bilt 2025 | Warmtevraag naar label en oppervlakte (kentallen uit het gasverbruik per postcode, CBS 2023), geschaald op het gasverbruik in de buurt; COP naar temperatuur en label; dagritme afgestemd op gemeten woningen met een warmtepomp | Gemeten warmtevraag; regeling en ontdooien; eigen toeval per warmtepomp; airco's; warmtepompen die er nu al in bedrijven staan |
+| Basisverbruik, wanneer | Woningen: standaardprofielen NEDU 2025 (nu MFFBAS). Andere functies: LIEV WP4 | Drie NEDU-profielen gewogen samengevoegd; alles op gemiddelde 1, in lokale tijd en op de weekdagen van 2025 | Verschil binnen een functie; het echte weer van 2025, behalve bij koelen |
+| Verwarming | Labels (EP-Online via RIVM), CBS Kerncijfers 2025, temperatuur De Bilt 2025 | Warmtevraag naar label en oppervlakte (kentallen uit het gasverbruik per postcode, CBS 2023), geschaald op het gasverbruik in de buurt; COP naar temperatuur en label; dagritme afgestemd op gemeten woningen met een warmtepomp | Gemeten warmtevraag; regeling en ontdooien; eigen toeval per warmtepomp; warmtepompen die er nu al in bedrijven staan |
+| Airco's in woningen | CBS: bezit per provincie, 2023, en aantal, warmte en stroom van airco's, 2025; TNO: wanneer mensen ermee verwarmen, 2024-2025; gebiedsprofielen en temperatuur De Bilt, mei tot en met 5 juli 2026 | Koelen volgt de temperatuur van het afgelopen etmaal, afgeleid uit 380 woonbuurten; extra airco's in een scenario verwarmen ook, in woningen met een cv-ketel | Bezit per buurt; meting per airco; koelen in andere gebouwen of met een warmtepomp |
 | Laden, nu | Liander, laadpuntenlijst januari 2026; aandeel elektrisch uit de ElaadNL Outlook (2025), anders uit SlimLaden; auto's van het CBS | Elke laadpaal hetzelfde gemiddelde verbruik, op zijn eigen trafo | Echt verbruik per laadpaal; thuisladen van nu apart |
 | Laden, extra auto's | Nationaal Laadonderzoek 2025; ElaadNL Outlook Mobiliteit 2026; laadprofielen ElaadNL (LIEV WP4); Kadastrale kaart en BGT, december 2026 | Thuis laden als er een auto op eigen grond past; aankomstkansen uit de profielen, voor thuis een half uur uitgesmeerd; losse sessies | Gemeten laadsessies; of er al een oprit ligt; snelladers, depots |
 | Zonnepanelen | Liander, teruglevering van kleine aansluitingen per postcode, 1 januari 2026; luchtfoto's 2025 en 2026; zonprofiel uit de straling in De Bilt (KNMI, 2025); 3DBAG; RVO Kansrijke daken 2024 | Teruglevering plus eigen gebruik naar kWp; binnen de postcode verdeeld naar geschikt dak en belemmeringen. Grote daken zonder woning (vanaf 80 kWp) geteld op de luchtfoto | Panelen op woningen per huis; kleinere velden achter grote aansluitingen; ligging en schaduw per dak |
@@ -68,7 +70,7 @@ Vergelijking van de planningspiek met Liander (alleen stations in de lijst; perc
 | Alle 142 gemeenten | 29.272 | 49 kW | 53% | 0,98 | 89% (steekproef van 8) |
 | Amsterdam | 2.189 | 85 kW | 48% | 0,84 | 88% |
 | Almere | 732 | 47 kW | 67% | 1,01 | 94% |
-| Nijmegen | 675 | 59 kW | 50% | 0,94 | 91% |
+| Nijmegen | 675 | 59 kW | 49% | 0,94 | 91% |
 | Haarlem | 334 | 78 kW | 48% | 0,89 | 86% |
 
 Per type station verschilt het sterk. Bij stations met meer dan 80% woningen ligt 76% binnen 25% van Liander, bij stations met vrijwel alleen bedrijven 26%. Het laden op het werk is 9,3 kWh per m²; de ElaadNL Outlook komt voor het hele Liander-gebied op 9,7. Het raster is hooguit 700 vakken van 12 m; oudere pakketten met 160 vakken houden hun raster.
@@ -107,6 +109,7 @@ Schuifjes die de hele buurt aanpassen. Bij het inladen staan ze op de huidige si
 - **Isolatie:** kies het label dat gebouwen minstens krijgen (D, C, B of A) en welk deel van de slechtere gebouwen meedoet. De slechtst geïsoleerde en oudste gaan eerst, elk blok in zijn geheel; woningen en andere gebouwen apart. Daarna worden de warmtepompen opnieuw verdeeld, eerst over de best geïsoleerde woningen. In de netbelasting telt isolatie alleen bij gebouwen met een warmtepomp of elektrische verwarming.
 - **Verwarming van de woningen:** een schuifje per optie (cv-ketel, hybride, lucht/water, bodem, warmtenet, elektrisch), samen altijd 100%. De cv-ketel vangt het verschil op; staat die op 0%, dan passen de andere opties zich naar verhouding aan. Alleen wat nodig is gaat over, per blok in zijn geheel: een warmtenet eerst in de grootste flats, warmtepompen eerst in de best geïsoleerde en nieuwste woningen. Winkels, kantoren en bedrijven pas je per gebouw aan.
 - **Elektrisch koken:** woningen zonder gasverwarming koken standaard elektrisch, ook als ze in het scenario van het gas af gaan. De schuif gaat over woningen met een cv-ketel of hybride warmtepomp en begint bij 55%, een schatting van nu. Alleen overstappers tellen extra: 175 kWh per jaar (inductie, Milieu Centraal), waarvan 75% rond 18:00. Op het drukste moment is dat 0,3 kW per woning, zoals netbeheerders gemiddeld aanhouden; sommige rekenen met 0,8 kW. Een gebouw dat bij het inladen al geen gasverwarming had, telt niet extra. De 55% volgt uit landelijke cijfers: 39,8% van de huishoudens kookt op gas (KeukenDiscounters, 2026) en 87,7% van de woningen gebruikt gas (CBS, 2025), dus kookt 39,8 / 87,7 = 45% van de woningen met gas op gas. Aannames: dat aandeel is in elke buurt gelijk, het dagverloop, en een woning op een warmtenet heeft geen kookgas meer (landelijk gebruikt 90% van die woningen geen gas).
+- **Airco's:** aandeel woningen met een vaste airco. De schuif begint bij een schatting van nu: 13% in Noord- en Zuid-Holland en 22% in de rest van het gebied. Extra airco's koelen op warme dagen. In woningen met een cv-ketel verwarmen ze ook; dat kun je uitzetten. Onder de schuif staat hoeveel kW het op de warmste en op de koudste avond scheelt. Zie *Airco's*.
 - **Zonnepanelen:** deel van het kansrijke dak. De schuif begint bij de panelen van nu. Schuif je omhoog, dan krijgt elk gebouw hetzelfde deel van zijn vrije kansrijke dak erbij; wat er ligt, blijft liggen, ook op een dak met meer belemmeringen. Schuif je omlaag, dan gaat er overal evenveel af. Een dak is kansrijk bij hooguit één belemmering volgens RVO; die grens kun je aanpassen.
 - **Buurtbatterij:** schuif de capaciteit omhoog en de batterij staat er, bij de zwaarst belaste trafo. Bij peak shaving zonder eigen doel zoekt de app het laagste vermogen waaronder de batterij de buurtpiek het hele jaar kan houden. Dat is met kennis van het hele jaar vooraf, dus een bovengrens.
 
@@ -134,6 +137,46 @@ Schuifjes die de hele buurt aanpassen. Bij het inladen staan ze op de huidige si
 ```
 python3 tools/gaslabel.py --pakketten ../buurtlab-data/pakketten ../buurtlab-data-2/pakketten ../buurtlab-data-3/pakketten ../buurtlab-data-4/pakketten --gemeenten 0034 0080 0200 0202 0228 0268 0392 0402 0479
 ```
+
+## Airco's
+
+Per airco is er in Nederland geen open meting. `tools/airco.py` leidt de stroomvraag daarom af uit open data over veel woningen samen.
+
+**Hoeveel woningen hebben er een?** In 2023 had 12,3% van de huishoudens een vaste airco en 5,7% een mobiele, met grote verschillen per provincie: 7,5% vast in Noord-Holland en 15,1% in Gelderland ([CBS](https://www.cbs.nl/nl-nl/nieuws/2024/29/1-op-de-3-huishoudens-krijgt-woning-niet-koel-op-warme-dagen)). Eind 2025 stonden er 1,74 miljoen vaste airco's in woningen ([CBS 85523NED](https://www.cbs.nl/nl-nl/cijfers/detail/85523NED)), ongeveer 21 per 100 woningen. Opgehoogd met die groei is het 13% in Noord- en Zuid-Holland en 22% in de rest van het gebied. Per vaste airco rekent de app 0,46 mobiele, de verhouding van 2023.
+
+**Koelen.** In 380 buurten met vrijwel alleen woningen (176.000 woningen) volgt de vraag in mei, juni en begin juli 2026 de temperatuur van het afgelopen etmaal.
+- De temperatuur van De Bilt is uitgesmeerd met een halfwaardetijd van 18 uur, want een huis warmt langzaam op. Boven 20 °C stijgt de vraag. Die twee getallen passen het best bij de metingen.
+- Een woning met een airco en een verbruik van 3.500 kWh per jaar vraagt 64 W per graad, van 51 W rond 6 uur tot 77 W rond 18 uur. Op het warmste moment van 2025 (2 juli, 17:15) is dat 0,47 kW.
+- Bij een ander jaarverbruik gaat het naar verhouding. Zo zijn ook de gebiedsprofielen opgebouwd: kleine aansluitingen zijn daarin berekend als jaarverbruik maal een profiel per netgebied.
+- De stroom van de airco's van nu zit al in het jaarverbruik per postcode. De app zet die op de warme dagen en haalt hetzelfde aantal kWh gelijkmatig van het basisverbruik af.
+
+**Verwarmen.** Dit deel is het minst zeker.
+- Een vaste airco levert volgens het CBS gemiddeld 1.170 kWh warmte per jaar en gebruikt daarvoor 450 kWh stroom. Dat zijn gemiddelden over alle vaste airco's, ook die alleen koelen. Het CBS schat de onnauwkeurigheid van zijn cijfers over warmte uit buitenlucht op [40%](https://www.cbs.nl/nl-nl/longread/rapportages/2025/hernieuwbare-energie-in-nederland-2024/7-warmte-en-koude-uit-bodem-en-buitenlucht). In de app is het 18% van de warmtevraag van de woning.
+- De uren komen uit een enquête van [TNO](https://publications.tno.nl/publication/34645573/Kn0hMCxQ/TNO-2026-R10085.pdf) (2026): het meest tussen 18 en 23 uur, 90% daarvan tussen 15 en 18 uur, ongeveer de helft in de ochtend en 15% in de nacht.
+- Hoe kouder onder 15,5 °C, hoe meer. Een gemiddelde vaste airco vraagt op de avond 0,28 kW bij 0 °C en 0,37 kW bij −5 °C. In de koude week van de rekenwaarde (−10 °C) is het 0,46 kW.
+- Het telt alleen bij extra airco's in woningen met een cv-ketel, want daar vervangt de airco gas. De airco's van nu zitten in het winterverbruik van het woonprofiel.
+
+**Toetsen.** De app is doorgerekend met het weer van 2026 en vergeleken met de vraag in dezelfde 380 buurten:
+
+| kW per woning | Gemeten | Model | Model zonder airco's |
+|---|---|---|---|
+| Gewone avond, 1 tot en met 17 juni, 22-24 uur | 0,41 | 0,44 | 0,44 |
+| 24 juni (34 °C), 22-24 uur | 0,56 | 0,54 | 0,44 |
+| 25 juni (32 °C), 22-24 uur | 0,56 | 0,55 | 0,43 |
+| 26 juni (36 °C), 22-24 uur | 0,58 | 0,56 | 0,42 |
+| Hoogste kwartier van juni | 0,62 | 0,59 | 0,50 |
+| 11 januari (gemiddeld −4 °C), 17-21 uur | 0,96 | 0,79 | 0,79 |
+
+- **Hitte:** het model komt dicht bij de meting. Het koelen is wel op dezelfde dagen afgesteld. Het verschil tussen de regio's volgt uit het bezit volgens het CBS: op 26 juni kwam er in Noord- en Zuid-Holland 0,11 kW per woning bij en in de rest 0,21 kW. Het model geeft 0,10 en 0,19 kW.
+- **Jaarpiek:** die viel op 11 januari (1,07 kW per woning). Met de airco's van nu bepaalt koelen de jaarpiek van woonbuurten dus nog niet.
+- **Kou:** op 11 januari, de koudste avond, is het model 18% te laag, en op vijf avonden onder 0 °C buiten de kerstvakantie gemiddeld 12%. Het woonprofiel kent namelijk geen koude dagen. In de buurten steeg de vraag in de winter van 2025-2026 tussen 18 en 23 uur met 13,4 W per woning per graad kouder, en 's nachts met 8,7 W. Van dat verschil zouden de airco's van nu er met de cijfers hierboven 2,9 W verklaren. Dat past bij elkaar, maar bewijst het niet: ook andere apparaten staan op koude avonden vaker aan.
+
+**Aannames:** extra airco's gaan gelijk over alle woningen; een nieuwe airco wordt net zo gebruikt als een airco van nu; vast en mobiel tellen bij het koelen even zwaar; wie al een mobiele airco heeft, vervangt die.
+
+```
+python3 tools/airco.py --reeksen reeksen --knmi uurgeg_260_2021-2030.txt --data ../buurtlab-data ../buurtlab-data-2 ../buurtlab-data-3 ../buurtlab-data-4
+```
+De map met reeksen hoort niet in de repo, net als bij `grootverbruik.py`.
 
 ## Stroom per pand (aansluitingenregister)
 
@@ -305,7 +348,7 @@ Netbewust laden verlaagt de piek alleen als hooguit ongeveer de helft meedoet: d
 
 De profielen zijn gemiddelden van veel aansluitingen. Bij weinig aansluitingen valt de echte piek hoger uit. V is het jaarverbruik van een trafo in kWh, zonder laden.
 - **Verwachte piek** = (kwartierreeks + max(0; 0,055·√V − 0,0000318·V)) × 1,02. De toeslag vult aan tot de gemeten piek van groepen huishoudens (kwartiermetingen van 64 huishoudens, Zonnedael, Liander 2013). De 2% is het geschatte verlies in kabels en trafo bij de piek.
-- **Planningspiek** = kwartierreeks + 0,04·√V, en nooit lager dan de verwachte piek. De 0,04 is geijkt op de pieken van Liander voor 29.272 stations in 141 gemeenten. De som van alle stations is dan 0,98 maal die van Liander, bij 0,035 0,96 en bij 0,045 1,00; de gemiddelde afwijking per station verschilt dan ongeveer 1 kW.
+- **Planningspiek** = kwartierreeks + 0,04·√V, en nooit lager dan de verwachte piek. De 0,04 is geijkt op de pieken van Liander voor 29.272 stations in 141 gemeenten. De som van alle stations is dan 0,98 maal die van Liander, bij 0,035 0,96 en bij 0,045 0,99; de gemiddelde afwijking per station verschilt dan ongeveer 1 kW.
 
 De piek in de open data van Liander is geen meting, maar een waarde die Liander uit de aansluitingen berekent, volgens de beschrijving van de dataset met "de methodiek die gebruikt wordt voor netinpassing". Hij ligt ongeveer 15% boven wat gemeten huishoudprofielen geven. Vergelijk hem daarom met de planningspiek. De uitkomst per gebied staat onder *Gemeenten*. Per trafo blijft de onzekerheid groot. De grootste restfouten zijn grote klanten en stations waar het net anders openstaat dan geschat.
 
@@ -314,7 +357,7 @@ De piek in de open data van Liander is geen meting, maar een waarde die Liander 
 De verwachte piek en de planningspiek gaan uit van het jaar 2025 met een vaste toeslag. De rekenwaarde (knop *Rekenwaarde* onder de kaart) beantwoordt een andere vraag: wat moet het net aankunnen? Gebouwen, jaarverbruik en profielen zijn gelijk; er komen twee dingen bij.
 
 - **Toeval tussen klanten,** naar ANDES van Alliander en Gaia van Phase to Phase. `tools/spreiding.py` bewaart per functie en per kwartier hoe sterk klanten van elkaar verschillen (`profielen/spreiding.bin`, wordt pas geladen als je de rekenwaarde aanzet). Woningen: 64 gemeten huishoudens (Zonnedael, Liander 2013). Kleine bedrijven: [GLASS v1.1](https://huggingface.co/datasets/OpenSynth/tud-glass) van TU Delft en Alliander (CDLA-Permissive-2.0), nagemaakte kwartierprofielen, geleerd van meters van Liander-klanten met een aansluiting van 60 tot 160 kW. Het gemiddelde blijft het gewone profiel. Grote aansluitingen krijgen geen toeval, want hun verbruik per gebouw is een ruwe schatting.
-- **Een week van −10 °C** (10 tot en met 16 februari, een van de koudste weken van 2025), dag en nacht. De warmtevraag is het warmteverlies bij 20 °C binnen, zonder nachtverlaging en zonder warmte van zon, mensen en apparaten. Alle warmtepompen draaien tegelijk. Dat is ook het uitgangspunt van Liander op het laagspanningsnet (Investeringsplan 2026, ISSO 51). Laden en zon veranderen niet, en een batterij reageert er niet op.
+- **Een week van −10 °C** (10 tot en met 16 februari, een van de koudste weken van 2025), dag en nacht. De warmtevraag is het warmteverlies bij 20 °C binnen, zonder nachtverlaging en zonder warmte van zon, mensen en apparaten. Alle warmtepompen draaien tegelijk. Dat is ook het uitgangspunt van Liander op het laagspanningsnet (Investeringsplan 2026, ISSO 51). Extra airco's die verwarmen, volgen hun gewone dagverloop bij −10 °C. Laden en zon veranderen niet, en een batterij reageert er niet op.
 
 De rekenwaarde is de waarde waar de piek in een jaar met 95% kans onder blijft, plus 2% netverlies. De band in de grafiek is 5 tot 95% per kwartier (gammaverdeling). Vergeleken met echt klanten trekken: 0 tot 3% verschil bij 10 tot 250 woningen, hooguit 6% bij tien of meer kleine bedrijven.
 
@@ -364,12 +407,6 @@ Achter een klein station vallen pieken vaker samen dan achter een groot station.
 - **Zwitserland:** [HEAPO](https://zenodo.org/records/15056919) (ETH Zürich, CC BY 4.0), 556 woningen met een warmtepomp, juli 2022 tot en met juni 2023. `tools/warmteritme.py` zet het model ernaast, met hetzelfde jaarverbruik en dezelfde temperatuur. De warmtepomp is goed voor ongeveer 53% van het verbruik; dat volgt uit 30 woningen waar hij een eigen meter heeft.
 - **Nederland:** in de [Installatiemonitor](https://www.rvo.nl/sites/default/files/2025-02/Rapport-Netimpact-woningen-met-warmtepomp.pdf) (BDH voor RVO, Netbeheer Nederland en Techniek Nederland) vroegen 1.168 woningen met een volledig elektrische warmtepomp in een week van gemiddeld −1 °C 's nachts 2,1 kW, om 8 uur 2,7 kW en om 17 uur 2,9 kW (afgelezen uit de figuur). Het model geeft voor woningen van 180 m² bij die temperatuur 2,0, 2,5 en 2,2 kW. De nacht en de ochtend kloppen dus goed; het eind van de middag is te laag.
 - **Niet gedaan:** warmtepompen en zonnepanelen krijgen geen eigen toeval. Ze volgen allemaal dezelfde temperatuur of dezelfde zon.
-
-### Airco's en hitte
-
-Airco's zijn geen apart onderdeel. Hun jaarverbruik zit in het verbruik per postcode, zowel voor koelen als voor verwarmen. Het tijdstip volgt het woonprofiel, en dat kent geen hete of koude dagen.
-
-In de gebiedsprofielen is de hittegolf van juni 2026 goed te zien. In 380 buurten met vrijwel alleen woningen (samen 177.000) was de vraag op 26 juni tussen 22 en 24 uur 0,58 kW per woning, tegen 0,41 kW op een gewone zomeravond. In Amsterdam was het verschil 26%, in Almere 51%. De hoogste zomerpiek was 0,62 kW per woning en de jaarpiek 1,07 kW, op 11 januari 2026. Koelen bepaalt de jaarpiek van woonbuurten dus nog niet. Een groei van het aantal airco's zit niet in de scenario's.
 
 ## Trafo per gebouw
 

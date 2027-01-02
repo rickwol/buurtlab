@@ -241,6 +241,10 @@ table.tt{width:100%;border-collapse:collapse;font-size:15px;margin:8px 0}.tt th{
       <div class="met-i"><label class="fld"><span>Elektrisch koken bij woningen op gas: <b id="sc-kook-o"></b></span><input id="sc-kook" type="range" min="55" max="100" step="1"></label><button type="button" class="ib" data-i="sc-kook-note" aria-expanded="false" aria-label="Uitleg elektrisch koken">i</button></div>
       <p class="note uitleg" id="sc-kook-note"></p>
       <p class="note" id="sc-kook-uit"></p>
+      <div class="met-i"><label class="fld"><span>Woningen met een vaste airco: <b id="sc-airco-o"></b></span><input id="sc-airco" type="range" min="0" max="100" step="1"></label><button type="button" class="ib" data-i="sc-airco-note" aria-expanded="false" aria-label="Uitleg airco's">i</button></div>
+      <p class="note uitleg" id="sc-airco-note"></p>
+      <label class="chk" id="sc-acv-w" hidden><input id="sc-acv" type="checkbox" checked> Extra airco's verwarmen ook</label>
+      <p class="note" id="sc-airco-uit" hidden></p>
       <div id="sc-zk-wrap" hidden><div class="met-i"><label class="fld"><span>Welke daken tellen als kansrijk?</span><select id="sc-zk"><option value="0">Geen belemmeringen (RVO-definitie)</option><option value="1">Hooguit één belemmering</option><option value="9">Alle geschikte daken</option></select></label><button type="button" class="ib" data-i="sc-zk-note" aria-expanded="false" aria-label="Uitleg kansrijke daken">i</button></div>
       <p class="note uitleg" id="sc-zk-note"></p></div>
       <div class="met-i"><label class="fld"><span>Zonnepanelen: <b id="sc-pv-o"></b></span><input id="sc-pv" type="range" min="0" max="100" step="1"></label><button type="button" class="ib" data-i="sc-pv-note" aria-expanded="false" aria-label="Uitleg zonnepanelen">i</button></div>
@@ -267,7 +271,7 @@ table.tt{width:100%;border-collapse:collapse;font-size:15px;margin:8px 0}.tt th{
       <button class="btn" id="g-piek">Naar de piek</button><span class="bi"><button class="btn" id="g-tl" aria-pressed="false">Stroom afspelen</button><button type="button" class="ib" data-i="tl-uit" aria-expanded="false" aria-label="Uitleg over de stroom in beeld">i</button></span><span class="bi"><button class="btn" id="g-reken" aria-pressed="false">Rekenwaarde</button><button type="button" class="ib" data-i="reken-uit" aria-expanded="false" aria-label="Uitleg over de rekenwaarde">i</button></span><span class="bi" id="g-kl-w" hidden><button class="btn" id="g-kl" aria-pressed="false">Grote klanten</button><button type="button" class="ib" data-i="kl-uit" aria-expanded="false" aria-label="Uitleg over grote klanten">i</button></span><button class="btn" id="g-buurt" hidden>Toon hele buurt</button>
     </div>
     <p class="note" id="g-lab" style="margin:8px 0 0"></p>
-    <div class="leg"><span><i style="background:var(--base)"></i>Basisverbruik</span><span><i style="background:var(--heat)"></i>Warmte</span><span><i style="background:var(--blue)"></i>Laden</span><span><i style="background:var(--bat)"></i>Batterij</span><span><i style="background:var(--pv)"></i>Zon</span><span><i class="ln" style="background:var(--ink)"></i><span id="g-net">Netto</span></span><span id="g-kll" hidden><i style="background:var(--klant)"></i>Grote klanten</span><span id="g-ref"><i class="ln" style="background:var(--mute)"></i>Zonder sturing</span><span id="g-rw" hidden><i style="background:var(--accent);opacity:.5"></i>Rekenwaarde, 90% van de gevallen</span><button type="button" class="ib" data-i="week-uit" aria-expanded="false" aria-label="Uitleg over de grafiek">i</button></div>
+    <div class="leg"><span><i style="background:var(--base)"></i>Basisverbruik</span><span><i style="background:var(--heat)"></i>Warmte en koeling</span><span><i style="background:var(--blue)"></i>Laden</span><span><i style="background:var(--bat)"></i>Batterij</span><span><i style="background:var(--pv)"></i>Zon</span><span><i class="ln" style="background:var(--ink)"></i><span id="g-net">Netto</span></span><span id="g-kll" hidden><i style="background:var(--klant)"></i>Grote klanten</span><span id="g-ref"><i class="ln" style="background:var(--mute)"></i>Zonder sturing</span><span id="g-rw" hidden><i style="background:var(--accent);opacity:.5"></i>Rekenwaarde, 90% van de gevallen</span><button type="button" class="ib" data-i="week-uit" aria-expanded="false" aria-label="Uitleg over de grafiek">i</button></div>
     <div class="note uitleg" id="tl-uit"></div>
     <div class="note uitleg" id="reken-uit"><p>De grafiek kan twee vragen beantwoorden.</p>
     <ul><li><b>Jaar 2025</b> (zwarte lijn): hoe loopt een gewoon jaar? Elke woning volgt hetzelfde gemiddelde patroon, met het weer van 2025.</li>
@@ -308,7 +312,7 @@ table.tt{width:100%;border-collapse:collapse;font-size:15px;margin:8px 0}.tt th{
 <section class="band" style="padding-top:0">
   <h2>Verantwoording</h2>
   <p>Per onderdeel: welke data het model gebruikt, welke bewerking wel en niet is gedaan, en hoe goed de uitkomsten kloppen. De uitkomsten zijn indicatief.</p>
-  <p class="acts" style="margin:8px 0 18px"><a class="btn" id="pdf" href="verantwoording/verantwoording-buurtlab.pdf" download="Verantwoording Energie Buurtlab.pdf">Download de verantwoording (PDF, 1 MB)</a></p>
+  <p class="acts" style="margin:8px 0 18px"><a class="btn" id="pdf" href="verantwoording/verantwoording-buurtlab.pdf" download="Verantwoording Energie Buurtlab.pdf">Download de verantwoording (PDF, 2 MB)</a></p>
   <details id="jdet"><summary>Opslaan en laden (JSON)</summary>
     <p class="note">De buurt wordt in deze browser onthouden. Kopieer de JSON om hem elders te bewaren, of plak een eerder ontwerp en laad het.</p>
     <textarea id="json" spellcheck="false" aria-label="Buurt als JSON"></textarea>

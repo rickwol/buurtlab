@@ -95,3 +95,12 @@ ax.scatter(K[:,0],K[:,1],s=np.clip(K[:,2]/60,4,40),color=PUR,alpha=.22,lw=0,zord
 ax.set_xlim(0,101);ax.set_ylim(0,121);ax.set_xticks([0,25,50,75,100]);ax.set_yticks([0,25,50,75,100]);ax.set_xlabel('woningen met een eigen plek, per 100 (dit model)');ax.set_ylabel('thuisladers per 100 woningen (Outlook, 2050)')
 h=[plt.Line2D([],[],marker='o',ls='',color=c,ms=6,alpha=a) for c,a in((PUR,.7),(ORA,.9))];ax.legend(h,['buurt, 1 woning per hectare of meer','buurt, minder dan 1 woning per hectare'],fontsize=8,loc='lower left',bbox_to_anchor=(-.02,1.0),ncol=2,frameon=False,handletextpad=.2,columnspacing=1.2)
 fig.savefig('fig/f9_eigenplek.png');plt.close()
+# F10 airco's: vraag van woonbuurten bij warmte en bij kou, naast het model. airco.json komt uit tools/airco.py --json
+A=json.load(open('airco.json'));fig,ax=plt.subplots(1,2,figsize=(7.2,2.9),gridspec_kw={'wspace':.3})
+x=np.linspace(8,29,50)
+for k,col,l in [('overig',PUR,'Gelderland, Flevoland en Friesland'),('west',TEAL,'Noord- en Zuid-Holland')]:
+  p=np.array(A[k]['punten']);ax[0].scatter(p[:,0],p[:,1],s=14,color=col,alpha=.55,lw=0);ax[0].plot(x,A[k]['deel']/100*(64+13*np.cos(2*np.pi*5/24))*np.clip(x-20,0,None),color=col,lw=1.6,label=l)
+ax[0].set_title('Warmte: extra vraag 22–24 uur',loc='left');ax[0].set_xlabel('temperatuur, uitgesmeerd (°C)');ax[0].set_ylabel('W per woning');ax[0].set_ylim(-60,240);ax[0].legend(fontsize=7.5,loc='upper left',frameon=False)
+m,v=np.array(A['kou_alles']);h=np.arange(24)+.5;n=m[1:5].mean();ax[1].plot(h,m,color=PUR,lw=1.6,label='gemeten');ax[1].plot(h,n+v,color=PINK,lw=1.6,ls='--',label="nachtniveau plus airco's van nu");ax[1].axhline(n,color=GREY,lw=.8)
+ax[1].set_title('Kou: extra vraag per graad kouder',loc='left');ax[1].set_xlabel('uur van de dag');ax[1].set_ylabel('W per graad per woning');ax[1].set_xticks([0,6,12,18,24]);ax[1].set_ylim(0,20);ax[1].legend(fontsize=7.5,loc='lower center',frameon=False)
+fig.savefig('fig/f10_airco.png');plt.close()
